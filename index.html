@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>群島學院｜六角領地冒險</title>
+<style>
+:root{
+ --wood:#4b2e1d;--wood2:#75472b;--wood3:#a87545;--gold:#f5d58a;
+ --cream:#fff2cf;--ink:#3b281b;--sea:#087ca5;--sea2:#075a82;
+ --green:#6eaa55;--red:#c84b3e;--panel:#fff8e8;
+}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;font-family:system-ui,"Noto Sans TC",sans-serif;color:var(--ink);background:#075b83}
+button,select,input{font:inherit}
+button{cursor:pointer}
+#topbar{height:62px;position:absolute;inset:0 0 auto;z-index:10;display:flex;align-items:center;gap:12px;padding:7px 14px;color:#fff3d4;background:linear-gradient(180deg,#68432b,#3d2619);border-bottom:4px solid #b27a45;box-shadow:0 3px 10px #1238}
+.brand{font-family:Georgia,serif;font-size:25px;font-weight:900;letter-spacing:-1px;color:#ffe19a;text-shadow:2px 2px #28170f;white-space:nowrap}
+.brand small{font:10px system-ui;display:block;letter-spacing:2px;text-align:center;color:#f4d8a6;margin-top:-5px}
+#networkStatus{padding:7px 10px;border:1px solid #bd8a55;border-radius:8px;background:#2e2119;color:#ffe8b5;font-size:12px;font-weight:800;white-space:nowrap}
+#networkStatus .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e7a53e;margin-right:6px}
+#networkStatus.online .dot{background:#75d46b;box-shadow:0 0 7px #75d46b}
+.toplinks{display:flex;gap:6px;flex:1;justify-content:center}
+.woodbtn{border:1px solid #bd8a55;border-bottom:3px solid #2b1b12;background:linear-gradient(#805331,#55331f);color:#fff0cd;padding:8px 11px;border-radius:7px;font-weight:700;box-shadow:inset 0 1px #ffffff30}
+.woodbtn:hover,.plank:hover{filter:brightness(1.18);transform:translateY(-1px)}
+.account{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.avatar-mini{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#f1c66f;border:3px solid #ffe4a4;font-size:20px}
+#game{position:absolute;inset:62px 0 0;background:radial-gradient(ellipse at 50% 45%,#21a4c2 0%,#087da4 48%,#075579 100%);overflow:hidden}
+#mapCanvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#mapCanvas.dragging{cursor:grabbing}
+#side{position:absolute;z-index:5;left:10px;top:12px;width:174px;padding:9px 9px 12px;background:linear-gradient(90deg,#55341f,#86552f 15%,#57351f 88%,#3d2518);border:3px solid #bd8950;border-radius:10px;box-shadow:0 5px 12px #1238;color:#fff0cd;transition:transform .2s}
+#side.collapsed{transform:translateX(-190px)}
+.side-head{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:15px;padding:2px 2px 8px;border-bottom:1px solid #d3a36a}
+#collapse{border:0;border-radius:5px;background:#d6a15d;color:#3d2619;font-weight:bold;padding:3px 8px}
+.quick{display:flex;justify-content:space-around;padding:9px 0}
+.quick button{width:43px;height:43px;border-radius:50%;border:3px solid #e5bd7b;background:radial-gradient(#fff1c9,#c18442);font-size:21px;box-shadow:0 3px #2b1b12}
+.planks{display:grid;gap:6px}
+.plank{width:100%;padding:8px 4px;border:2px solid #d0a06a;border-radius:5px;background:linear-gradient(90deg,#9a663a,#714326,#9a663a);color:#fff0cf;text-align:left;font-weight:800;text-shadow:1px 1px #3c2415;box-shadow:0 3px #2c1a10;transition:.12s}
+.plank span{display:inline-block;width:27px;text-align:center;font-size:17px}
+#playerCard{position:absolute;z-index:6;left:12px;bottom:14px;width:292px;display:flex;gap:12px;padding:11px;background:linear-gradient(145deg,#fff1ce 0%,#efc77c 48%,#bd8148 100%);border:3px solid #704321;border-radius:13px;box-shadow:0 6px 0 #422818,0 10px 22px #082b4388,inset 0 2px #fff9d9;color:#4b2e1b}
+.bigavatar{width:76px;height:76px;flex:none;border-radius:50%;overflow:hidden;border:4px solid #fff0c6;background:radial-gradient(circle at 35% 22%,#fff8df,#d69a55 72%,#86502d);position:relative;box-shadow:0 3px 0 #754321,inset 0 2px 5px #fff}
+.portrait{width:100%;height:100%;display:block}
+.statusdot{position:absolute;right:0;bottom:0;background:#58b957;border:2px solid #fff7df;width:14px;height:14px;border-radius:50%}
+.playerdata{flex:1;min-width:0}
+.playerline{display:flex;justify-content:space-between;align-items:center;font-weight:950;font-size:15px;color:#4a2d19;text-shadow:0 1px #fff3d0}
+.playerline button{border:0;background:transparent;font-size:14px;padding:0 2px}
+.stat{height:18px;background:#654326;border-radius:8px;margin-top:7px;overflow:hidden;position:relative;border:2px solid #754a28;box-shadow:inset 0 2px 3px #28180f}
+.fill{height:100%;width:100%;background:linear-gradient(#a8ed6c,#4f9e38)}
+.stat.energy .fill{background:linear-gradient(180deg,#ffe68d 0%,#ffb32e 50%,#e87919 100%);box-shadow:inset 0 1px 2px #fff9b8}
+.stat label{position:absolute;inset:0;text-align:center;font-size:10px;line-height:14px;color:#fffdf2;font-weight:900;text-shadow:1px 1px #59300e}
+.coins{font-size:18px;line-height:1.15;font-weight:1000;letter-spacing:.4px;margin-top:7px;color:#573314;text-shadow:0 1px #fff2cf}
+#zoomControls{position:absolute;right:15px;top:15px;z-index:3;display:grid;gap:5px}
+#zoomControls button{width:38px;height:38px;border:2px solid #f6dba6;border-radius:8px;background:#4d351fdd;color:white;font-size:22px;font-weight:bold}
+#modal{display:none;position:absolute;z-index:20;inset:0;background:#102b3dcc;align-items:center;justify-content:center;padding:16px}
+#modal.show{display:flex}
+.dialog{width:min(560px,96vw);max-height:90vh;overflow:auto;background:linear-gradient(145deg,#fff9e9,#f0d9a9);border:5px solid #704528;border-radius:15px;box-shadow:0 12px 35px #081c2c99;padding:18px;position:relative}
+.dialog h2{margin:0 38px 12px 0;color:#603a20}
+.close{position:absolute;right:12px;top:10px;border:0;border-radius:50%;width:32px;height:32px;background:#75472b;color:white;font-size:20px}
+.question{font-size:19px;font-weight:900;line-height:1.5;padding:14px;background:#fff1ce;border:2px solid #d3a66b;border-radius:10px}
+.answers{display:grid;gap:8px;margin:14px 0}
+.answer{padding:11px;text-align:left;border:2px solid #bd9660;border-radius:8px;background:#fffdf6;color:#49311e;font-weight:700}
+.answer:hover{background:#fff0c9}
+.answer.correct{background:#d9f0c9;border-color:#4e9a3d}
+.answer.wrong{background:#f7d1c7;border-color:#c44b3d}
+#feedback{font-weight:800;min-height:26px;margin:8px 0}
+.primary{background:linear-gradient(#a96c36,#714322);border:2px solid #5b351d;border-bottom-width:4px;border-radius:8px;padding:9px 16px;color:#fff2d4;font-weight:900}
+.info-text{line-height:1.7}
+.field{display:grid;gap:5px;margin:10px 0}
+.field input,.field select{padding:9px;border:2px solid #c69b60;border-radius:7px;background:white}
+.inventory{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.item{padding:12px 5px;text-align:center;background:#fff0ce;border:2px solid #d2ad74;border-radius:9px}
+@media(max-width:760px){
+ #topbar{gap:6px;padding:6px;height:56px}.brand{font-size:19px}.brand small{font-size:8px}
+ .toplinks{justify-content:flex-start;overflow-x:auto}.toplinks .woodbtn{font-size:11px;padding:7px;white-space:nowrap}
+ #networkStatus{font-size:10px;padding:6px}.account .woodbtn{font-size:11px;padding:6px}
+ #game{inset:56px 0 0}#side{width:145px;transform:scale(.88);transform-origin:top left}
+ #side.collapsed{transform:translateX(-160px) scale(.88)}
+ #playerCard{width:238px;transform:scale(.88);transform-origin:bottom left}
+}
+</style>
+</head>
+<body>
+<header id="topbar">
+ <div class="brand">PaGamO<small>ISLAND QUEST</small></div>
+ <div id="networkStatus"><i class="dot"></i><span id="connectionText">連線初始化…</span></div>
+ <nav class="toplinks">
+  <button class="woodbtn" data-panel="遊戲設定">⚙ 遊戲設定</button><button class="woodbtn" data-panel="我的班級">🏫 我的班級</button><button class="woodbtn" data-panel="班級管理">📋 班級管理</button><button class="woodbtn" data-panel="遊戲教學">❔ 遊戲教學</button><button class="woodbtn" data-panel="學習數據">📊 學習數據</button>
+ </nav>
+ <div class="account"><div class="avatar-mini">🧑‍🎓</div><span id="onlineCount" style="font-size:12px;color:#ffe8b5;white-space:nowrap">在線 0/60</span><button class="woodbtn" id="logout">登出</button></div>
+</header>
+<main id="game">
+ <canvas id="mapCanvas"></canvas>
+ <aside id="side">
+  <div class="side-head"><span>🪵 功能選單</span><button id="collapse">❮</button></div>
+  <div class="quick"><button data-panel="道具背包" title="道具背包">🎒</button><button data-panel="好友名單" title="好友">👥</button><button data-panel="地圖圖例" title="地圖圖例">🗺️</button></div>
+  <div class="planks">
+   <button class="plank" data-panel="任務書"><span>📜</span>任務書 <small>!</small></button>
+   <button class="plank" data-panel="日巡筆記"><span>📔</span>日巡筆記</button>
+   <button class="plank" data-panel="魔物指南"><span>📖</span>魔物指南</button>
+   <button class="plank" data-panel="競賽之盾"><span>🛡️</span>競賽之盾</button>
+   <button class="plank" data-panel="每日獎勵"><span>🎁</span>每日獎勵</button>
+   <button class="plank" data-panel="交易市集"><span>🏪</span>交易市集</button>
+  </div>
+ </aside>
+ <section id="playerCard">
+  <div class="bigavatar" id="playerAvatar" aria-label="玩家頭像">
+   <svg class="portrait" viewBox="0 0 100 100" role="img" aria-label="冒險者人物插畫">
+    <defs><linearGradient id="skin" x2=".2" y2="1"><stop stop-color="#f8d2a0"/><stop offset="1" stop-color="#c77c4d"/></linearGradient><linearGradient id="hair" x2="0" y2="1"><stop stop-color="#51301f"/><stop offset="1" stop-color="#211914"/></linearGradient><linearGradient id="shirt" x2="0" y2="1"><stop stop-color="#668b55"/><stop offset="1" stop-color="#304d38"/></linearGradient></defs>
+    <path d="M8 100Q12 76 34 72H66Q89 77 92 100Z" fill="url(#shirt)"/><path d="M31 74Q50 62 69 74L76 100H24Z" fill="#e4b77d"/>
+    <path d="M22 42Q18 10 50 9Q82 10 78 45L73 69Q65 83 50 83Q34 82 27 68Z" fill="url(#skin)"/>
+    <path d="M20 46Q13 13 39 7Q66 -1 81 23Q86 34 79 53L73 37Q63 31 56 22Q45 35 25 37Z" fill="url(#hair)"/>
+    <path d="M24 43Q15 40 18 53Q20 62 29 59" fill="#d99a6e"/><path d="M76 43Q85 40 82 53Q80 62 71 59" fill="#c98258"/>
+    <path d="M34 47Q40 43 45 47M56 47Q62 43 67 47" stroke="#4b2c20" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="40" cy="52" rx="2.7" ry="3.3" fill="#30221c"/><ellipse cx="61" cy="52" rx="2.7" ry="3.3" fill="#30221c"/>
+    <path d="M50 52Q47 61 51 62M42 68Q50 73 59 67" stroke="#a85f43" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M28 38Q37 29 48 31M53 31Q66 28 74 38" stroke="#211914" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M33 82L50 91L67 82" fill="none" stroke="#f2d4a0" stroke-width="3"/>
+   </svg><i class="statusdot"></i></div>
+  <div class="playerdata">
+   <div class="playerline"><span id="playerName">Sean</span><span><button title="編輯玩家" id="editPlayer">✏️</button> <button title="切換頭像" id="changeAvatar">🔄</button></span></div>
+   <div class="stat energy"><div class="fill" id="energyFill"></div><label id="energyText">200/200</label></div>
+   <div class="coins"><span id="coins">1,107,666</span></div>
+  </div>
+ </section>
+ <div id="zoomControls"><button id="zoomIn">＋</button><button id="zoomOut">－</button><button id="resetView">⌖</button></div>
+</main>
+<div id="modal"><section class="dialog"><button class="close" id="closeModal">×</button><div id="modalContent"></div></section></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+/* Supabase 前端設定：Publishable key 可放在瀏覽器；資料權限由 RLS 與 RPC 控制。 */
+const SUPABASE_URL = "https://apkxmtgrvjumecrqsnbz.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Z-GVnUtVw7PDXxCIC0FnJw_SOthEHI_";
+/* 所有未能由參考畫面確認的數值集中於此，方便自行調整。 */
+const CONFIG={
+ WORLD_SIZE:90, WORLD_SEED:20261219, MAX_ONLINE:60,
+ MAX_ENERGY:200, START_ENERGY:200, START_COINS:1107666,
+ ENERGY_COST:{expand:10,attack:14,train:8},
+ ENERGY_REGEN_PER_MIN:2, CORRECT_COINS:{expand:35,attack:45,train:20},
+ WRONG_COINS:0, ATTACK_DAMAGE:1, TRAIN_DEFENSE_GAIN:1,
+ ENEMY_START_HP:2, HEX_SIZE:40, HEX_DEPTH:25, ZOOM_MIN:.55, ZOOM_MAX:1.8,
+ QUIZ_PER_ACTION:true,
+ // 每種行動的基本題數，可分別設為 1、2、3、5 等任意正整數。
+ QUESTIONS_PER_ACTION:{expand:2,attack:3,train:1},
+ // 可選難度覆寫；未設定的難度會使用上方基本題數。
+ QUESTIONS_PER_DIFFICULTY:{
+  easy:{expand:1,attack:2,train:1},
+  normal:{expand:2,attack:3,train:1},
+  hard:{expand:3,attack:5,train:2}
+ },
+ // true 時由 RANDOM_QUESTION_COUNT_RANGE 隨機決定本次題數。
+ RANDOM_QUESTION_COUNT:false,
+ RANDOM_QUESTION_COUNT_RANGE:[1,5],
+ // 敵方 HP 與己方防禦等級可額外增加題數。
+ EXTRA_QUESTION_PER_ENEMY_HP:1,
+ EXTRA_QUESTION_PER_DEFENSE_LEVEL:1,
+ MAX_QUESTIONS_PER_ACTION:8,
+ // 本次正確率達到此比例才會成功執行行動。
+ MIN_CORRECT_RATE:0.6,
+ // 放棄或關閉答題視窗時是否扣能量；false 表示放棄不扣能量。
+ CHARGE_ENERGY_ON_ABANDON:false
+};
+const QUESTION_BANK={
+ junior:[
+  {q:"下列哪一個數字是質數？",a:["21","29","39","51"],c:1,e:"29 的正因數只有 1 和 29。"},
+  {q:"地球表面積最大的海洋是哪一個？",a:["大西洋","印度洋","太平洋","北冰洋"],c:2,e:"太平洋是地球上面積最大的海洋。"},
+  {q:"「光合作用」主要在哪個胞器進行？",a:["粒線體","葉綠體","細胞核","液泡"],c:1,e:"植物細胞的葉綠體含有葉綠素，是光合作用的主要場所。"},
+  {q:"下列哪一個詞語的意思最接近「謹慎」？",a:["草率","小心","急躁","隨意"],c:1,e:"謹慎表示做事小心、不輕忽。"},
+  {q:"英文單字「environment」的意思是？",a:["環境","娛樂","能源","經驗"],c:0,e:"environment 是「環境」的意思。"}
+ ],
+ primary:[
+  {q:"一年有幾個月？",a:["10 個","11 個","12 個","13 個"],c:2,e:"一年有 12 個月。"},
+  {q:"下列哪個數字最大？",a:["0.8","0.08","0.18","0.5"],c:0,e:"0.8 等於 0.80，大於其他選項。"}
+ ],
+ science:[
+  {q:"水在標準大氣壓下的沸點約為幾度？",a:["0°C","50°C","100°C","150°C"],c:2,e:"標準大氣壓下，水的沸點約為 100°C。"},
+  {q:"聲音主要透過什麼傳播？",a:["真空","介質","光線","磁場"],c:1,e:"聲音需要介質傳播，不能在真空中傳播。"}
+ ],
+ english:[
+  {q:"「She ___ to school every day.」空格應填？",a:["go","goes","going","gone"],c:1,e:"主詞 She 為第三人稱單數，現在簡單式動詞加 -es。"},
+  {q:"「ancient」最接近哪個意思？",a:["現代的","古老的","快速的","明亮的"],c:1,e:"ancient 的意思是古代的、古老的。"}
+ ]
+};
+const $=s=>document.querySelector(s);
+const state={energy:CONFIG.START_ENERGY,coins:CONFIG.START_COINS,name:"Sean",avatar:0,world:"junior",selected:null,quiz:null,playerId:null,territories:1,correctStreak:0,inventory:{compass:2,shield:1,energy:3},claimedDaily:false};
+const canvas=$("#mapCanvas"),ctx=canvas.getContext("2d");
+let view={x:0,y:0,scale:1},cells=[],drag=null,moved=false,lastRegen=Date.now();
+let supabaseClient=null,presenceChannel=null,playerRow=null,tabSessionId=null,remoteTiles={},remotePlayers={},listenersStarted=false,connectionInitInProgress=false;
+const WORLD_ID="main";
+const dirs=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const key=(q,r)=>q+","+r;
+function addCell(q,r,type="grass",owner="neutral",extra={}){cells.push({q,r,type,owner,hp:extra.hp??CONFIG.ENEMY_START_HP,def:extra.def??0,flag:extra.flag??false});}
+function hash32(q,r,seed=CONFIG.WORLD_SEED){
+ let x=(Math.imul(q|0,374761393)+Math.imul(r|0,668265263)+seed)|0;
+ x=Math.imul(x^(x>>>13),1274126177);return (x^(x>>>16))>>>0;
+}
+const ISLAND_CENTERS=[];
+for(let qi=0;qi<6;qi++)for(let ri=0;ri<6;ri++)ISLAND_CENTERS.push({q:-37+qi*15,r:-37+ri*15});
+function pointSegmentDistance(px,py,x1,y1,x2,y2){
+ const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy;if(!l)return Math.hypot(px-x1,py-y1);
+ const t=Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/l));return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));
+}
+function isLand(q,r){
+ const half=CONFIG.WORLD_SIZE/2;if(q< -half||q>=half||r< -half||r>=half)return false;
+ let near=false;
+ for(const c of ISLAND_CENTERS){
+  const dq=q-c.q,dr=r-c.r,dist=Math.hypot(dq*1.05+dr*.18,dr*.98);
+  const noise=((hash32(q,r)%1000)/1000-.5)*1.35;
+  if(dist<4.45+noise){near=true;break;}
+ }
+ if(near)return true;
+ // 連接相鄰島嶼的狹窄沙洲／草徑，保留海洋分隔感。
+ for(let qi=0;qi<6;qi++)for(let ri=0;ri<6;ri++){
+  const c=ISLAND_CENTERS[qi*6+ri];
+  if(qi<5){const n=ISLAND_CENTERS[(qi+1)*6+ri];if(pointSegmentDistance(q,r,c.q,c.r,n.q,n.r)<.78)return true;}
+  if(ri<5){const n=ISLAND_CENTERS[qi*6+ri+1];if(pointSegmentDistance(q,r,c.q,c.r,n.q,n.r)<.78)return true;}
+ }
+ return false;
+}
+function baseTile(q,r){
+ const h=hash32(q,r),terrain=h%23;
+ const type=terrain<3?"tree":terrain<5?"dry":terrain===8?"barn":"grass";
+ const enemy=h%31===0;
+ return {q,r,type,owner:enemy?"enemy":"neutral",hp:enemy?CONFIG.ENEMY_START_HP:1,def:0,flag:false};
+}
+function tileKey(q,r){return `${q}_${r}`;}
+function getTile(q,r){
+ if(!isLand(q,r))return null;
+ const base=baseTile(q,r),saved=remoteTiles[tileKey(q,r)];
+ if(!saved)return base;const merged={...base,...saved,q,r};merged.ownerId=merged.ownerId||(merged.owner==="player"?merged.updatedBy:merged.owner);merged.isMine=merged.owner==="player"&&merged.ownerId===state.playerId;return merged;
+}
+function makeMap(){buildVisibleCells();}
+function buildVisibleCells(){
+ cells=[];const rect=canvas.getBoundingClientRect();
+ const corners=[[0,0],[rect.width,0],[0,rect.height],[rect.width,rect.height]].map(([x,y])=>({x:(x-view.x)/view.scale,y:(y-view.y)/view.scale}));
+ const qs=corners.map(p=>p.x/(Math.sqrt(3)*CONFIG.HEX_SIZE)-p.y/(3*CONFIG.HEX_SIZE));
+ const rs=corners.map(p=>p.y/(1.5*CONFIG.HEX_SIZE));
+ const q0=Math.max(-45,Math.floor(Math.min(...qs))-3),q1=Math.min(44,Math.ceil(Math.max(...qs))+3);
+ const r0=Math.max(-45,Math.floor(Math.min(...rs))-3),r1=Math.min(44,Math.ceil(Math.max(...rs))+3);
+ for(let q=q0;q<=q1;q++)for(let r=r0;r<=r1;r++){
+  const c=getTile(q,r);if(!c)continue;const p=hexXY(q,r);
+  if(p.x*view.scale+view.x < -CONFIG.HEX_SIZE*view.scale*2 || p.x*view.scale+view.x > rect.width+CONFIG.HEX_SIZE*view.scale*2 || p.y*view.scale+view.y < -CONFIG.HEX_SIZE*view.scale*2 || p.y*view.scale+view.y > rect.height+CONFIG.HEX_SIZE*view.scale*2)continue;
+  cells.push(c);
+ }
+}
+function hexXY(q,r){const s=CONFIG.HEX_SIZE;return {x:s*Math.sqrt(3)*(q+r/2),y:s*1.5*r};}
+function poly(x,y,size){const p=[];for(let i=0;i<6;i++){let a=(Math.PI/180)*(60*i-30);p.push([x+size*Math.cos(a),y+size*Math.sin(a)]);}return p;}
+function pathPoly(points){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();}
+function drawTree(x,y,k=1){
+ ctx.save();ctx.translate(x,y);ctx.scale(k,k);ctx.fillStyle="#68452b";ctx.fillRect(-3,1,6,17);
+ [[-7,-2,13,"#397a3f"],[-13,-9,11,"#4d9348"],[-1,-12,12,"#5da64e"],[10,-4,9,"#34723b"],[-8,5,9,"#70b75a"]].forEach(([a,b,r,c])=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(a,b,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#2d6335";ctx.lineWidth=1;ctx.stroke()});
+ ctx.fillStyle="#b4dc7c";ctx.beginPath();ctx.arc(-5,-13,4,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+function drawCactus(x,y){
+ ctx.save();ctx.translate(x,y);ctx.fillStyle="#26764b";ctx.strokeStyle="#185b3b";ctx.lineWidth=1.5;
+ ctx.beginPath();ctx.roundRect(-4,-17,9,31,4);ctx.fill();ctx.stroke();ctx.beginPath();ctx.roundRect(-13,-8,8,18,4);ctx.fill();ctx.stroke();ctx.fillRect(-13,-8,7,5);
+ ctx.beginPath();ctx.roundRect(5,-12,8,17,4);ctx.fill();ctx.stroke();ctx.fillRect(5,-12,5,5);ctx.strokeStyle="#a8d58b";ctx.lineWidth=1;
+ for(let yy=-12;yy<10;yy+=6){ctx.beginPath();ctx.moveTo(-1,yy);ctx.lineTo(1,yy+2);ctx.stroke()}ctx.restore();
+}
+function drawHouse(x,y){
+ ctx.save();ctx.translate(x,y);ctx.fillStyle="#d9b77c";ctx.strokeStyle="#795333";ctx.lineWidth=1.5;ctx.fillRect(-13,-3,26,17);ctx.strokeRect(-13,-3,26,17);
+ ctx.fillStyle="#a64b36";ctx.beginPath();ctx.moveTo(-17,-3);ctx.lineTo(0,-17);ctx.lineTo(17,-3);ctx.closePath();ctx.fill();ctx.stroke();
+ ctx.fillStyle="#70452c";ctx.fillRect(-4,4,8,10);ctx.fillStyle="#a9d9d5";ctx.fillRect(7,1,4,5);ctx.strokeRect(7,1,4,5);ctx.restore();
+}
+function drawHex(cell){
+ const {x,y}=hexXY(cell.q,cell.r),s=CONFIG.HEX_SIZE,d=CONFIG.HEX_DEPTH,p=poly(x,y,s);let top,side,edge;
+ if(cell.owner==="player"&&(cell.ownerId||cell.updatedBy)===state.playerId){top="#a2d878";side="#527e3d";edge="#345c2d"}else if(cell.owner==="player"){top="#8fc4dc";side="#477b9c";edge="#2d5874"}else if(cell.owner==="enemy"){top="#e69a78";side="#a34d3d";edge="#74372c"}else if(cell.type==="dry"){top="#e8d092";side="#b18a4d";edge="#89683a"}else if(cell.type==="tree"){top="#80c46b";side="#477e43";edge="#326438"}else if(cell.type==="barn"){top="#e2c995";side="#9d7950";edge="#765733"}else{top="#c8df91";side="#789a55";edge="#5e7e40"}
+ // Deep cast shadow and three visible extruded faces.
+ ctx.save();ctx.globalAlpha=.32;ctx.fillStyle="#042e43";pathPoly(p.map(([a,b])=>[a+5,b+d+7]));ctx.fill();ctx.restore();
+ [[2,3,side],[3,4,side],[4,5,"#385d36"]].forEach(([a,b,c])=>{ctx.beginPath();ctx.moveTo(p[a][0],p[a][1]);ctx.lineTo(p[b][0],p[b][1]);ctx.lineTo(p[b][0],p[b][1]+d);ctx.lineTo(p[a][0],p[a][1]+d);ctx.closePath();ctx.fillStyle=c;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=1.5;ctx.stroke()});
+ ctx.beginPath();ctx.moveTo(p[2][0],p[2][1]+d);ctx.lineTo(p[3][0],p[3][1]+d);ctx.lineTo(p[4][0],p[4][1]+d);ctx.lineTo(p[5][0],p[5][1]+d);ctx.strokeStyle="#284d31";ctx.lineWidth=2;ctx.stroke();
+ pathPoly(p);ctx.fillStyle=top;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();
+ ctx.save();ctx.globalAlpha=.28;ctx.fillStyle="#fff7d0";ctx.beginPath();ctx.moveTo(p[5][0]+5,p[5][1]+4);ctx.lineTo(p[0][0]-4,p[0][1]+3);ctx.lineTo(p[1][0]-4,p[1][1]+4);ctx.lineTo(x+3,y-5);ctx.closePath();ctx.fill();ctx.restore();
+ // Surface detail varies by terrain type.
+ if(cell.type==="tree"){
+  ctx.fillStyle="#477d42";ctx.beginPath();ctx.ellipse(x,y+18,20,4,0,0,Math.PI*2);ctx.fill();drawTree(x-8,y+3,.78);drawTree(x+12,y+9,.58);
+ }else if(cell.type==="dry"){
+  ctx.fillStyle="#c4a568";ctx.beginPath();ctx.ellipse(x-5,y+12,19,5,-.2,0,Math.PI*2);ctx.fill();drawCactus(x,y+3);
+  ctx.fillStyle="#f5e2ae";ctx.beginPath();ctx.arc(x-17,y+6,2,0,Math.PI*2);ctx.fill();
+ }else if(cell.type==="barn")drawHouse(x,y+3);
+ else{
+  ctx.strokeStyle="#5c934a";ctx.lineWidth=1.8;for(let i=0;i<3;i++){const xx=x-17+i*15,yy=y+10+(i%2)*4;ctx.beginPath();ctx.moveTo(xx,yy+4);ctx.quadraticCurveTo(xx-3,yy-3,xx-5,yy-5);ctx.moveTo(xx,yy+4);ctx.quadraticCurveTo(xx+3,yy-3,xx+5,yy-5);ctx.stroke()}
+  if((cell.q*3+cell.r)%5===0){ctx.fillStyle="#f4df8c";ctx.beginPath();ctx.arc(x+13,y-8,3,0,Math.PI*2);ctx.fill();ctx.fillStyle="#b87838";ctx.beginPath();ctx.arc(x+13,y-8,1.2,0,Math.PI*2);ctx.fill()}
+ }
+ if(cell.owner==="player"||cell.owner==="enemy"){
+  const fx=x+15,fy=y-18;ctx.strokeStyle="#704b2c";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(fx,fy+17);ctx.lineTo(fx,fy-8);ctx.stroke();ctx.fillStyle=cell.owner==="enemy"?"#b84b3d":((cell.ownerId||cell.updatedBy)===state.playerId?"#f4d34f":"#48a9d5");
+  ctx.beginPath();ctx.moveTo(fx,fy-8);ctx.lineTo(fx+16,fy-4);ctx.lineTo(fx+12,fy+3);ctx.lineTo(fx,fy+1);ctx.closePath();ctx.fill();ctx.strokeStyle="#fff0c5";ctx.lineWidth=.8;ctx.stroke();
+  if(cell.owner==="enemy"){ctx.save();ctx.fillStyle="#842c27";ctx.strokeStyle="#ffe5c4";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y+20,11,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("♥",x,y+19);ctx.fillStyle="#fff4df";ctx.font="bold 9px system-ui";ctx.fillText(String(cell.hp),x+13,y+27);ctx.restore()}
+ }
+ if(cell.q===-4&&cell.r===-2)drawHouse(x,y-1);
+ if(state.selected&&state.selected.q===cell.q&&state.selected.r===cell.r){ctx.strokeStyle="#ffe34d";ctx.lineWidth=4;pathPoly(poly(x,y,s-3));ctx.stroke()}
+}
+function drawBoat(x,y,k,angle){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(k,k);ctx.fillStyle="#063e5b";ctx.beginPath();ctx.ellipse(1,13,27,5,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#75462c";ctx.beginPath();ctx.moveTo(-24,0);ctx.lineTo(24,0);ctx.lineTo(15,12);ctx.lineTo(-15,12);ctx.closePath();ctx.fill();
+ ctx.strokeStyle="#f4dfb5";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(0,1);ctx.stroke();ctx.fillStyle="#fff4d7";ctx.beginPath();ctx.moveTo(-2,-24);ctx.lineTo(-2,-3);ctx.lineTo(-18,-3);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#e9b96d";ctx.beginPath();ctx.moveTo(2,-22);ctx.lineTo(2,-4);ctx.lineTo(17,-4);ctx.closePath();ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-29,17);ctx.quadraticCurveTo(0,22,30,16);ctx.stroke();ctx.restore();
+}
+function drawSea(){
+ const w=canvas.width,h=canvas.height,g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,"#43c3d0");g.addColorStop(.22,"#1aabc1");g.addColorStop(.52,"#087fa7");g.addColorStop(.78,"#08658f");g.addColorStop(1,"#043e69");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ for(let b=0;b<9;b++){const yy=b*h/8;ctx.save();ctx.globalAlpha=.075+(b%3)*.018;ctx.strokeStyle=b%2?"#d6fff2":"#003e67";ctx.lineWidth=13+(b%3)*5;ctx.beginPath();for(let x=-60;x<=w+80;x+=14){const y=yy+Math.sin(x*.009+b*.8)*18+Math.sin(x*.022+b)*7;if(x===-60)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke();ctx.restore()}
+ for(let i=0;i<180;i++){const x=(i*113+Math.sin(i*2.2)*34)%w,y=(i*71+Math.cos(i*1.3)*28)%h;ctx.save();ctx.globalAlpha=.12+(i%4)*.035;ctx.strokeStyle=i%3===0?"#e4fff2":"#a8e9e8";ctx.lineWidth=i%5===0?2:1;ctx.beginPath();ctx.ellipse(x,y,7+(i%7)*3,1.8+(i%3)*.5,Math.sin(i)*.2,Math.PI*.08,Math.PI*.92);ctx.stroke();ctx.restore()}
+ for(let i=0;i<13;i++){const x=(i*197+45)%w,y=(i*131+70)%h;ctx.save();ctx.globalAlpha=.18;ctx.strokeStyle="#e2fff5";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-38,y);ctx.bezierCurveTo(x-14,y-12,x+16,y+12,x+42,y-1);ctx.stroke();ctx.beginPath();ctx.moveTo(x-20,y+5);ctx.quadraticCurveTo(x+5,y-3,x+26,y+5);ctx.stroke();ctx.restore()}
+ [[.78,.25,1.15],[.18,.72,.85],[.88,.78,.66]].forEach(([rx,ry,k])=>{ctx.save();ctx.translate(w*rx,h*ry);const halo=ctx.createRadialGradient(0,0,3,0,0,48*k);halo.addColorStop(0,"#064e79aa");halo.addColorStop(.65,"#b6f8ed20");halo.addColorStop(1,"#d8fff000");ctx.fillStyle=halo;ctx.beginPath();ctx.arc(0,0,48*k,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#cffff5";ctx.globalAlpha=.35;ctx.lineWidth=2;for(let i=0;i<7;i++){ctx.beginPath();ctx.ellipse(0,0,(12+i*7)*k,(5+i*3.5)*k,.28,0,Math.PI*1.72);ctx.stroke()}ctx.restore()});
+ drawBoat(w*.72,h*.68,.8,-.12);drawBoat(w*.14,h*.32,.62,.18);drawBoat(w*.9,h*.48,.55,-.2);drawBoat(w*.42,h*.86,.7,.08);
+}
+function resize(){const dpr=Math.min(devicePixelRatio||1,2),r=canvas.getBoundingClientRect();canvas.width=r.width*dpr;canvas.height=r.height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);if(!view.x&&!view.y){const home=hexXY(-7,-7);view.x=r.width*.52-home.x;view.y=r.height*.48-home.y}render()}
+function render(){
+ const r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);drawSea();
+ buildVisibleCells();
+ ctx.save();ctx.translate(view.x,view.y);ctx.scale(view.scale,view.scale);
+ cells.sort((a,b)=>hexXY(a.q,a.r).y-hexXY(b.q,b.r).y).forEach(drawHex);
+ ctx.restore();
+}
+function screenToMap(x,y){return {x:(x-view.x)/view.scale,y:(y-view.y)/view.scale}}
+function cellAt(x,y){
+ const m=screenToMap(x,y);let best=null,dist=Infinity;
+ for(const c of cells){const p=hexXY(c.q,c.r),d=Math.hypot(m.x-p.x,m.y-p.y);if(d<CONFIG.HEX_SIZE*.9&&d<dist){best=c;dist=d}}
+ return best;
+}
+function isAdjacent(cell){return dirs.some(([q,r])=>{const n=getTile(cell.q+q,cell.r+r);return n&&n.owner==="player"&&(n.ownerId||n.updatedBy)===state.playerId;});}
+function actionFor(c){if(c.owner==="player")return (c.ownerId||c.updatedBy)===state.playerId?"train":"attack";if(c.owner==="enemy")return "attack";return "expand"}
+function actionLabel(a){return ({expand:"擴張領地",attack:"攻擊敵方",train:"訓練領地"})[a]}
+function tickEnergy(){const mins=(Date.now()-lastRegen)/60000;if(mins>=1){state.energy=Math.min(CONFIG.MAX_ENERGY,state.energy+Math.floor(mins)*CONFIG.ENERGY_REGEN_PER_MIN);lastRegen=Date.now();updateHUD()}}
+function updateHUD(){
+ $("#energyText").textContent=state.energy+"/"+CONFIG.MAX_ENERGY;$("#energyFill").style.width=(state.energy/CONFIG.MAX_ENERGY*100)+"%";
+ $("#coins").textContent=state.coins.toLocaleString("en-US");$("#playerName").textContent=state.name;$("#playerAvatar").style.filter=["none","hue-rotate(-12deg)","hue-rotate(16deg)","saturate(.85)","sepia(.12)"][state.avatar];
+}
+function openModal(title,body){$("#modalContent").innerHTML=`<h2>${title}</h2>${body}`;$("#modal").classList.add("show")}
+function closeModal(){
+ if(state.quiz&&!state.quiz.energyCharged&&CONFIG.CHARGE_ENERGY_ON_ABANDON){
+  state.energy=Math.max(0,state.energy-state.quiz.cost);updateHUD();
+ }
+ $("#modal").classList.remove("show");state.quiz=null;
+}
+function getQuestionCount(action,cell){
+ const difficulty=cell.owner==="enemy"&&cell.hp>=4?"hard":cell.owner==="player"&&cell.def>=3?"hard":cell.owner==="neutral"&&cell.type==="grass"?"easy":"normal";
+ const difficultyRule=CONFIG.QUESTIONS_PER_DIFFICULTY[difficulty]||{};
+ let count=Number(difficultyRule[action]??CONFIG.QUESTIONS_PER_ACTION[action]??1);
+ // 若啟用隨機題數，則優先使用隨機範圍；否則依行動與領地狀態決定。
+ if(CONFIG.RANDOM_QUESTION_COUNT){
+  const [min,max]=CONFIG.RANDOM_QUESTION_COUNT_RANGE;
+  count=Math.floor(Math.random()*(max-min+1))+min;
+ }else if(action==="attack"){
+  count+=Math.max(0,cell.hp-CONFIG.ENEMY_START_HP)*CONFIG.EXTRA_QUESTION_PER_ENEMY_HP;
+ }else if(action==="train"){
+  count+=Math.max(0,cell.def-1)*CONFIG.EXTRA_QUESTION_PER_DEFENSE_LEVEL;
+ }
+ return Math.max(1,Math.min(CONFIG.MAX_QUESTIONS_PER_ACTION,Math.floor(count)));
+}
+function buildQuestionSet(count){
+ const bank=QUESTION_BANK[state.world]||QUESTION_BANK.junior;
+ const pool=bank.slice();
+ // 題庫不足時會重新洗牌補足題數，避免題數受題庫長度限制。
+ const result=[];
+ while(result.length<count){
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  result.push(...pool.slice(0,Math.min(pool.length,count-result.length)));
+ }
+ return result;
+}
+function beginAction(cell){
+ if(!state.playerId){openModal("尚未連線",`<p class="info-text">請先完成 Supabase 連線與匿名登入，再進行領地操作。</p><button class="primary" onclick="closeModal()">知道了</button>`);return;}
+ if(!isAdjacent(cell)&&!(cell.owner==="player"&&cell.updatedBy===state.playerId)){
+  openModal("無法抵達",`<p class="info-text">這塊土地目前不與你的領地相鄰。請先佔領相鄰格，再繼續擴張。</p><button class="primary" onclick="closeModal()">知道了</button>`);return;
+ }
+ const action=actionFor(cell),cost=CONFIG.ENERGY_COST[action];
+ if(state.energy<cost){openModal("能量不足",`<p class="info-text">進行「${actionLabel(action)}」需要 ${cost} 點能量，目前只有 ${state.energy} 點。能量會依設定逐步恢復。</p><button class="primary" onclick="closeModal()">了解</button>`);return;}
+ const total=getQuestionCount(action,cell);
+ state.quiz={cell,action,cost,questions:buildQuestionSet(total),index:0,correctCount:0,answered:false,energyCharged:false};
+ renderQuizQuestion();
+}
+function renderQuizQuestion(){
+ const z=state.quiz;if(!z)return;
+ const q=z.questions[z.index];z.answered=false;
+ const options=q.a.map((a,i)=>`<button class="answer" data-answer="${i}">${"ＡＢＣＤ"[i]}．${a}</button>`).join("");
+ openModal(`📚 ${actionLabel(z.action)}`,`<p class="info-text">行動目標：${z.cell.q}, ${z.cell.r}　｜　能量消耗：${z.cost}<br><b>題目進度：（${z.index+1}/${z.questions.length}）</b>　答對：${z.correctCount}</p><div class="question">${q.q}</div><div class="answers">${options}</div><div id="feedback"></div><div id="explain"></div><button class="primary" id="continue" style="display:none">${z.index+1===z.questions.length?"完成並結算":"下一題"}</button>`);
+ document.querySelectorAll("[data-answer]").forEach(b=>b.addEventListener("click",()=>answer(Number(b.dataset.answer))));
+ $("#continue").addEventListener("click",nextQuestion);
+}
+function answer(index){
+ const z=state.quiz;if(!z||z.answered)return;
+ z.answered=true;
+ const q=z.questions[z.index],good=index===q.c;
+ if(good)z.correctCount++;
+ document.querySelectorAll("[data-answer]").forEach((b,i)=>{b.disabled=true;if(i===q.c)b.classList.add("correct");if(i===index&&!good)b.classList.add("wrong")});
+ $("#feedback").textContent=good?"🎉 回答正確！":"再接再厲！這題沒有答對。";
+ $("#feedback").style.color=good?"#347d2c":"#b23e31";
+ $("#explain").innerHTML=`<p class="info-text">解析：${q.e}</p>`;
+ $("#continue").style.display="inline-block";
+ $("#continue").textContent=z.index+1===z.questions.length?"完成並結算":"下一題";
+}
+function nextQuestion(){
+ const z=state.quiz;if(!z||!z.answered)return;
+ if(z.index+1<z.questions.length){z.index++;renderQuizQuestion();}
+ else finishAction();
+}
+async function finishAction(){
+ const z=state.quiz;if(!z||z.saving)return;z.saving=true;
+ const c=z.cell,required=Math.ceil(z.questions.length*CONFIG.MIN_CORRECT_RATE),passed=z.correctCount>=required;
+ if(!z.energyCharged){state.energy=Math.max(0,state.energy-z.cost);z.energyCharged=true;}
+ try{
+  if(!passed){state.correctStreak=0;await savePlayerState(false);const summary=`本次共答 ${z.questions.length} 題，答對 ${z.correctCount} 題（需至少 ${required} 題）。`;
+   closeModal();updateHUD();openModal("📘 行動未成功",`<p class="info-text">${summary}<br>正確題數未達成功門檻，領地狀態維持不變。<br>本次消耗能量：${z.cost}</p><button class="primary" id="resultClose">返回地圖</button>`);$("#resultClose").onclick=closeModal;return;}
+  const action=z.action,uid=state.playerId,previousOwnerId=c.ownerId||c.updatedBy;
+  const {data:after,error}=await supabaseClient.rpc("apply_tile_action",{
+   p_world_id:WORLD_ID,p_tile_key:tileKey(c.q,c.r),p_action:action,p_default_tile:baseTile(c.q,c.r)
+  });
+  if(error)throw error;
+  if(!after)throw new Error("這塊土地已被其他玩家先行改變，請重新整理地圖後再試一次。");
+  remoteTiles[tileKey(c.q,c.r)]=after;
+  if(action==="expand"||(action==="attack"&&after.owner==="player"&&(after.ownerId||after.updatedBy)===uid&&previousOwnerId!==uid))state.territories++;
+  state.coins+=CONFIG.CORRECT_COINS[action];state.correctStreak++;
+  await savePlayerState(true);
+  const summary=`本次共答 ${z.questions.length} 題，答對 ${z.correctCount} 題（需至少 ${required} 題）。`;
+  closeModal();render();updateHUD();openModal("🎉 行動成功",`<p class="info-text">${summary}<br>已完成「${actionLabel(action)}」，獲得 ${CONFIG.CORRECT_COINS[action]} 枚金幣。<br>本次消耗能量：${z.cost}<br>領地資料已同步至全體玩家。</p><button class="primary" id="resultClose">返回地圖</button>`);$("#resultClose").onclick=()=>{closeModal();render()};
+ }catch(err){
+  z.saving=false;updateHUD();openModal("同步失敗",`<p class="info-text">${String(err.message||err)}<br>本次答題已完成，但領地尚未變更。請確認 Supabase 設定、SQL 與網路後再試。</p><button class="primary" id="syncClose">關閉</button>`);$("#syncClose").onclick=closeModal;
+ }
+}
+async function savePlayerState(scoreChanged){
+ if(!supabaseClient||!state.playerId)return;
+ const data={name:state.name,coins:state.coins,energy:state.energy,territories:state.territories,streak:state.correctStreak,lastActionAt:new Date().toISOString()};
+ const {error}=await supabaseClient.from("world_players").upsert({world_id:WORLD_ID,user_id:state.playerId,data},{onConflict:"world_id,user_id"});
+ if(error)throw error;
+}
+function recountMyTerritories(){
+ if(!state.playerId)return;
+ const count=Object.values(remoteTiles).filter(t=>t&&t.owner==="player"&&(t.ownerId||t.updatedBy)===state.playerId).length;
+ if(count!==state.territories){state.territories=count;updateHUD();savePlayerState(false).catch(console.error);}
+}
+function setConnection(text,online=false){const el=$("#networkStatus");$("#connectionText").textContent=text;el.classList.toggle("online",online);}
+async function claimSpawn(uid){
+ const candidates=[];const start=hash32(uid.length,uid.charCodeAt(0)||1);
+ for(let q=-45;q<45;q++)for(let r=-45;r<45;r++)if(isLand(q,r)&&baseTile(q,r).owner==="neutral")candidates.push({q,r,d:Math.max(Math.abs(q+7),Math.abs(r+7),Math.abs(q+r+14)),h:hash32(q,r,start)});
+ candidates.sort((a,b)=>a.d-b.d||a.h-b.h);
+ for(const c of candidates){
+  const {data,error}=await supabaseClient.rpc("apply_tile_action",{p_world_id:WORLD_ID,p_tile_key:tileKey(c.q,c.r),p_action:"spawn",p_default_tile:baseTile(c.q,c.r)});
+  if(error)throw error;
+  if(data){remoteTiles[tileKey(c.q,c.r)]=data;return c;}
+ }
+ throw new Error("目前可用的起始土地不足，請稍後再加入。");
+}
+async function loadWorldData(){
+ const [{data:tiles,error:tileError},{data:players,error:playerError}]=await Promise.all([
+  supabaseClient.from("world_tiles").select("tile_key,tile").eq("world_id",WORLD_ID),
+  supabaseClient.from("world_players").select("user_id,data").eq("world_id",WORLD_ID)
+ ]);
+ if(tileError)throw tileError;if(playerError)throw playerError;
+ remoteTiles={};for(const row of tiles||[])remoteTiles[row.tile_key]=row.tile;
+ remotePlayers={};for(const row of players||[])remotePlayers[row.user_id]=row.data||{};
+ recountMyTerritories();render();
+}
+function setupRealtime(){
+ if(listenersStarted)return;listenersStarted=true;
+ supabaseClient.channel("world-main-database")
+  .on("postgres_changes",{event:"*",schema:"public",table:"world_tiles",filter:`world_id=eq.${WORLD_ID}`},payload=>{
+   const row=payload.new||payload.old;if(!row?.tile_key)return;
+   if(payload.eventType==="DELETE")delete remoteTiles[row.tile_key];else remoteTiles[row.tile_key]=row.tile;
+   recountMyTerritories();render();
+  })
+  .on("postgres_changes",{event:"*",schema:"public",table:"world_players",filter:`world_id=eq.${WORLD_ID}`},payload=>{
+   const row=payload.new||payload.old;if(!row?.user_id)return;
+   if(payload.eventType==="DELETE")delete remotePlayers[row.user_id];else remotePlayers[row.user_id]=row.data||{};
+  })
+  .subscribe(status=>{if(status==="SUBSCRIBED")setConnection("已連線・共同世界",true);});
+}
+function setupPresence(){
+ tabSessionId=`tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,12)}`;
+ presenceChannel=supabaseClient.channel("world-main-presence",{config:{presence:{key:tabSessionId}}});
+ presenceChannel.on("presence",{event:"sync"},()=>{
+  const count=Object.keys(presenceChannel.presenceState()).length;
+  $("#onlineCount").textContent=`在線 ${count}/${CONFIG.MAX_ONLINE}`;
+  if(count>CONFIG.MAX_ONLINE)setConnection("共同世界已超過建議人數",false);
+ });
+ return new Promise((resolve,reject)=>{
+  presenceChannel.subscribe(async status=>{
+   if(status==="SUBSCRIBED"){
+    const {error}=await presenceChannel.track({user_id:state.playerId,tab_id:tabSessionId,joined_at:new Date().toISOString()});
+    if(error)reject(error);else resolve();
+   }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")reject(new Error("Supabase Presence 連線失敗："+status));
+  });
+ });
+}
+async function initSupabase(){
+ if(!SUPABASE_URL||!SUPABASE_PUBLISHABLE_KEY||!window.supabase){setConnection("Supabase 設定或 SDK 載入失敗",false);return;}
+ if(connectionInitInProgress)return;connectionInitInProgress=true;
+ try{
+  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  let {data:{session},error:sessionError}=await supabaseClient.auth.getSession();if(sessionError)throw sessionError;
+  if(!session){const {data,error}=await supabaseClient.auth.signInAnonymously();if(error)throw error;session=data.session;}
+  const uid=session.user.id;state.playerId=uid;
+  const {data:old,error:oldError}=await supabaseClient.from("world_players").select("data").eq("world_id",WORLD_ID).eq("user_id",uid).maybeSingle();
+  if(oldError)throw oldError;
+  const oldData=old?.data||null;
+  if(oldData){state.name=oldData.name||state.name;state.coins=Number(oldData.coins??state.coins);state.energy=Number(oldData.energy??state.energy);state.territories=Number(oldData.territories??state.territories);state.correctStreak=Number(oldData.streak??0);}
+  if(!oldData?.territories){await claimSpawn(uid);state.territories=1;}
+  await savePlayerState(false);
+  setupRealtime();await loadWorldData();await setupPresence();
+  setConnection("已連線・共同世界",true);updateHUD();render();
+ }catch(err){state.playerId=null;const msg=String(err.message||err);setConnection("連線失敗："+msg.slice(0,70),false);console.error("Supabase connection error:",err);}
+ finally{connectionInitInProgress=false;}
+}
+canvas.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y};moved=false;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){view.x=drag.ox+dx;view.y=drag.oy+dy;render()}});
+canvas.addEventListener("pointerup",e=>{if(!drag)return;if(!moved){const rect=canvas.getBoundingClientRect(),c=cellAt(e.clientX-rect.left,e.clientY-rect.top);if(c){state.selected=c;render();beginAction(c)}}drag=null});
+canvas.addEventListener("wheel",e=>{e.preventDefault();const rect=canvas.getBoundingClientRect(),mx=e.clientX-rect.left,my=e.clientY-rect.top,old=view.scale;view.scale=Math.max(CONFIG.ZOOM_MIN,Math.min(CONFIG.ZOOM_MAX,view.scale*(e.deltaY<0?1.12:.89)));view.x=mx-(mx-view.x)*view.scale/old;view.y=my-(my-view.y)*view.scale/old;render()},{passive:false});
+$("#zoomIn").onclick=()=>{view.scale=Math.min(CONFIG.ZOOM_MAX,view.scale*1.15);render()};
+$("#zoomOut").onclick=()=>{view.scale=Math.max(CONFIG.ZOOM_MIN,view.scale/1.15);render()};
+$("#resetView").onclick=()=>{view.scale=1;const home=hexXY(-7,-7);view.x=canvas.clientWidth*.52-home.x;view.y=canvas.clientHeight*.48-home.y;render()};
+$("#collapse").onclick=()=>{$("#side").classList.toggle("collapsed");$("#collapse").textContent=$("#side").classList.contains("collapsed")?"❯":"❮"};
+$("#closeModal").onclick=closeModal;$("#modal").addEventListener("click",e=>{if(e.target===$("#modal"))closeModal()});
+document.querySelectorAll("[data-panel]").forEach(b=>b.addEventListener("click",()=>showPanel(b.dataset.panel)));
+function showPanel(name){
+ const panels={
+ "任務書":`<p class="info-text">🧭 <b>群島拓荒任務</b><br>・佔領 3 塊中立土地<br>・完成 2 次知識挑戰<br>・訓練 1 塊己方土地<br><small>任務進度會隨本原型中的行動更新。</small></p>`,
+ "日巡筆記":`<p class="info-text">今日探索紀錄：<br>📍 已探索 ${state.territories} 塊領地<br>📚 題庫主題：${"共同世界 main"}<br>🌊 海域仍有許多未知島嶼。</p>`,
+ "魔物指南":`<p class="info-text">📕 <b>島嶼守衛資料</b><br>紅旗領地：敵方控制區，需答題造成傷害。<br>防禦值：訓練己方土地可提高防禦等級。<br>中立土地：答對即可佔領。</p>`,
+ "競賽之盾":`<p class="info-text">🏆 本週挑戰<br>答題連勝：${state.correctStreak||0}<br>領地數：${state.territories}<br>答題連勝與領地資料會同步至共同世界。</p>`,
+ "每日獎勵":`<p class="info-text">🎁 每日登入補給：100 金幣與 20 能量。</p><button class="primary" id="dailyClaim" ${state.claimedDaily?"disabled":""}>${state.claimedDaily?"今日已領取":"領取獎勵"}</button>`,
+ "交易市集":`<div class="inventory"><div class="item">🧭<br>探險羅盤<br><b>150 金幣</b></div><div class="item">🛡️<br>守護徽章<br><b>200 金幣</b></div><div class="item">⚡<br>能量飲<br><b>100 金幣</b></div></div><p class="info-text">市集為介面示意，購買按鈕尚未加入交易規則。</p>`,
+ "道具背包":`<div class="inventory"><div class="item">🧭<br>探險羅盤<br><b>${state.inventory.compass}</b></div><div class="item">🛡️<br>守護徽章<br><b>${state.inventory.shield}</b></div><div class="item">⚡<br>能量飲<br><b>${state.inventory.energy}</b></div></div>`,
+ "好友名單":`<p class="info-text">👥 好友冒險者<br>小島探險家　在線<br>海風同學　離線<br><small>在線玩家數顯示於畫面右上角；目前上限設定為 60 人。</small></p>`,
+ "地圖圖例":`<p class="info-text">🟩 綠色：你的領地<br>🟥 紅色：敵方領地<br>🟨 淺色：中立土地<br>🌳 森林　🌵 荒地　🏠 特殊建築<br>拖曳平移、滾輪縮放，點選土地進行行動。</p>`,
+ "遊戲設定":`<div class="field"><label>玩家名稱</label><input id="settingName" value="${state.name}" maxlength="16"></div><div class="field"><label>介面提示</label><select id="settingTips"><option>顯示提示</option><option>簡潔模式</option></select></div><p class="info-text">能量恢復、行動消耗、各行動題數、難度題數與隨機題數都可在檔案頂部 CONFIG 調整。</p><button class="primary" id="saveName">儲存設定</button>`,
+ "我的班級":`<p class="info-text">🏫 班級：群島探索 801<br>導師：冒險指導員<br>成員：12 位冒險者<br><small>資料由 Supabase 即時資料庫同步。</small></p>`,
+ "班級管理":`<p class="info-text">📋 班級管理面板<br>可在正式版本加入題庫管理、學生名單與班級任務。本原型不會蒐集或上傳個人資料。</p>`,
+ "遊戲教學":`<p class="info-text"><b>新手指南</b><br>1. 點擊與己方土地相鄰的中立格進行擴張。<br>2. 點擊敵方紅色領地進行攻擊，敵方有 HP。<br>3. 點擊己方土地可答題訓練，提高防禦。<br>4. 每次行動需回答 CONFIG 設定的動態題數，完成後才結算。<br>5. 拖曳移動地圖，滾輪或右側按鈕縮放。<br>6. 全體玩家共用 world/main；只有變動過的格子會寫入資料庫。</p>`,
+ "學習數據":`<p class="info-text">📊 <b>冒險統計</b><br>目前領地：${state.territories}<br>敵方領地：${Object.values(remoteTiles).filter(c=>c.owner==="enemy").length}<br>中立土地：${"由 seed 即時生成"}<br>金幣：${state.coins.toLocaleString()}<br>能量：${state.energy}/${CONFIG.MAX_ENERGY}</p>`
+ };
+ openModal(name,panels[name]||`<p class="info-text">這是「${name}」功能的原型面板。</p>`);
+ if(name==="每日獎勵")$("#dailyClaim").onclick=()=>{if(!state.claimedDaily){state.claimedDaily=true;state.coins+=100;state.energy=Math.min(CONFIG.MAX_ENERGY,state.energy+20);closeModal();updateHUD();showPanel("每日獎勵")}};
+ if(name==="遊戲設定")$("#saveName").onclick=()=>{state.name=$("#settingName").value.trim()||"冒險者";updateHUD();closeModal()};
+}
+$("#editPlayer").onclick=()=>{openModal("編輯玩家",`<div class="field"><label>玩家名稱</label><input id="newName" maxlength="16" value="${state.name}"></div><button class="primary" id="savePlayer">儲存</button>`);$("#savePlayer").onclick=()=>{state.name=$("#newName").value.trim()||"冒險者";updateHUD();closeModal()}};
+$("#changeAvatar").onclick=()=>{state.avatar=(state.avatar+1)%5;updateHUD()};
+$("#logout").onclick=()=>{openModal("登出共同世界",`<p class="info-text">登出後會結束本次 Supabase 玩家連線。再次開啟頁面即可重新登入。</p><button class="primary" id="confirmLogout">登出</button>`);$("#confirmLogout").onclick=async()=>{closeModal();if(presenceChannel){await presenceChannel.untrack();await supabaseClient.removeChannel(presenceChannel);presenceChannel=null;}if(supabaseClient)await supabaseClient.auth.signOut();state.playerId=null;setConnection("已登出",false);$("#onlineCount").textContent="在線 0/60";};};
+window.addEventListener("resize",resize);
+makeMap();updateHUD();resize();initSupabase();
+setInterval(tickEnergy,10000);
+</script>
+</body>
+</html>
