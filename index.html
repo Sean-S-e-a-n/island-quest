@@ -8,534 +8,1813 @@
 :root{
  --wood:#4b2e1d;--wood2:#75472b;--wood3:#a87545;--gold:#f5d58a;
  --cream:#fff2cf;--ink:#3b281b;--sea:#087ca5;--sea2:#075a82;
- --green:#6eaa55;--red:#c84b3e;--panel:#fff8e8;
+ --green:#4ea345;--red:#c84b3e;--panel:#fff8e8;
 }
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;font-family:system-ui,"Noto Sans TC",sans-serif;color:var(--ink);background:#075b83}
-button,select,input{font:inherit}
+button,select,input,textarea{font:inherit}
 button{cursor:pointer}
-#topbar{height:62px;position:absolute;inset:0 0 auto;z-index:10;display:flex;align-items:center;gap:12px;padding:7px 14px;color:#fff3d4;background:linear-gradient(180deg,#68432b,#3d2619);border-bottom:4px solid #b27a45;box-shadow:0 3px 10px #1238}
-.brand{font-family:Georgia,serif;font-size:25px;font-weight:900;letter-spacing:-1px;color:#ffe19a;text-shadow:2px 2px #28170f;white-space:nowrap}
+button:disabled{opacity:.55;cursor:not-allowed}
+
+/* 頂部列 */
+#topbar{height:62px;position:absolute;inset:0 0 auto;z-index:10;display:flex;align-items:center;gap:10px;padding:7px 14px;color:#fff3d4;background:linear-gradient(180deg,#68432b,#3d2619);border-bottom:4px solid #b27a45;box-shadow:0 3px 10px #1238}
+.brand{font-family:Georgia,serif;font-size:24px;font-weight:900;letter-spacing:-1px;color:#ffe19a;text-shadow:2px 2px #28170f;white-space:nowrap}
 .brand small{font:10px system-ui;display:block;letter-spacing:2px;text-align:center;color:#f4d8a6;margin-top:-5px}
-#networkStatus{padding:7px 10px;border:1px solid #bd8a55;border-radius:8px;background:#2e2119;color:#ffe8b5;font-size:12px;font-weight:800;white-space:nowrap}
+#networkStatus{padding:6px 10px;border:1px solid #bd8a55;border-radius:8px;background:#2e2119;color:#ffe8b5;font-size:12px;font-weight:800;white-space:nowrap}
 #networkStatus .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e7a53e;margin-right:6px}
 #networkStatus.online .dot{background:#75d46b;box-shadow:0 0 7px #75d46b}
-.toplinks{display:flex;gap:6px;flex:1;justify-content:center}
-.woodbtn{border:1px solid #bd8a55;border-bottom:3px solid #2b1b12;background:linear-gradient(#805331,#55331f);color:#fff0cd;padding:8px 11px;border-radius:7px;font-weight:700;box-shadow:inset 0 1px #ffffff30}
-.woodbtn:hover,.plank:hover{filter:brightness(1.18);transform:translateY(-1px)}
+.toplinks{display:flex;gap:6px;flex:1;justify-content:center;overflow-x:auto}
+.woodbtn{border:1px solid #bd8a55;border-bottom:3px solid #2b1b12;background:linear-gradient(#805331,#55331f);color:#fff0cd;padding:7px 11px;border-radius:7px;font-weight:700;white-space:nowrap;box-shadow:inset 0 1px #ffffff30}
+.woodbtn:hover,.plank:hover{filter:brightness(1.16);transform:translateY(-1px)}
+.woodbtn.admin-btn{background:linear-gradient(#e0a738,#a56614);border-color:#ffe494;color:#2b1506;font-weight:900}
 .account{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.avatar-mini{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#f1c66f;border:3px solid #ffe4a4;font-size:20px}
+.role-badge{font-size:11px;font-weight:900;padding:4px 8px;border-radius:999px;background:#2f1f14;border:1px solid #d4a464;color:#ffe7a8}
+.role-badge.admin{background:#f3bd49;color:#331804;border-color:#fff2bd}
+
+/* 遊戲地圖區 */
 #game{position:absolute;inset:62px 0 0;background:radial-gradient(ellipse at 50% 45%,#21a4c2 0%,#087da4 48%,#075579 100%);overflow:hidden}
 #mapCanvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
 #mapCanvas.dragging{cursor:grabbing}
-#side{position:absolute;z-index:5;left:10px;top:12px;width:174px;padding:9px 9px 12px;background:linear-gradient(90deg,#55341f,#86552f 15%,#57351f 88%,#3d2518);border:3px solid #bd8950;border-radius:10px;box-shadow:0 5px 12px #1238;color:#fff0cd;transition:transform .2s}
-#side.collapsed{transform:translateX(-190px)}
+#tileTooltip{display:none;position:fixed;z-index:15;pointer-events:none;background:#2b1c12ee;color:#fff4d8;border:2px solid #e6b86a;border-radius:9px;padding:7px 10px;font-size:12px;line-height:1.45;box-shadow:0 6px 18px #0006;max-width:240px}
+
+/* 左側功能選單 */
+#side{position:absolute;z-index:5;left:10px;top:12px;width:176px;padding:9px 9px 12px;background:linear-gradient(90deg,#55341f,#86552f 15%,#57351f 88%,#3d2518);border:3px solid #bd8950;border-radius:10px;box-shadow:0 5px 12px #1238;color:#fff0cd;transition:transform .2s}
+#side.collapsed{transform:translateX(-192px)}
 .side-head{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:15px;padding:2px 2px 8px;border-bottom:1px solid #d3a36a}
 #collapse{border:0;border-radius:5px;background:#d6a15d;color:#3d2619;font-weight:bold;padding:3px 8px}
 .quick{display:flex;justify-content:space-around;padding:9px 0}
-.quick button{width:43px;height:43px;border-radius:50%;border:3px solid #e5bd7b;background:radial-gradient(#fff1c9,#c18442);font-size:21px;box-shadow:0 3px #2b1b12}
+.quick button{width:42px;height:42px;border-radius:50%;border:3px solid #e5bd7b;background:radial-gradient(#fff1c9,#c18442);font-size:19px;box-shadow:0 3px #2b1b12}
 .planks{display:grid;gap:6px}
 .plank{width:100%;padding:8px 4px;border:2px solid #d0a06a;border-radius:5px;background:linear-gradient(90deg,#9a663a,#714326,#9a663a);color:#fff0cf;text-align:left;font-weight:800;text-shadow:1px 1px #3c2415;box-shadow:0 3px #2c1a10;transition:.12s}
-.plank span{display:inline-block;width:27px;text-align:center;font-size:17px}
-#playerCard{position:absolute;z-index:6;left:12px;bottom:14px;width:292px;display:flex;gap:12px;padding:11px;background:linear-gradient(145deg,#fff1ce 0%,#efc77c 48%,#bd8148 100%);border:3px solid #704321;border-radius:13px;box-shadow:0 6px 0 #422818,0 10px 22px #082b4388,inset 0 2px #fff9d9;color:#4b2e1b}
-.bigavatar{width:76px;height:76px;flex:none;border-radius:50%;overflow:hidden;border:4px solid #fff0c6;background:radial-gradient(circle at 35% 22%,#fff8df,#d69a55 72%,#86502d);position:relative;box-shadow:0 3px 0 #754321,inset 0 2px 5px #fff}
+.plank span{display:inline-block;width:27px;text-align:center;font-size:16px}
+
+/* 左下玩家狀態卡 */
+#playerCard{position:absolute;z-index:6;left:12px;bottom:14px;width:302px;display:flex;gap:12px;padding:11px;background:linear-gradient(145deg,#fff1ce 0%,#efc77c 48%,#bd8148 100%);border:3px solid #704321;border-radius:13px;box-shadow:0 6px 0 #422818,0 10px 22px #082b4388,inset 0 2px #fff9d9;color:#4b2e1b}
+.bigavatar{width:74px;height:74px;flex:none;border-radius:50%;overflow:hidden;border:4px solid #fff0c6;background:radial-gradient(circle at 35% 22%,#fff8df,#d69a55 72%,#86502d);position:relative;box-shadow:0 3px 0 #754321,inset 0 2px 5px #fff}
 .portrait{width:100%;height:100%;display:block}
 .statusdot{position:absolute;right:0;bottom:0;background:#58b957;border:2px solid #fff7df;width:14px;height:14px;border-radius:50%}
 .playerdata{flex:1;min-width:0}
 .playerline{display:flex;justify-content:space-between;align-items:center;font-weight:950;font-size:15px;color:#4a2d19;text-shadow:0 1px #fff3d0}
 .playerline button{border:0;background:transparent;font-size:14px;padding:0 2px}
-.stat{height:18px;background:#654326;border-radius:8px;margin-top:7px;overflow:hidden;position:relative;border:2px solid #754a28;box-shadow:inset 0 2px 3px #28180f}
+.subline{font-size:11px;font-weight:800;color:#6f431d;margin-top:2px}
+.stat{height:18px;background:#654326;border-radius:8px;margin-top:6px;overflow:hidden;position:relative;border:2px solid #754a28;box-shadow:inset 0 2px 3px #28180f}
 .fill{height:100%;width:100%;background:linear-gradient(#a8ed6c,#4f9e38)}
 .stat.energy .fill{background:linear-gradient(180deg,#ffe68d 0%,#ffb32e 50%,#e87919 100%);box-shadow:inset 0 1px 2px #fff9b8}
 .stat label{position:absolute;inset:0;text-align:center;font-size:10px;line-height:14px;color:#fffdf2;font-weight:900;text-shadow:1px 1px #59300e}
-.coins{font-size:18px;line-height:1.15;font-weight:1000;letter-spacing:.4px;margin-top:7px;color:#573314;text-shadow:0 1px #fff2cf}
-#zoomControls{position:absolute;right:15px;top:15px;z-index:3;display:grid;gap:5px}
-#zoomControls button{width:38px;height:38px;border:2px solid #f6dba6;border-radius:8px;background:#4d351fdd;color:white;font-size:22px;font-weight:bold}
-#modal{display:none;position:absolute;z-index:20;inset:0;background:#102b3dcc;align-items:center;justify-content:center;padding:16px}
+.coins{font-size:16px;line-height:1.2;font-weight:900;margin-top:6px;color:#573314;display:flex;justify-content:space-between;align-items:center}
+
+/* 右側縮放與回我家按鈕 */
+#zoomControls{position:absolute;right:15px;top:15px;z-index:5;display:grid;gap:6px;justify-items:end}
+#zoomControls button{min-width:40px;height:40px;border:2px solid #f6dba6;border-radius:9px;background:#4d351fee;color:white;font-size:18px;font-weight:bold;padding:0 10px;box-shadow:0 3px 8px #0005}
+#zoomControls button:hover{filter:brightness(1.18)}
+#zoomControls button.home-btn{background:linear-gradient(#d89626,#9e5f12);border-color:#fff0a8;color:#fffdf2;font-size:13px;font-weight:900;padding:0 12px}
+
+/* 右下精簡圖例 */
+#miniLegend{position:absolute;right:15px;bottom:14px;z-index:5;background:#2f1e13dd;color:#fff2cf;border:2px solid #bd8a55;border-radius:10px;padding:8px 11px;font-size:12px;line-height:1.6;box-shadow:0 4px 12px #0005}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid #fff8}
+
+/* 通用彈窗 */
+#modal{display:none;position:fixed;z-index:30;inset:0;background:#102b3dcc;align-items:center;justify-content:center;padding:16px}
 #modal.show{display:flex}
-.dialog{width:min(560px,96vw);max-height:90vh;overflow:auto;background:linear-gradient(145deg,#fff9e9,#f0d9a9);border:5px solid #704528;border-radius:15px;box-shadow:0 12px 35px #081c2c99;padding:18px;position:relative}
+.dialog{width:min(620px,96vw);max-height:90vh;overflow:auto;background:linear-gradient(145deg,#fff9e9,#f0d9a9);border:5px solid #704528;border-radius:15px;box-shadow:0 12px 35px #081c2c99;padding:18px;position:relative}
+.dialog.wide{width:min(980px,96vw)}
 .dialog h2{margin:0 38px 12px 0;color:#603a20}
 .close{position:absolute;right:12px;top:10px;border:0;border-radius:50%;width:32px;height:32px;background:#75472b;color:white;font-size:20px}
-.question{font-size:19px;font-weight:900;line-height:1.5;padding:14px;background:#fff1ce;border:2px solid #d3a66b;border-radius:10px}
+.question{font-size:18px;font-weight:900;line-height:1.5;padding:14px;background:#fff1ce;border:2px solid #d3a66b;border-radius:10px}
 .answers{display:grid;gap:8px;margin:14px 0}
 .answer{padding:11px;text-align:left;border:2px solid #bd9660;border-radius:8px;background:#fffdf6;color:#49311e;font-weight:700}
 .answer:hover{background:#fff0c9}
 .answer.correct{background:#d9f0c9;border-color:#4e9a3d}
 .answer.wrong{background:#f7d1c7;border-color:#c44b3d}
-#feedback{font-weight:800;min-height:26px;margin:8px 0}
-.primary{background:linear-gradient(#a96c36,#714322);border:2px solid #5b351d;border-bottom-width:4px;border-radius:8px;padding:9px 16px;color:#fff2d4;font-weight:900}
-.info-text{line-height:1.7}
+#feedback{font-weight:800;min-height:24px;margin:8px 0}
+.primary{background:linear-gradient(#a96c36,#714322);border:2px solid #5b351d;border-bottom-width:4px;border-radius:8px;padding:8px 15px;color:#fff2d4;font-weight:900}
+.secondary{background:#fff5dc;border:2px solid #b68952;border-radius:8px;padding:7px 12px;color:#5a371b;font-weight:800}
+.danger{background:linear-gradient(#c94d3f,#922d22);border:2px solid #6b1d15;border-radius:8px;padding:7px 12px;color:#fff3ef;font-weight:800}
+.sm-btn{padding:4px 8px;font-size:12px;border-radius:6px}
+.info-text{line-height:1.65;margin:8px 0}
 .field{display:grid;gap:5px;margin:10px 0}
-.field input,.field select{padding:9px;border:2px solid #c69b60;border-radius:7px;background:white}
+.field label{font-weight:800;font-size:13px;color:#5b361a}
+.field input,.field select,.field textarea{padding:9px;border:2px solid #c69b60;border-radius:7px;background:white;width:100%}
+.row-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
 .inventory{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .item{padding:12px 5px;text-align:center;background:#fff0ce;border:2px solid #d2ad74;border-radius:9px}
+
+/* 登入遮罩 */
+#authOverlay{position:fixed;inset:0;z-index:40;background:radial-gradient(circle at 50% 35%,#1a8fb0ee,#063b58f7);display:flex;align-items:center;justify-content:center;padding:16px}
+#authOverlay.hidden{display:none}
+.auth-card{width:min(430px,95vw);background:linear-gradient(145deg,#fff9ea,#eed49e);border:5px solid #6d4123;border-radius:18px;padding:24px;box-shadow:0 18px 45px #031b2b99}
+.auth-title{text-align:center;margin:0 0 6px;font-size:26px;font-weight:950;color:#563117}
+.auth-sub{text-align:center;margin:0 0 18px;font-size:13px;color:#734824;line-height:1.5}
+.auth-msg{min-height:22px;font-size:13px;font-weight:800;margin:8px 0;color:#b13629}
+.auth-msg.ok{color:#2e7b2b}
+.auth-hint{font-size:12px;color:#6c4523;background:#fff4d4;border:1px dashed #c89756;border-radius:8px;padding:9px 11px;margin-top:14px;line-height:1.55}
+
+/* 管理後台樣式 */
+.tabs{display:flex;gap:8px;margin-bottom:14px;border-bottom:2px solid #cfa369;padding-bottom:8px}
+.tab-btn{padding:8px 15px;border:2px solid #b98a4f;border-radius:8px;background:#f7e4bc;color:#573419;font-weight:900}
+.tab-btn.active{background:linear-gradient(#8e592d,#5f371c);color:#fff2d1;border-color:#4c2b15}
+.admin-card{background:#fff7e2;border:2px solid #d4aa70;border-radius:10px;padding:13px;margin-bottom:12px}
+.admin-card h3{margin:0 0 10px;font-size:16px;color:#583419}
+.table-wrap{overflow:auto;max-height:340px;border:1px solid #d3ab74;border-radius:8px;background:white}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 9px;border-bottom:1px solid #efe0c2;text-align:left;vertical-align:middle}
+th{background:#f7e5be;color:#4f2e16;position:sticky;top:0;z-index:1;white-space:nowrap}
+.pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:800}
+.pill.admin{background:#fce29b;color:#6b4104}
+.pill.student{background:#dff1ff;color:#17527a}
+.pill.warn{background:#ffe5c2;color:#8c4700}
+.pill.ok{background:#daf3d5;color:#20631d}
+.pill.off{background:#f3d4d1;color:#8e251c}
+.q-item{padding:10px;border-bottom:1px solid #eee0c6;display:grid;gap:4px}
+.q-item:last-child{border-bottom:0}
+.actions-inline{display:flex;flex-wrap:wrap;gap:5px}
+
 @media(max-width:760px){
- #topbar{gap:6px;padding:6px;height:56px}.brand{font-size:19px}.brand small{font-size:8px}
- .toplinks{justify-content:flex-start;overflow-x:auto}.toplinks .woodbtn{font-size:11px;padding:7px;white-space:nowrap}
- #networkStatus{font-size:10px;padding:6px}.account .woodbtn{font-size:11px;padding:6px}
- #game{inset:56px 0 0}#side{width:145px;transform:scale(.88);transform-origin:top left}
- #side.collapsed{transform:translateX(-160px) scale(.88)}
- #playerCard{width:238px;transform:scale(.88);transform-origin:bottom left}
+ #topbar{gap:6px;padding:6px;height:56px}.brand{font-size:18px}.brand small{font-size:8px}
+ .toplinks{justify-content:flex-start}.toplinks .woodbtn{font-size:11px;padding:6px 8px}
+ #networkStatus{font-size:10px;padding:5px 7px}
+ #game{inset:56px 0 0}#side{width:146px;transform:scale(.88);transform-origin:top left}
+ #side.collapsed{transform:translateX(-162px) scale(.88)}
+ #playerCard{width:248px;transform:scale(.88);transform-origin:bottom left}
+ #miniLegend{display:none}
 }
 </style>
 </head>
 <body>
+
+<!-- 登入 / 首次設定密碼畫面 -->
+<div id="authOverlay">
+ <div class="auth-card">
+  <h1 class="auth-title">🏝️ 群島學院</h1>
+  <p class="auth-sub">六角領地冒險｜管理員與學生登入系統</p>
+  <div id="authStep1">
+   <div class="field">
+    <label for="loginUsername">帳號（由管理員建立）</label>
+    <input id="loginUsername" autocomplete="username" placeholder="請輸入帳號，例如 admin 或學生帳號" maxlength="20">
+   </div>
+   <div id="authMsg1" class="auth-msg"></div>
+   <button class="primary" id="btnCheckAccount" style="width:100%">下一步</button>
+   <div class="auth-hint">
+    💡 <b>首次登入說明：</b>學生或管理員第一次輸入帳號後，系統會自動引導您設定自己的密碼。若忘記密碼，請聯絡管理員於後台修改或重設。
+   </div>
+  </div>
+  <div id="authStepPassword" style="display:none">
+   <p class="info-text" id="authWelcome" style="margin-top:0;font-weight:800;color:#4f2e16"></p>
+   <div class="field">
+    <label for="loginPassword" id="loginPasswordLabel">密碼</label>
+    <input id="loginPassword" type="password" autocomplete="current-password" placeholder="請輸入密碼（至少 6 碼）" maxlength="128">
+   </div>
+   <div class="field" id="confirmPasswordWrap" style="display:none">
+    <label for="loginPasswordConfirm">確認新密碼</label>
+    <input id="loginPasswordConfirm" type="password" autocomplete="new-password" placeholder="請再輸入一次密碼" maxlength="128">
+   </div>
+   <div id="authMsg2" class="auth-msg"></div>
+   <div style="display:flex;gap:8px">
+    <button class="secondary" id="btnBackStep1" style="flex:1">更換帳號</button>
+    <button class="primary" id="btnSubmitAuth" style="flex:2">登入遊戲</button>
+   </div>
+  </div>
+ </div>
+</div>
+
+<!-- 頂部導覽列 -->
 <header id="topbar">
  <div class="brand">PaGamO<small>ISLAND QUEST</small></div>
- <div id="networkStatus"><i class="dot"></i><span id="connectionText">連線初始化…</span></div>
+ <div id="networkStatus"><i class="dot"></i><span id="connectionText">待登入…</span></div>
  <nav class="toplinks">
-  <button class="woodbtn" data-panel="遊戲設定">⚙ 遊戲設定</button><button class="woodbtn" data-panel="我的班級">🏫 我的班級</button><button class="woodbtn" data-panel="班級管理">📋 班級管理</button><button class="woodbtn" data-panel="遊戲教學">❔ 遊戲教學</button><button class="woodbtn" data-panel="學習數據">📊 學習數據</button>
+  <button class="woodbtn admin-btn" id="btnAdminPanel" style="display:none">🛠 管理後台</button>
+  <button class="woodbtn" data-panel="遊戲設定">⚙ 遊戲設定</button>
+  <button class="woodbtn" data-panel="領地排行榜">🏆 領地排行</button>
+  <button class="woodbtn" data-panel="遊戲教學">❔ 遊戲教學</button>
+  <button class="woodbtn" data-panel="學習數據">📊 學習數據</button>
  </nav>
- <div class="account"><div class="avatar-mini">🧑‍🎓</div><span id="onlineCount" style="font-size:12px;color:#ffe8b5;white-space:nowrap">在線 0/60</span><button class="woodbtn" id="logout">登出</button></div>
+ <div class="account">
+  <span class="role-badge" id="roleBadge">未登入</span>
+  <span id="onlineCount" style="font-size:12px;color:#ffe8b5;white-space:nowrap">在線 0/60</span>
+  <button class="woodbtn" id="btnChangePwd">🔑 改密碼</button>
+  <button class="woodbtn" id="logout">登出</button>
+ </div>
 </header>
+
+<!-- 遊戲地圖 -->
 <main id="game">
  <canvas id="mapCanvas"></canvas>
+ <div id="tileTooltip"></div>
  <aside id="side">
   <div class="side-head"><span>🪵 功能選單</span><button id="collapse">❮</button></div>
-  <div class="quick"><button data-panel="道具背包" title="道具背包">🎒</button><button data-panel="好友名單" title="好友">👥</button><button data-panel="地圖圖例" title="地圖圖例">🗺️</button></div>
+  <div class="quick">
+   <button data-panel="道具背包" title="道具背包">🎒</button>
+   <button data-panel="領地排行榜" title="各國排行">🏆</button>
+   <button data-panel="地圖圖例" title="地圖圖例">🗺️</button>
+  </div>
   <div class="planks">
-   <button class="plank" data-panel="任務書"><span>📜</span>任務書 <small>!</small></button>
+   <button class="plank" data-panel="任務書"><span>📜</span>任務書</button>
    <button class="plank" data-panel="日巡筆記"><span>📔</span>日巡筆記</button>
    <button class="plank" data-panel="魔物指南"><span>📖</span>魔物指南</button>
    <button class="plank" data-panel="競賽之盾"><span>🛡️</span>競賽之盾</button>
    <button class="plank" data-panel="每日獎勵"><span>🎁</span>每日獎勵</button>
-   <button class="plank" data-panel="交易市集"><span>🏪</span>交易市集</button>
   </div>
  </aside>
+
  <section id="playerCard">
   <div class="bigavatar" id="playerAvatar" aria-label="玩家頭像">
    <svg class="portrait" viewBox="0 0 100 100" role="img" aria-label="冒險者人物插畫">
-    <defs><linearGradient id="skin" x2=".2" y2="1"><stop stop-color="#f8d2a0"/><stop offset="1" stop-color="#c77c4d"/></linearGradient><linearGradient id="hair" x2="0" y2="1"><stop stop-color="#51301f"/><stop offset="1" stop-color="#211914"/></linearGradient><linearGradient id="shirt" x2="0" y2="1"><stop stop-color="#668b55"/><stop offset="1" stop-color="#304d38"/></linearGradient></defs>
-    <path d="M8 100Q12 76 34 72H66Q89 77 92 100Z" fill="url(#shirt)"/><path d="M31 74Q50 62 69 74L76 100H24Z" fill="#e4b77d"/>
+    <defs>
+     <linearGradient id="skin" x2=".2" y2="1"><stop stop-color="#f8d2a0"/><stop offset="1" stop-color="#c77c4d"/></linearGradient>
+     <linearGradient id="hair" x2="0" y2="1"><stop stop-color="#51301f"/><stop offset="1" stop-color="#211914"/></linearGradient>
+     <linearGradient id="shirt" x2="0" y2="1"><stop stop-color="#668b55"/><stop offset="1" stop-color="#304d38"/></linearGradient>
+    </defs>
+    <path d="M8 100Q12 76 34 72H66Q89 77 92 100Z" fill="url(#shirt)"/>
+    <path d="M31 74Q50 62 69 74L76 100H24Z" fill="#e4b77d"/>
     <path d="M22 42Q18 10 50 9Q82 10 78 45L73 69Q65 83 50 83Q34 82 27 68Z" fill="url(#skin)"/>
     <path d="M20 46Q13 13 39 7Q66 -1 81 23Q86 34 79 53L73 37Q63 31 56 22Q45 35 25 37Z" fill="url(#hair)"/>
-    <path d="M24 43Q15 40 18 53Q20 62 29 59" fill="#d99a6e"/><path d="M76 43Q85 40 82 53Q80 62 71 59" fill="#c98258"/>
-    <path d="M34 47Q40 43 45 47M56 47Q62 43 67 47" stroke="#4b2c20" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="40" cy="52" rx="2.7" ry="3.3" fill="#30221c"/><ellipse cx="61" cy="52" rx="2.7" ry="3.3" fill="#30221c"/>
-    <path d="M50 52Q47 61 51 62M42 68Q50 73 59 67" stroke="#a85f43" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M28 38Q37 29 48 31M53 31Q66 28 74 38" stroke="#211914" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M24 43Q15 40 18 53Q20 62 29 59" fill="#d99a6e"/>
+    <path d="M76 43Q85 40 82 53Q80 62 71 59" fill="#c98258"/>
+    <path d="M34 47Q40 43 45 47M56 47Q62 43 67 47" stroke="#4b2c20" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <ellipse cx="40" cy="52" rx="2.7" ry="3.3" fill="#30221c"/><ellipse cx="61" cy="52" rx="2.7" ry="3.3" fill="#30221c"/>
+    <path d="M50 52Q47 61 51 62M42 68Q50 73 59 67" stroke="#a85f43" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M28 38Q37 29 48 31M53 31Q66 28 74 38" stroke="#211914" stroke-width="5" fill="none" stroke-linecap="round"/>
     <path d="M33 82L50 91L67 82" fill="none" stroke="#f2d4a0" stroke-width="3"/>
-   </svg><i class="statusdot"></i></div>
+   </svg><i class="statusdot"></i>
+  </div>
   <div class="playerdata">
-   <div class="playerline"><span id="playerName">Sean</span><span><button title="編輯玩家" id="editPlayer">✏️</button> <button title="切換頭像" id="changeAvatar">🔄</button></span></div>
+   <div class="playerline">
+    <span id="playerName">尚未登入</span>
+    <span><button title="修改顯示名稱" id="editPlayer">✏️</button> <button title="切換頭像色調" id="changeAvatar">🔄</button></span>
+   </div>
+   <div class="subline" id="playerSubline">帳號：—</div>
    <div class="stat energy"><div class="fill" id="energyFill"></div><label id="energyText">200/200</label></div>
-   <div class="coins"><span id="coins">1,107,666</span></div>
+   <div class="coins">
+    <span>🪙 <span id="coins">500</span></span>
+    <span style="font-size:13px">🗺️ <span id="territoryCount">0</span> 格</span>
+   </div>
   </div>
  </section>
- <div id="zoomControls"><button id="zoomIn">＋</button><button id="zoomOut">－</button><button id="resetView">⌖</button></div>
+
+ <div id="zoomControls">
+  <button class="home-btn" id="goHome" title="回到我的基地（我家）">★ 回到我家</button>
+  <button id="zoomIn" title="放大">＋</button>
+  <button id="zoomOut" title="縮小">－</button>
+ </div>
+
+ <div id="miniLegend">
+  <div><i class="swatch" style="background:#76d964;border-color:#ffe45e;border-width:2px"></i>你的領地（★ 我家）</div>
+  <div><i class="swatch" style="background:#67b8f5;border-color:#cceaff"></i>其他玩家國土（各色區分）</div>
+  <div><i class="swatch" style="background:#e8785d"></i>敵方守衛領地</div>
+  <div><i class="swatch" style="background:#c8df91"></i>中立土地</div>
+ </div>
 </main>
-<div id="modal"><section class="dialog"><button class="close" id="closeModal">×</button><div id="modalContent"></div></section></div>
+
+<!-- 彈窗容器 -->
+<div id="modal">
+ <section class="dialog" id="modalDialog">
+  <button class="close" id="closeModal">×</button>
+  <div id="modalContent"></div>
+ </section>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
-/* Supabase 前端設定：Publishable key 可放在瀏覽器；資料權限由 RLS 與 RPC 控制。 */
+
+/* ============================================================
+   Supabase 設定（僅使用 Publishable key，所有寫入與管理操作
+   皆經由 game-auth Edge Function 驗證 Session 與角色權限）
+============================================================ */
 const SUPABASE_URL = "https://apkxmtgrvjumecrqsnbz.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Z-GVnUtVw7PDXxCIC0FnJw_SOthEHI_";
-/* 所有未能由參考畫面確認的數值集中於此，方便自行調整。 */
-const CONFIG={
- WORLD_SIZE:90, WORLD_SEED:20261219, MAX_ONLINE:60,
- MAX_ENERGY:200, START_ENERGY:200, START_COINS:1107666,
- ENERGY_COST:{expand:10,attack:14,train:8},
- ENERGY_REGEN_PER_MIN:2, CORRECT_COINS:{expand:35,attack:45,train:20},
- WRONG_COINS:0, ATTACK_DAMAGE:1, TRAIN_DEFENSE_GAIN:1,
- ENEMY_START_HP:2, HEX_SIZE:40, HEX_DEPTH:25, ZOOM_MIN:.55, ZOOM_MAX:1.8,
- QUIZ_PER_ACTION:true,
- // 每種行動的基本題數，可分別設為 1、2、3、5 等任意正整數。
- QUESTIONS_PER_ACTION:{expand:2,attack:3,train:1},
- // 可選難度覆寫；未設定的難度會使用上方基本題數。
- QUESTIONS_PER_DIFFICULTY:{
-  easy:{expand:1,attack:2,train:1},
-  normal:{expand:2,attack:3,train:1},
-  hard:{expand:3,attack:5,train:2}
+const API_URL = `${SUPABASE_URL}/functions/v1/game-auth`;
+const SESSION_STORAGE_KEY = "island_quest_session_v2";
+const WORLD_ID = "main";
+
+const CONFIG = {
+ WORLD_SIZE: 90, WORLD_SEED: 20261219, MAX_ONLINE: 60,
+ MAX_ENERGY: 200, START_ENERGY: 200, START_COINS: 500,
+ ENERGY_COST: { expand: 10, attack: 14, train: 8 },
+ ENERGY_REGEN_PER_MIN: 2,
+ CORRECT_COINS: { expand: 35, attack: 45, train: 20 },
+ ATTACK_DAMAGE: 1, TRAIN_DEFENSE_GAIN: 1,
+ ENEMY_START_HP: 2, HEX_SIZE: 40, HEX_DEPTH: 25,
+ ZOOM_MIN: 0.45, ZOOM_MAX: 1.85,
+ QUESTIONS_PER_ACTION: { expand: 2, attack: 3, train: 1 },
+ QUESTIONS_PER_DIFFICULTY: {
+  easy: { expand: 1, attack: 2, train: 1 },
+  normal: { expand: 2, attack: 3, train: 1 },
+  hard: { expand: 3, attack: 5, train: 2 }
  },
- // true 時由 RANDOM_QUESTION_COUNT_RANGE 隨機決定本次題數。
- RANDOM_QUESTION_COUNT:false,
- RANDOM_QUESTION_COUNT_RANGE:[1,5],
- // 敵方 HP 與己方防禦等級可額外增加題數。
- EXTRA_QUESTION_PER_ENEMY_HP:1,
- EXTRA_QUESTION_PER_DEFENSE_LEVEL:1,
- MAX_QUESTIONS_PER_ACTION:8,
- // 本次正確率達到此比例才會成功執行行動。
- MIN_CORRECT_RATE:0.6,
- // 放棄或關閉答題視窗時是否扣能量；false 表示放棄不扣能量。
- CHARGE_ENERGY_ON_ABANDON:false
+ RANDOM_QUESTION_COUNT: false,
+ RANDOM_QUESTION_COUNT_RANGE: [1, 5],
+ EXTRA_QUESTION_PER_ENEMY_HP: 1,
+ EXTRA_QUESTION_PER_DEFENSE_LEVEL: 1,
+ MAX_QUESTIONS_PER_ACTION: 8,
+ MIN_CORRECT_RATE: 0.6,
+ CHARGE_ENERGY_ON_ABANDON: false
 };
-const QUESTION_BANK={
- junior:[
-  {q:"下列哪一個數字是質數？",a:["21","29","39","51"],c:1,e:"29 的正因數只有 1 和 29。"},
-  {q:"地球表面積最大的海洋是哪一個？",a:["大西洋","印度洋","太平洋","北冰洋"],c:2,e:"太平洋是地球上面積最大的海洋。"},
-  {q:"「光合作用」主要在哪個胞器進行？",a:["粒線體","葉綠體","細胞核","液泡"],c:1,e:"植物細胞的葉綠體含有葉綠素，是光合作用的主要場所。"},
-  {q:"下列哪一個詞語的意思最接近「謹慎」？",a:["草率","小心","急躁","隨意"],c:1,e:"謹慎表示做事小心、不輕忽。"},
-  {q:"英文單字「environment」的意思是？",a:["環境","娛樂","能源","經驗"],c:0,e:"environment 是「環境」的意思。"}
- ],
- primary:[
-  {q:"一年有幾個月？",a:["10 個","11 個","12 個","13 個"],c:2,e:"一年有 12 個月。"},
-  {q:"下列哪個數字最大？",a:["0.8","0.08","0.18","0.5"],c:0,e:"0.8 等於 0.80，大於其他選項。"}
- ],
- science:[
-  {q:"水在標準大氣壓下的沸點約為幾度？",a:["0°C","50°C","100°C","150°C"],c:2,e:"標準大氣壓下，水的沸點約為 100°C。"},
-  {q:"聲音主要透過什麼傳播？",a:["真空","介質","光線","磁場"],c:1,e:"聲音需要介質傳播，不能在真空中傳播。"}
- ],
- english:[
-  {q:"「She ___ to school every day.」空格應填？",a:["go","goes","going","gone"],c:1,e:"主詞 She 為第三人稱單數，現在簡單式動詞加 -es。"},
-  {q:"「ancient」最接近哪個意思？",a:["現代的","古老的","快速的","明亮的"],c:1,e:"ancient 的意思是古代的、古老的。"}
- ]
+
+// 其他玩家高對比國家色系（刻意避開自己的綠色與敵方磚紅色）
+const OTHER_PLAYER_PALETTES = [
+ { top: "#66b8f5", side: "#2f6ea8", edge: "#1c4a75", border: "#d8f0ff", flag: "#1d87e5" }, // 寶藍
+ { top: "#b88bfa", side: "#6941a8", edge: "#452678", border: "#efe0ff", flag: "#7e46e0" }, // 紫羅蘭
+ { top: "#f5bc53", side: "#a6701b", edge: "#6e470c", border: "#fff1c2", flag: "#d9880b" }, // 琥珀金
+ { top: "#f285b5", side: "#a63a6c", edge: "#6e1d43", border: "#ffd9ea", flag: "#d6337c" }, // 玫粉
+ { top: "#52d4c8", side: "#227d77", edge: "#124f4b", border: "#ccfff9", flag: "#129e93" }, // 青綠藍
+ { top: "#8296f5", side: "#3e4fa8", edge: "#243070", border: "#dde3ff", flag: "#475ce0" }, // 靛藍
+ { top: "#f79d65", side: "#b05524", edge: "#75320f", border: "#ffe3d1", flag: "#de6721" }, // 暖橘
+ { top: "#da7be3", side: "#873294", edge: "#571a61", border: "#f8d9fc", flag: "#ad36bf" }  // 莓紫
+];
+
+// 六角邊對應的相鄰座標方向（依序對應 poly 邊 0->1, 1->2, 2->3, 3->4, 4->5, 5->0）
+const EDGE_DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+const DIRS = EDGE_DIRS;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+
+const state = {
+ token: localStorage.getItem(SESSION_STORAGE_KEY) || "",
+ playerId: null,
+ username: "",
+ name: "",
+ className: "",
+ role: "student",
+ avatar: 0,
+ energy: CONFIG.START_ENERGY,
+ coins: CONFIG.START_COINS,
+ territories: 0,
+ correctStreak: 0,
+ homeTile: null,
+ category: "all",
+ categories: [],
+ selected: null,
+ hovered: null,
+ quiz: null,
+ inventory: { compass: 2, shield: 1, energy: 3 },
+ claimedDaily: false
 };
-const $=s=>document.querySelector(s);
-const state={energy:CONFIG.START_ENERGY,coins:CONFIG.START_COINS,name:"Sean",avatar:0,world:"junior",selected:null,quiz:null,playerId:null,territories:1,correctStreak:0,inventory:{compass:2,shield:1,energy:3},claimedDaily:false};
-const canvas=$("#mapCanvas"),ctx=canvas.getContext("2d");
-let view={x:0,y:0,scale:1},cells=[],drag=null,moved=false,lastRegen=Date.now();
-let supabaseClient=null,presenceChannel=null,playerRow=null,tabSessionId=null,remoteTiles={},remotePlayers={},listenersStarted=false,connectionInitInProgress=false;
-const WORLD_ID="main";
-const dirs=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
-const key=(q,r)=>q+","+r;
-function addCell(q,r,type="grass",owner="neutral",extra={}){cells.push({q,r,type,owner,hp:extra.hp??CONFIG.ENEMY_START_HP,def:extra.def??0,flag:extra.flag??false});}
-function hash32(q,r,seed=CONFIG.WORLD_SEED){
- let x=(Math.imul(q|0,374761393)+Math.imul(r|0,668265263)+seed)|0;
- x=Math.imul(x^(x>>>13),1274126177);return (x^(x>>>16))>>>0;
-}
-const ISLAND_CENTERS=[];
-for(let qi=0;qi<6;qi++)for(let ri=0;ri<6;ri++)ISLAND_CENTERS.push({q:-37+qi*15,r:-37+ri*15});
-function pointSegmentDistance(px,py,x1,y1,x2,y2){
- const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy;if(!l)return Math.hypot(px-x1,py-y1);
- const t=Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/l));return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));
-}
-function isLand(q,r){
- const half=CONFIG.WORLD_SIZE/2;if(q< -half||q>=half||r< -half||r>=half)return false;
- let near=false;
- for(const c of ISLAND_CENTERS){
-  const dq=q-c.q,dr=r-c.r,dist=Math.hypot(dq*1.05+dr*.18,dr*.98);
-  const noise=((hash32(q,r)%1000)/1000-.5)*1.35;
-  if(dist<4.45+noise){near=true;break;}
+
+const canvas = $("#mapCanvas"), ctx = canvas.getContext("2d");
+let view = { x: 0, y: 0, scale: 1 }, cells = [], drag = null, moved = false, lastRegen = Date.now();
+let supabaseClient = null, realtimeChannel = null, presenceChannel = null, tabSessionId = null;
+let remoteTiles = {}, remotePlayers = {};
+let authPending = { username: "", mode: "login", displayName: "", role: "student" };
+
+/* ============================================================
+   API 呼叫封裝（統一帶入 Publishable key 與 x-game-session）
+============================================================ */
+async function api(action, payload = {}) {
+ const headers = {
+  "Content-Type": "application/json",
+  "apikey": SUPABASE_PUBLISHABLE_KEY
+ };
+ if (state.token) headers["x-game-session"] = state.token;
+
+ const res = await fetch(API_URL, {
+  method: "POST",
+  headers,
+  body: JSON.stringify({ action, ...payload })
+ });
+ const data = await res.json().catch(() => ({}));
+ if (!res.ok) {
+  const err = new Error(data.error || `請求失敗 (${res.status})`);
+  err.status = res.status;
+  err.code = data.code;
+  err.details = data;
+  throw err;
  }
- if(near)return true;
- // 連接相鄰島嶼的狹窄沙洲／草徑，保留海洋分隔感。
- for(let qi=0;qi<6;qi++)for(let ri=0;ri<6;ri++){
-  const c=ISLAND_CENTERS[qi*6+ri];
-  if(qi<5){const n=ISLAND_CENTERS[(qi+1)*6+ri];if(pointSegmentDistance(q,r,c.q,c.r,n.q,n.r)<.78)return true;}
-  if(ri<5){const n=ISLAND_CENTERS[qi*6+ri+1];if(pointSegmentDistance(q,r,c.q,c.r,n.q,n.r)<.78)return true;}
+ return data;
+}
+
+/* ============================================================
+   地圖地形生成（與後端完全一致，已移除房子 barn）
+============================================================ */
+function hash32(q, r, seed = CONFIG.WORLD_SEED) {
+ let x = (Math.imul(q | 0, 374761393) + Math.imul(r | 0, 668265263) + seed) | 0;
+ x = Math.imul(x ^ (x >>> 13), 1274126177);
+ return (x ^ (x >>> 16)) >>> 0;
+}
+
+function hashString(str) {
+ let h = 2166136261;
+ for (let i = 0; i < str.length; i++) {
+  h ^= str.charCodeAt(i);
+  h = Math.imul(h, 16777619);
+ }
+ return h >>> 0;
+}
+
+const ISLAND_CENTERS = [];
+for (let qi = 0; qi < 6; qi++) for (let ri = 0; ri < 6; ri++) ISLAND_CENTERS.push({ q: -37 + qi * 15, r: -37 + ri * 15 });
+
+function pointSegmentDistance(px, py, x1, y1, x2, y2) {
+ const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy;
+ if (!l) return Math.hypot(px - x1, py - y1);
+ const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l));
+ return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function isLand(q, r) {
+ const half = CONFIG.WORLD_SIZE / 2;
+ if (q < -half || q >= half || r < -half || r >= half) return false;
+ for (const c of ISLAND_CENTERS) {
+  const dq = q - c.q, dr = r - c.r;
+  const dist = Math.hypot(dq * 1.05 + dr * 0.18, dr * 0.98);
+  const noise = ((hash32(q, r) % 1000) / 1000 - 0.5) * 1.35;
+  if (dist < 4.45 + noise) return true;
+ }
+ for (let qi = 0; qi < 6; qi++) for (let ri = 0; ri < 6; ri++) {
+  const c = ISLAND_CENTERS[qi * 6 + ri];
+  if (qi < 5) {
+   const n = ISLAND_CENTERS[(qi + 1) * 6 + ri];
+   if (pointSegmentDistance(q, r, c.q, c.r, n.q, n.r) < 0.78) return true;
+  }
+  if (ri < 5) {
+   const n = ISLAND_CENTERS[qi * 6 + ri + 1];
+   if (pointSegmentDistance(q, r, c.q, c.r, n.q, n.r) < 0.78) return true;
+  }
  }
  return false;
 }
-function baseTile(q,r){
- const h=hash32(q,r),terrain=h%23;
- const type=terrain<3?"tree":terrain<5?"dry":terrain===8?"barn":"grass";
- const enemy=h%31===0;
- return {q,r,type,owner:enemy?"enemy":"neutral",hp:enemy?CONFIG.ENEMY_START_HP:1,def:0,flag:false};
+
+function baseTile(q, r) {
+ const h = hash32(q, r), terrain = h % 23;
+ // 已移除 barn（房子），僅保留森林、荒地、草地
+ const type = terrain < 3 ? "tree" : terrain < 5 ? "dry" : "grass";
+ const enemy = h % 31 === 0;
+ return { q, r, type, owner: enemy ? "enemy" : "neutral", hp: enemy ? CONFIG.ENEMY_START_HP : 1, def: 0, flag: false };
 }
-function tileKey(q,r){return `${q}_${r}`;}
-function getTile(q,r){
- if(!isLand(q,r))return null;
- const base=baseTile(q,r),saved=remoteTiles[tileKey(q,r)];
- if(!saved)return base;const merged={...base,...saved,q,r};merged.ownerId=merged.ownerId||(merged.owner==="player"?merged.updatedBy:merged.owner);merged.isMine=merged.owner==="player"&&merged.ownerId===state.playerId;return merged;
+
+function tileKey(q, r) { return `${q}_${r}`; }
+
+function getTile(q, r) {
+ if (!isLand(q, r)) return null;
+ const base = baseTile(q, r), saved = remoteTiles[tileKey(q, r)];
+ if (!saved) return base;
+ const merged = { ...base, ...saved, q, r };
+ // 保護舊地形不顯示為不存在的 barn 或 sea
+ if (!["grass", "tree", "dry"].includes(merged.type)) merged.type = base.type;
+ merged.ownerId = merged.ownerId || (merged.owner === "player" ? merged.updatedBy : null);
+ merged.isMine = merged.owner === "player" && merged.ownerId === state.playerId;
+ return merged;
 }
-function makeMap(){buildVisibleCells();}
-function buildVisibleCells(){
- cells=[];const rect=canvas.getBoundingClientRect();
- const corners=[[0,0],[rect.width,0],[0,rect.height],[rect.width,rect.height]].map(([x,y])=>({x:(x-view.x)/view.scale,y:(y-view.y)/view.scale}));
- const qs=corners.map(p=>p.x/(Math.sqrt(3)*CONFIG.HEX_SIZE)-p.y/(3*CONFIG.HEX_SIZE));
- const rs=corners.map(p=>p.y/(1.5*CONFIG.HEX_SIZE));
- const q0=Math.max(-45,Math.floor(Math.min(...qs))-3),q1=Math.min(44,Math.ceil(Math.max(...qs))+3);
- const r0=Math.max(-45,Math.floor(Math.min(...rs))-3),r1=Math.min(44,Math.ceil(Math.max(...rs))+3);
- for(let q=q0;q<=q1;q++)for(let r=r0;r<=r1;r++){
-  const c=getTile(q,r);if(!c)continue;const p=hexXY(q,r);
-  if(p.x*view.scale+view.x < -CONFIG.HEX_SIZE*view.scale*2 || p.x*view.scale+view.x > rect.width+CONFIG.HEX_SIZE*view.scale*2 || p.y*view.scale+view.y < -CONFIG.HEX_SIZE*view.scale*2 || p.y*view.scale+view.y > rect.height+CONFIG.HEX_SIZE*view.scale*2)continue;
+
+function getOwnerKey(cell) {
+ if (!cell) return null;
+ if (cell.owner === "player") return `p:${cell.ownerId || cell.updatedBy || ""}`;
+ if (cell.owner === "enemy") return "enemy";
+ return "neutral";
+}
+
+function getPlayerPalette(ownerId) {
+ if (!ownerId) return OTHER_PLAYER_PALETTES[0];
+ if (ownerId === state.playerId) {
+  return { top: "#76d964", side: "#3b8a39", edge: "#1f5a23", border: "#ffe85c", flag: "#ffd633" };
+ }
+ return OTHER_PLAYER_PALETTES[hashString(String(ownerId)) % OTHER_PLAYER_PALETTES.length];
+}
+
+function getPlayerDisplayName(ownerId) {
+ if (!ownerId) return "未知玩家";
+ if (ownerId === state.playerId) return state.name || state.username;
+ const info = remotePlayers[ownerId];
+ return (info && info.name) ? info.name : `玩家 ${String(ownerId).slice(0, 4)}`;
+}
+
+function getHomeCoords() {
+ if (state.homeTile && /^-?\d+_-?\d+$/.test(state.homeTile)) {
+  const [q, r] = state.homeTile.split("_").map(Number);
+  return { q, r };
+ }
+ // 若尚未指定 homeTile，從自己擁有的第一格尋找
+ for (const [tk, t] of Object.entries(remoteTiles)) {
+  if (t && t.owner === "player" && (t.ownerId || t.updatedBy) === state.playerId) {
+   const [q, r] = tk.split("_").map(Number);
+   state.homeTile = tk;
+   return { q, r };
+  }
+ }
+ return { q: -7, r: -7 };
+}
+
+function centerOnHome() {
+ const r = canvas.getBoundingClientRect();
+ const home = getHomeCoords();
+ const p = hexXY(home.q, home.r);
+ view.scale = 1.05;
+ view.x = r.width * 0.5 - p.x * view.scale;
+ view.y = r.height * 0.5 - p.y * view.scale;
+ render();
+}
+
+/* ============================================================
+   地圖繪製（清晰國界、各玩家專屬國色、★ 我家標記、無房子）
+============================================================ */
+function buildVisibleCells() {
+ cells = [];
+ const rect = canvas.getBoundingClientRect();
+ const corners = [[0, 0], [rect.width, 0], [0, rect.height], [rect.width, rect.height]]
+  .map(([x, y]) => ({ x: (x - view.x) / view.scale, y: (y - view.y) / view.scale }));
+ const qs = corners.map(p => p.x / (Math.sqrt(3) * CONFIG.HEX_SIZE) - p.y / (3 * CONFIG.HEX_SIZE));
+ const rs = corners.map(p => p.y / (1.5 * CONFIG.HEX_SIZE));
+ const q0 = Math.max(-45, Math.floor(Math.min(...qs)) - 3), q1 = Math.min(44, Math.ceil(Math.max(...qs)) + 3);
+ const r0 = Math.max(-45, Math.floor(Math.min(...rs)) - 3), r1 = Math.min(44, Math.ceil(Math.max(...rs)) + 3);
+ for (let q = q0; q <= q1; q++) for (let r = r0; r <= r1; r++) {
+  const c = getTile(q, r);
+  if (!c) continue;
+  const p = hexXY(q, r);
+  const pad = CONFIG.HEX_SIZE * view.scale * 2.5;
+  if (p.x * view.scale + view.x < -pad || p.x * view.scale + view.x > rect.width + pad ||
+      p.y * view.scale + view.y < -pad || p.y * view.scale + view.y > rect.height + pad) continue;
   cells.push(c);
  }
 }
-function hexXY(q,r){const s=CONFIG.HEX_SIZE;return {x:s*Math.sqrt(3)*(q+r/2),y:s*1.5*r};}
-function poly(x,y,size){const p=[];for(let i=0;i<6;i++){let a=(Math.PI/180)*(60*i-30);p.push([x+size*Math.cos(a),y+size*Math.sin(a)]);}return p;}
-function pathPoly(points){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();}
-function drawTree(x,y,k=1){
- ctx.save();ctx.translate(x,y);ctx.scale(k,k);ctx.fillStyle="#68452b";ctx.fillRect(-3,1,6,17);
- [[-7,-2,13,"#397a3f"],[-13,-9,11,"#4d9348"],[-1,-12,12,"#5da64e"],[10,-4,9,"#34723b"],[-8,5,9,"#70b75a"]].forEach(([a,b,r,c])=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(a,b,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#2d6335";ctx.lineWidth=1;ctx.stroke()});
- ctx.fillStyle="#b4dc7c";ctx.beginPath();ctx.arc(-5,-13,4,0,Math.PI*2);ctx.fill();ctx.restore();
-}
-function drawCactus(x,y){
- ctx.save();ctx.translate(x,y);ctx.fillStyle="#26764b";ctx.strokeStyle="#185b3b";ctx.lineWidth=1.5;
- ctx.beginPath();ctx.roundRect(-4,-17,9,31,4);ctx.fill();ctx.stroke();ctx.beginPath();ctx.roundRect(-13,-8,8,18,4);ctx.fill();ctx.stroke();ctx.fillRect(-13,-8,7,5);
- ctx.beginPath();ctx.roundRect(5,-12,8,17,4);ctx.fill();ctx.stroke();ctx.fillRect(5,-12,5,5);ctx.strokeStyle="#a8d58b";ctx.lineWidth=1;
- for(let yy=-12;yy<10;yy+=6){ctx.beginPath();ctx.moveTo(-1,yy);ctx.lineTo(1,yy+2);ctx.stroke()}ctx.restore();
-}
-function drawHouse(x,y){
- ctx.save();ctx.translate(x,y);ctx.fillStyle="#d9b77c";ctx.strokeStyle="#795333";ctx.lineWidth=1.5;ctx.fillRect(-13,-3,26,17);ctx.strokeRect(-13,-3,26,17);
- ctx.fillStyle="#a64b36";ctx.beginPath();ctx.moveTo(-17,-3);ctx.lineTo(0,-17);ctx.lineTo(17,-3);ctx.closePath();ctx.fill();ctx.stroke();
- ctx.fillStyle="#70452c";ctx.fillRect(-4,4,8,10);ctx.fillStyle="#a9d9d5";ctx.fillRect(7,1,4,5);ctx.strokeRect(7,1,4,5);ctx.restore();
-}
-function drawHex(cell){
- const {x,y}=hexXY(cell.q,cell.r),s=CONFIG.HEX_SIZE,d=CONFIG.HEX_DEPTH,p=poly(x,y,s);let top,side,edge;
- if(cell.owner==="player"&&(cell.ownerId||cell.updatedBy)===state.playerId){top="#a2d878";side="#527e3d";edge="#345c2d"}else if(cell.owner==="player"){top="#8fc4dc";side="#477b9c";edge="#2d5874"}else if(cell.owner==="enemy"){top="#e69a78";side="#a34d3d";edge="#74372c"}else if(cell.type==="dry"){top="#e8d092";side="#b18a4d";edge="#89683a"}else if(cell.type==="tree"){top="#80c46b";side="#477e43";edge="#326438"}else if(cell.type==="barn"){top="#e2c995";side="#9d7950";edge="#765733"}else{top="#c8df91";side="#789a55";edge="#5e7e40"}
- // Deep cast shadow and three visible extruded faces.
- ctx.save();ctx.globalAlpha=.32;ctx.fillStyle="#042e43";pathPoly(p.map(([a,b])=>[a+5,b+d+7]));ctx.fill();ctx.restore();
- [[2,3,side],[3,4,side],[4,5,"#385d36"]].forEach(([a,b,c])=>{ctx.beginPath();ctx.moveTo(p[a][0],p[a][1]);ctx.lineTo(p[b][0],p[b][1]);ctx.lineTo(p[b][0],p[b][1]+d);ctx.lineTo(p[a][0],p[a][1]+d);ctx.closePath();ctx.fillStyle=c;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=1.5;ctx.stroke()});
- ctx.beginPath();ctx.moveTo(p[2][0],p[2][1]+d);ctx.lineTo(p[3][0],p[3][1]+d);ctx.lineTo(p[4][0],p[4][1]+d);ctx.lineTo(p[5][0],p[5][1]+d);ctx.strokeStyle="#284d31";ctx.lineWidth=2;ctx.stroke();
- pathPoly(p);ctx.fillStyle=top;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();
- ctx.save();ctx.globalAlpha=.28;ctx.fillStyle="#fff7d0";ctx.beginPath();ctx.moveTo(p[5][0]+5,p[5][1]+4);ctx.lineTo(p[0][0]-4,p[0][1]+3);ctx.lineTo(p[1][0]-4,p[1][1]+4);ctx.lineTo(x+3,y-5);ctx.closePath();ctx.fill();ctx.restore();
- // Surface detail varies by terrain type.
- if(cell.type==="tree"){
-  ctx.fillStyle="#477d42";ctx.beginPath();ctx.ellipse(x,y+18,20,4,0,0,Math.PI*2);ctx.fill();drawTree(x-8,y+3,.78);drawTree(x+12,y+9,.58);
- }else if(cell.type==="dry"){
-  ctx.fillStyle="#c4a568";ctx.beginPath();ctx.ellipse(x-5,y+12,19,5,-.2,0,Math.PI*2);ctx.fill();drawCactus(x,y+3);
-  ctx.fillStyle="#f5e2ae";ctx.beginPath();ctx.arc(x-17,y+6,2,0,Math.PI*2);ctx.fill();
- }else if(cell.type==="barn")drawHouse(x,y+3);
- else{
-  ctx.strokeStyle="#5c934a";ctx.lineWidth=1.8;for(let i=0;i<3;i++){const xx=x-17+i*15,yy=y+10+(i%2)*4;ctx.beginPath();ctx.moveTo(xx,yy+4);ctx.quadraticCurveTo(xx-3,yy-3,xx-5,yy-5);ctx.moveTo(xx,yy+4);ctx.quadraticCurveTo(xx+3,yy-3,xx+5,yy-5);ctx.stroke()}
-  if((cell.q*3+cell.r)%5===0){ctx.fillStyle="#f4df8c";ctx.beginPath();ctx.arc(x+13,y-8,3,0,Math.PI*2);ctx.fill();ctx.fillStyle="#b87838";ctx.beginPath();ctx.arc(x+13,y-8,1.2,0,Math.PI*2);ctx.fill()}
+
+function hexXY(q, r) { const s = CONFIG.HEX_SIZE; return { x: s * Math.sqrt(3) * (q + r / 2), y: s * 1.5 * r }; }
+function poly(x, y, size) {
+ const p = [];
+ for (let i = 0; i < 6; i++) {
+  const a = (Math.PI / 180) * (60 * i - 30);
+  p.push([x + size * Math.cos(a), y + size * Math.sin(a)]);
  }
- if(cell.owner==="player"||cell.owner==="enemy"){
-  const fx=x+15,fy=y-18;ctx.strokeStyle="#704b2c";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(fx,fy+17);ctx.lineTo(fx,fy-8);ctx.stroke();ctx.fillStyle=cell.owner==="enemy"?"#b84b3d":((cell.ownerId||cell.updatedBy)===state.playerId?"#f4d34f":"#48a9d5");
-  ctx.beginPath();ctx.moveTo(fx,fy-8);ctx.lineTo(fx+16,fy-4);ctx.lineTo(fx+12,fy+3);ctx.lineTo(fx,fy+1);ctx.closePath();ctx.fill();ctx.strokeStyle="#fff0c5";ctx.lineWidth=.8;ctx.stroke();
-  if(cell.owner==="enemy"){ctx.save();ctx.fillStyle="#842c27";ctx.strokeStyle="#ffe5c4";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y+20,11,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("♥",x,y+19);ctx.fillStyle="#fff4df";ctx.font="bold 9px system-ui";ctx.fillText(String(cell.hp),x+13,y+27);ctx.restore()}
- }
- if(cell.q===-4&&cell.r===-2)drawHouse(x,y-1);
- if(state.selected&&state.selected.q===cell.q&&state.selected.r===cell.r){ctx.strokeStyle="#ffe34d";ctx.lineWidth=4;pathPoly(poly(x,y,s-3));ctx.stroke()}
+ return p;
 }
-function drawBoat(x,y,k,angle){
- ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(k,k);ctx.fillStyle="#063e5b";ctx.beginPath();ctx.ellipse(1,13,27,5,0,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#75462c";ctx.beginPath();ctx.moveTo(-24,0);ctx.lineTo(24,0);ctx.lineTo(15,12);ctx.lineTo(-15,12);ctx.closePath();ctx.fill();
- ctx.strokeStyle="#f4dfb5";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(0,1);ctx.stroke();ctx.fillStyle="#fff4d7";ctx.beginPath();ctx.moveTo(-2,-24);ctx.lineTo(-2,-3);ctx.lineTo(-18,-3);ctx.closePath();ctx.fill();
- ctx.fillStyle="#e9b96d";ctx.beginPath();ctx.moveTo(2,-22);ctx.lineTo(2,-4);ctx.lineTo(17,-4);ctx.closePath();ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-29,17);ctx.quadraticCurveTo(0,22,30,16);ctx.stroke();ctx.restore();
+function pathPoly(points) {
+ ctx.beginPath();
+ points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+ ctx.closePath();
 }
-function drawSea(){
- const w=canvas.width,h=canvas.height,g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,"#43c3d0");g.addColorStop(.22,"#1aabc1");g.addColorStop(.52,"#087fa7");g.addColorStop(.78,"#08658f");g.addColorStop(1,"#043e69");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
- for(let b=0;b<9;b++){const yy=b*h/8;ctx.save();ctx.globalAlpha=.075+(b%3)*.018;ctx.strokeStyle=b%2?"#d6fff2":"#003e67";ctx.lineWidth=13+(b%3)*5;ctx.beginPath();for(let x=-60;x<=w+80;x+=14){const y=yy+Math.sin(x*.009+b*.8)*18+Math.sin(x*.022+b)*7;if(x===-60)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke();ctx.restore()}
- for(let i=0;i<180;i++){const x=(i*113+Math.sin(i*2.2)*34)%w,y=(i*71+Math.cos(i*1.3)*28)%h;ctx.save();ctx.globalAlpha=.12+(i%4)*.035;ctx.strokeStyle=i%3===0?"#e4fff2":"#a8e9e8";ctx.lineWidth=i%5===0?2:1;ctx.beginPath();ctx.ellipse(x,y,7+(i%7)*3,1.8+(i%3)*.5,Math.sin(i)*.2,Math.PI*.08,Math.PI*.92);ctx.stroke();ctx.restore()}
- for(let i=0;i<13;i++){const x=(i*197+45)%w,y=(i*131+70)%h;ctx.save();ctx.globalAlpha=.18;ctx.strokeStyle="#e2fff5";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-38,y);ctx.bezierCurveTo(x-14,y-12,x+16,y+12,x+42,y-1);ctx.stroke();ctx.beginPath();ctx.moveTo(x-20,y+5);ctx.quadraticCurveTo(x+5,y-3,x+26,y+5);ctx.stroke();ctx.restore()}
- [[.78,.25,1.15],[.18,.72,.85],[.88,.78,.66]].forEach(([rx,ry,k])=>{ctx.save();ctx.translate(w*rx,h*ry);const halo=ctx.createRadialGradient(0,0,3,0,0,48*k);halo.addColorStop(0,"#064e79aa");halo.addColorStop(.65,"#b6f8ed20");halo.addColorStop(1,"#d8fff000");ctx.fillStyle=halo;ctx.beginPath();ctx.arc(0,0,48*k,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#cffff5";ctx.globalAlpha=.35;ctx.lineWidth=2;for(let i=0;i<7;i++){ctx.beginPath();ctx.ellipse(0,0,(12+i*7)*k,(5+i*3.5)*k,.28,0,Math.PI*1.72);ctx.stroke()}ctx.restore()});
- drawBoat(w*.72,h*.68,.8,-.12);drawBoat(w*.14,h*.32,.62,.18);drawBoat(w*.9,h*.48,.55,-.2);drawBoat(w*.42,h*.86,.7,.08);
-}
-function resize(){const dpr=Math.min(devicePixelRatio||1,2),r=canvas.getBoundingClientRect();canvas.width=r.width*dpr;canvas.height=r.height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);if(!view.x&&!view.y){const home=hexXY(-7,-7);view.x=r.width*.52-home.x;view.y=r.height*.48-home.y}render()}
-function render(){
- const r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);drawSea();
- buildVisibleCells();
- ctx.save();ctx.translate(view.x,view.y);ctx.scale(view.scale,view.scale);
- cells.sort((a,b)=>hexXY(a.q,a.r).y-hexXY(b.q,b.r).y).forEach(drawHex);
+
+function drawTree(x, y, k = 1) {
+ ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+ ctx.fillStyle = "#68452b"; ctx.fillRect(-3, 1, 6, 17);
+ [[-7, -2, 13, "#397a3f"], [-13, -9, 11, "#4d9348"], [-1, -12, 12, "#5da64e"], [10, -4, 9, "#34723b"], [-8, 5, 9, "#70b75a"]]
+  .forEach(([a, b, r, c]) => {
+   ctx.fillStyle = c; ctx.beginPath(); ctx.arc(a, b, r, 0, Math.PI * 2); ctx.fill();
+   ctx.strokeStyle = "#2d6335"; ctx.lineWidth = 1; ctx.stroke();
+  });
+ ctx.fillStyle = "#b4dc7c"; ctx.beginPath(); ctx.arc(-5, -13, 4, 0, Math.PI * 2); ctx.fill();
  ctx.restore();
 }
-function screenToMap(x,y){return {x:(x-view.x)/view.scale,y:(y-view.y)/view.scale}}
-function cellAt(x,y){
- const m=screenToMap(x,y);let best=null,dist=Infinity;
- for(const c of cells){const p=hexXY(c.q,c.r),d=Math.hypot(m.x-p.x,m.y-p.y);if(d<CONFIG.HEX_SIZE*.9&&d<dist){best=c;dist=d}}
+
+function drawCactus(x, y) {
+ ctx.save(); ctx.translate(x, y);
+ ctx.fillStyle = "#26764b"; ctx.strokeStyle = "#185b3b"; ctx.lineWidth = 1.5;
+ ctx.beginPath(); ctx.roundRect(-4, -17, 9, 31, 4); ctx.fill(); ctx.stroke();
+ ctx.beginPath(); ctx.roundRect(-13, -8, 8, 18, 4); ctx.fill(); ctx.stroke(); ctx.fillRect(-13, -8, 7, 5);
+ ctx.beginPath(); ctx.roundRect(5, -12, 8, 17, 4); ctx.fill(); ctx.stroke(); ctx.fillRect(5, -12, 5, 5);
+ ctx.strokeStyle = "#a8d58b"; ctx.lineWidth = 1;
+ for (let yy = -12; yy < 10; yy += 6) { ctx.beginPath(); ctx.moveTo(-1, yy); ctx.lineTo(1, yy + 2); ctx.stroke(); }
+ ctx.restore();
+}
+
+function drawLabelPill(x, y, text, bg, border, fg = "#fff") {
+ ctx.save();
+ ctx.font = "900 11px system-ui, 'Noto Sans TC', sans-serif";
+ const w = Math.max(36, ctx.measureText(text).width + 14);
+ const h = 19;
+ ctx.fillStyle = bg;
+ ctx.strokeStyle = border;
+ ctx.lineWidth = 2;
+ ctx.beginPath();
+ ctx.roundRect(x - w / 2, y - h / 2, w, h, 9.5);
+ ctx.fill();
+ ctx.stroke();
+ ctx.fillStyle = fg;
+ ctx.textAlign = "center";
+ ctx.textBaseline = "middle";
+ ctx.fillText(text, x, y + 0.5);
+ ctx.restore();
+}
+
+function drawHex(cell) {
+ const { x, y } = hexXY(cell.q, cell.r), s = CONFIG.HEX_SIZE, d = CONFIG.HEX_DEPTH, p = poly(x, y, s);
+ const tk = tileKey(cell.q, cell.r);
+ const isMine = cell.owner === "player" && (cell.ownerId || cell.updatedBy) === state.playerId;
+ const isMyHome = isMine && (tk === state.homeTile || cell.isHome === true);
+
+ let top, side, edge, borderColor = null, flagColor = null;
+ if (cell.owner === "player") {
+  const pal = getPlayerPalette(cell.ownerId || cell.updatedBy);
+  top = pal.top; side = pal.side; edge = pal.edge;
+  borderColor = pal.border; flagColor = pal.flag;
+ } else if (cell.owner === "enemy") {
+  top = "#e8785d"; side = "#9e382a"; edge = "#6e2218";
+  borderColor = "#ffba9e"; flagColor = "#c9382b";
+ } else if (cell.type === "dry") {
+  top = "#e6d29d"; side = "#b18a4d"; edge = "#8b6d3f";
+ } else if (cell.type === "tree") {
+  top = "#95cc82"; side = "#558550"; edge = "#3c683d";
+ } else {
+  top = "#cde09c"; side = "#7d9b5c"; edge = "#617c45";
+ }
+
+ // 投影與立體側面
+ ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = "#042e43";
+ pathPoly(p.map(([a, b]) => [a + 5, b + d + 7])); ctx.fill(); ctx.restore();
+
+ [[2, 3, side], [3, 4, side], [4, 5, "#334d36"]].forEach(([a, b, c]) => {
+  ctx.beginPath(); ctx.moveTo(p[a][0], p[a][1]); ctx.lineTo(p[b][0], p[b][1]);
+  ctx.lineTo(p[b][0], p[b][1] + d); ctx.lineTo(p[a][0], p[a][1] + d); ctx.closePath();
+  ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = 1.4; ctx.stroke();
+ });
+ ctx.beginPath();
+ ctx.moveTo(p[2][0], p[2][1] + d); ctx.lineTo(p[3][0], p[3][1] + d);
+ ctx.lineTo(p[4][0], p[4][1] + d); ctx.lineTo(p[5][0], p[5][1] + d);
+ ctx.strokeStyle = "#223f2b"; ctx.lineWidth = 1.8; ctx.stroke();
+
+ // 頂面
+ pathPoly(p); ctx.fillStyle = top; ctx.fill();
+ ctx.strokeStyle = cell.owner === "player" ? `${edge}66` : edge;
+ ctx.lineWidth = cell.owner === "player" ? 1 : 1.6;
+ ctx.stroke();
+
+ // 柔和頂部高光
+ ctx.save(); ctx.globalAlpha = 0.22; ctx.fillStyle = "#fff9dc";
+ ctx.beginPath(); ctx.moveTo(p[5][0] + 5, p[5][1] + 4); ctx.lineTo(p[0][0] - 4, p[0][1] + 3);
+ ctx.lineTo(p[1][0] - 4, p[1][1] + 4); ctx.lineTo(x + 3, y - 5); ctx.closePath(); ctx.fill(); ctx.restore();
+
+ // 地形細節（僅保留樹、仙人掌、草地，已徹底移除房子）
+ if (cell.type === "tree") {
+  ctx.fillStyle = "#477d42"; ctx.beginPath(); ctx.ellipse(x, y + 17, 18, 4, 0, 0, Math.PI * 2); ctx.fill();
+  drawTree(x - 8, y + 2, 0.72); drawTree(x + 11, y + 8, 0.54);
+ } else if (cell.type === "dry") {
+  ctx.fillStyle = "#c4a568"; ctx.beginPath(); ctx.ellipse(x - 5, y + 12, 17, 4.5, -0.2, 0, Math.PI * 2); ctx.fill();
+  drawCactus(x, y + 3);
+ } else {
+  ctx.strokeStyle = "#5c934a88"; ctx.lineWidth = 1.6;
+  for (let i = 0; i < 3; i++) {
+   const xx = x - 16 + i * 15, yy = y + 10 + (i % 2) * 4;
+   ctx.beginPath(); ctx.moveTo(xx, yy + 4); ctx.quadraticCurveTo(xx - 3, yy - 3, xx - 5, yy - 5);
+   ctx.moveTo(xx, yy + 4); ctx.quadraticCurveTo(xx + 3, yy - 3, xx + 5, yy - 5); ctx.stroke();
+  }
+ }
+
+ // 國界線（與不同歸屬相鄰的邊加粗繪製，讓各國領地一眼區分！）
+ if (cell.owner === "player" || cell.owner === "enemy") {
+  const myKey = getOwnerKey(cell);
+  const pInner = poly(x, y, s - 2);
+  ctx.save();
+  ctx.lineCap = "round";
+  for (let i = 0; i < 6; i++) {
+   const [dq, dr] = EDGE_DIRS[i];
+   const nb = getTile(cell.q + dq, cell.r + dr);
+   if (getOwnerKey(nb) !== myKey) {
+    const a = pInner[i], b = pInner[(i + 1) % 6];
+    // 外層深色描邊
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+    ctx.strokeStyle = isMine ? "#264e15" : edge;
+    ctx.lineWidth = isMine ? 6.5 : 5;
+    ctx.stroke();
+    // 內層亮色國界線
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = isMine ? 3.2 : 2.3;
+    ctx.stroke();
+   }
+  }
+  ctx.restore();
+ }
+
+ // 旗幟與血量/防禦標記
+ if (cell.owner === "player" || cell.owner === "enemy") {
+  const fx = x + 15, fy = y - 16;
+  ctx.strokeStyle = "#4d2f18"; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(fx, fy + 16); ctx.lineTo(fx, fy - 10); ctx.stroke();
+  ctx.fillStyle = flagColor;
+  ctx.beginPath(); ctx.moveTo(fx, fy - 10); ctx.lineTo(fx + 17, fy - 5); ctx.lineTo(fx + 13, fy + 2); ctx.lineTo(fx, fy); ctx.closePath();
+  ctx.fill(); ctx.strokeStyle = "#fff8dc"; ctx.lineWidth = 1; ctx.stroke();
+
+  if (cell.owner === "enemy") {
+   ctx.save();
+   ctx.fillStyle = "#8a221d"; ctx.strokeStyle = "#ffe6ca"; ctx.lineWidth = 2;
+   ctx.beginPath(); ctx.arc(x, y + 18, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+   ctx.fillStyle = "#fff"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+   ctx.fillText(`♥${cell.hp}`, x, y + 18.5);
+   ctx.restore();
+  } else if (cell.def > 0) {
+   drawLabelPill(x - 14, y + 18, `🛡${cell.def}`, "#2f4e28dd", "#d9f7b8", "#fff");
+  }
+ }
+
+ // 「★ 我家」特別光環與醒目標籤
+ if (isMyHome) {
+  ctx.save();
+  ctx.strokeStyle = "#ffe84d"; ctx.lineWidth = 3.5;
+  ctx.setLineDash([6, 4]);
+  pathPoly(poly(x, y, s - 6)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+  drawLabelPill(x, y - 4, "★ 我家", "#b86b08ee", "#fff099", "#fffdf0");
+ } else if (cell.owner === "player" && !isMine && (cell.isHome || view.scale >= 0.9)) {
+  const ownerId = cell.ownerId || cell.updatedBy;
+  const pal = getPlayerPalette(ownerId);
+  const label = getPlayerDisplayName(ownerId).slice(0, 6);
+  if (cell.isHome || (remotePlayers[ownerId]?.homeTile === tk)) {
+   drawLabelPill(x, y - 4, `⚑ ${label}`, pal.edge, pal.border, "#fff");
+  }
+ }
+
+ // Hover 相鄰可行動提示框
+ if (state.hovered && state.hovered.q === cell.q && state.hovered.r === cell.r) {
+  const actionable = isMine || isAdjacent(cell);
+  ctx.save();
+  ctx.strokeStyle = actionable ? "#ffffff" : "#ffb5a8";
+  ctx.lineWidth = 3;
+  ctx.setLineDash(actionable ? [] : [5, 4]);
+  pathPoly(poly(x, y, s - 4)); ctx.stroke();
+  ctx.restore();
+ }
+
+ // 選取中亮框
+ if (state.selected && state.selected.q === cell.q && state.selected.r === cell.r) {
+  ctx.strokeStyle = "#ffe34d"; ctx.lineWidth = 4;
+  pathPoly(poly(x, y, s - 3)); ctx.stroke();
+ }
+}
+
+function drawBoat(x, y, k, angle) {
+ ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(k, k);
+ ctx.fillStyle = "#063e5b"; ctx.beginPath(); ctx.ellipse(1, 13, 27, 5, 0, 0, Math.PI * 2); ctx.fill();
+ ctx.fillStyle = "#75462c"; ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(24, 0); ctx.lineTo(15, 12); ctx.lineTo(-15, 12); ctx.closePath(); ctx.fill();
+ ctx.strokeStyle = "#f4dfb5"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -27); ctx.lineTo(0, 1); ctx.stroke();
+ ctx.fillStyle = "#fff4d7"; ctx.beginPath(); ctx.moveTo(-2, -24); ctx.lineTo(-2, -3); ctx.lineTo(-18, -3); ctx.closePath(); ctx.fill();
+ ctx.fillStyle = "#e9b96d"; ctx.beginPath(); ctx.moveTo(2, -22); ctx.lineTo(2, -4); ctx.lineTo(17, -4); ctx.closePath(); ctx.fill();
+ ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-29, 17); ctx.quadraticCurveTo(0, 22, 30, 16); ctx.stroke();
+ ctx.restore();
+}
+
+function drawSea() {
+ const w = canvas.width, h = canvas.height;
+ const g = ctx.createLinearGradient(0, 0, w, h);
+ g.addColorStop(0, "#43c3d0"); g.addColorStop(0.22, "#1aabc1");
+ g.addColorStop(0.52, "#087fa7"); g.addColorStop(0.78, "#08658f"); g.addColorStop(1, "#043e69");
+ ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+ for (let b = 0; b < 9; b++) {
+  const yy = b * h / 8;
+  ctx.save(); ctx.globalAlpha = 0.075 + (b % 3) * 0.018;
+  ctx.strokeStyle = b % 2 ? "#d6fff2" : "#003e67"; ctx.lineWidth = 13 + (b % 3) * 5;
+  ctx.beginPath();
+  for (let x = -60; x <= w + 80; x += 18) {
+   const y = yy + Math.sin(x * 0.009 + b * 0.8) * 18 + Math.sin(x * 0.022 + b) * 7;
+   if (x === -60) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke(); ctx.restore();
+ }
+ for (let i = 0; i < 140; i++) {
+  const x = (i * 113 + Math.sin(i * 2.2) * 34) % w, y = (i * 71 + Math.cos(i * 1.3) * 28) % h;
+  ctx.save(); ctx.globalAlpha = 0.12 + (i % 4) * 0.03;
+  ctx.strokeStyle = i % 3 === 0 ? "#e4fff2" : "#a8e9e8"; ctx.lineWidth = i % 5 === 0 ? 2 : 1;
+  ctx.beginPath(); ctx.ellipse(x, y, 7 + (i % 7) * 3, 1.8 + (i % 3) * 0.5, Math.sin(i) * 0.2, Math.PI * 0.08, Math.PI * 0.92);
+  ctx.stroke(); ctx.restore();
+ }
+ drawBoat(w * 0.72, h * 0.68, 0.8, -0.12);
+ drawBoat(w * 0.14, h * 0.32, 0.62, 0.18);
+ drawBoat(w * 0.9, h * 0.48, 0.55, -0.2);
+}
+
+function resize() {
+ const dpr = Math.min(devicePixelRatio || 1, 2), r = canvas.getBoundingClientRect();
+ canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+ ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+ if (!view.x && !view.y) centerOnHome(); else render();
+}
+
+function render() {
+ const r = canvas.getBoundingClientRect();
+ ctx.clearRect(0, 0, r.width, r.height);
+ drawSea();
+ buildVisibleCells();
+ ctx.save();
+ ctx.translate(view.x, view.y);
+ ctx.scale(view.scale, view.scale);
+ cells.sort((a, b) => hexXY(a.q, a.r).y - hexXY(b.q, b.r).y).forEach(drawHex);
+ ctx.restore();
+}
+
+function screenToMap(x, y) { return { x: (x - view.x) / view.scale, y: (y - view.y) / view.scale }; }
+function cellAt(x, y) {
+ const m = screenToMap(x, y); let best = null, dist = Infinity;
+ for (const c of cells) {
+  const p = hexXY(c.q, c.r), d = Math.hypot(m.x - p.x, m.y - p.y);
+  if (d < CONFIG.HEX_SIZE * 0.9 && d < dist) { best = c; dist = d; }
+ }
  return best;
 }
-function isAdjacent(cell){return dirs.some(([q,r])=>{const n=getTile(cell.q+q,cell.r+r);return n&&n.owner==="player"&&(n.ownerId||n.updatedBy)===state.playerId;});}
-function actionFor(c){if(c.owner==="player")return (c.ownerId||c.updatedBy)===state.playerId?"train":"attack";if(c.owner==="enemy")return "attack";return "expand"}
-function actionLabel(a){return ({expand:"擴張領地",attack:"攻擊敵方",train:"訓練領地"})[a]}
-function tickEnergy(){const mins=(Date.now()-lastRegen)/60000;if(mins>=1){state.energy=Math.min(CONFIG.MAX_ENERGY,state.energy+Math.floor(mins)*CONFIG.ENERGY_REGEN_PER_MIN);lastRegen=Date.now();updateHUD()}}
-function updateHUD(){
- $("#energyText").textContent=state.energy+"/"+CONFIG.MAX_ENERGY;$("#energyFill").style.width=(state.energy/CONFIG.MAX_ENERGY*100)+"%";
- $("#coins").textContent=state.coins.toLocaleString("en-US");$("#playerName").textContent=state.name;$("#playerAvatar").style.filter=["none","hue-rotate(-12deg)","hue-rotate(16deg)","saturate(.85)","sepia(.12)"][state.avatar];
+
+function isAdjacent(cell) {
+ return DIRS.some(([q, r]) => {
+  const n = getTile(cell.q + q, cell.r + r);
+  return n && n.owner === "player" && (n.ownerId || n.updatedBy) === state.playerId;
+ });
 }
-function openModal(title,body){$("#modalContent").innerHTML=`<h2>${title}</h2>${body}`;$("#modal").classList.add("show")}
-function closeModal(){
- if(state.quiz&&!state.quiz.energyCharged&&CONFIG.CHARGE_ENERGY_ON_ABANDON){
-  state.energy=Math.max(0,state.energy-state.quiz.cost);updateHUD();
+function actionFor(c) {
+ if (c.owner === "player") return (c.ownerId || c.updatedBy) === state.playerId ? "train" : "attack";
+ if (c.owner === "enemy") return "attack";
+ return "expand";
+}
+function actionLabel(a) { return ({ expand: "擴張領地", attack: "攻擊敵方", train: "訓練領地" })[a]; }
+
+/* ============================================================
+   HUD 與彈窗工具
+============================================================ */
+function setConnection(text, online = false) {
+ const el = $("#networkStatus");
+ $("#connectionText").textContent = text;
+ el.classList.toggle("online", online);
+}
+
+function updateHUD() {
+ $("#energyText").textContent = `${state.energy}/${CONFIG.MAX_ENERGY}`;
+ $("#energyFill").style.width = `${(state.energy / CONFIG.MAX_ENERGY) * 100}%`;
+ $("#coins").textContent = state.coins.toLocaleString("en-US");
+ $("#territoryCount").textContent = String(state.territories);
+ $("#playerName").textContent = state.name || state.username || "尚未登入";
+ $("#playerSubline").textContent = state.username
+  ? `帳號：${state.username}${state.className ? `｜${state.className}` : ""}`
+  : "帳號：—";
+ $("#playerAvatar").style.filter = ["none", "hue-rotate(-12deg)", "hue-rotate(16deg)", "saturate(.85)", "sepia(.12)"][state.avatar % 5];
+
+ const badge = $("#roleBadge");
+ if (state.playerId) {
+  badge.textContent = state.role === "admin" ? "👑 管理員" : "🧑‍🎓 學生";
+  badge.classList.toggle("admin", state.role === "admin");
+  $("#btnAdminPanel").style.display = state.role === "admin" ? "inline-block" : "none";
+ } else {
+  badge.textContent = "未登入";
+  badge.classList.remove("admin");
+  $("#btnAdminPanel").style.display = "none";
  }
- $("#modal").classList.remove("show");state.quiz=null;
 }
-function getQuestionCount(action,cell){
- const difficulty=cell.owner==="enemy"&&cell.hp>=4?"hard":cell.owner==="player"&&cell.def>=3?"hard":cell.owner==="neutral"&&cell.type==="grass"?"easy":"normal";
- const difficultyRule=CONFIG.QUESTIONS_PER_DIFFICULTY[difficulty]||{};
- let count=Number(difficultyRule[action]??CONFIG.QUESTIONS_PER_ACTION[action]??1);
- // 若啟用隨機題數，則優先使用隨機範圍；否則依行動與領地狀態決定。
- if(CONFIG.RANDOM_QUESTION_COUNT){
-  const [min,max]=CONFIG.RANDOM_QUESTION_COUNT_RANGE;
-  count=Math.floor(Math.random()*(max-min+1))+min;
- }else if(action==="attack"){
-  count+=Math.max(0,cell.hp-CONFIG.ENEMY_START_HP)*CONFIG.EXTRA_QUESTION_PER_ENEMY_HP;
- }else if(action==="train"){
-  count+=Math.max(0,cell.def-1)*CONFIG.EXTRA_QUESTION_PER_DEFENSE_LEVEL;
+
+function tickEnergy() {
+ const mins = (Date.now() - lastRegen) / 60000;
+ if (mins >= 1) {
+  state.energy = Math.min(CONFIG.MAX_ENERGY, state.energy + Math.floor(mins) * CONFIG.ENERGY_REGEN_PER_MIN);
+  lastRegen = Date.now();
+  updateHUD();
  }
- return Math.max(1,Math.min(CONFIG.MAX_QUESTIONS_PER_ACTION,Math.floor(count)));
 }
-function buildQuestionSet(count){
- const bank=QUESTION_BANK[state.world]||QUESTION_BANK.junior;
- const pool=bank.slice();
- // 題庫不足時會重新洗牌補足題數，避免題數受題庫長度限制。
- const result=[];
- while(result.length<count){
-  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
-  result.push(...pool.slice(0,Math.min(pool.length,count-result.length)));
+
+function openModal(title, body, wide = false) {
+ $("#modalDialog").classList.toggle("wide", wide);
+ $("#modalContent").innerHTML = `<h2>${title}</h2>${body}`;
+ $("#modal").classList.add("show");
+}
+
+function closeModal() {
+ if (state.quiz && !state.quiz.energyCharged && CONFIG.CHARGE_ENERGY_ON_ABANDON) {
+  state.energy = Math.max(0, state.energy - state.quiz.cost);
+  updateHUD();
  }
- return result;
+ $("#modal").classList.remove("show");
+ state.quiz = null;
 }
-function beginAction(cell){
- if(!state.playerId){openModal("尚未連線",`<p class="info-text">請先完成 Supabase 連線與匿名登入，再進行領地操作。</p><button class="primary" onclick="closeModal()">知道了</button>`);return;}
- if(!isAdjacent(cell)&&!(cell.owner==="player"&&cell.updatedBy===state.playerId)){
-  openModal("無法抵達",`<p class="info-text">這塊土地目前不與你的領地相鄰。請先佔領相鄰格，再繼續擴張。</p><button class="primary" onclick="closeModal()">知道了</button>`);return;
+
+/* ============================================================
+   答題與領地操作（題目全部從資料庫 quiz_questions 動態抓取）
+============================================================ */
+function getQuestionCount(action, cell) {
+ const difficulty = cell.owner === "enemy" && cell.hp >= 4 ? "hard"
+  : cell.owner === "player" && cell.def >= 3 ? "hard"
+  : cell.owner === "neutral" && cell.type === "grass" ? "easy" : "normal";
+ const difficultyRule = CONFIG.QUESTIONS_PER_DIFFICULTY[difficulty] || {};
+ let count = Number(difficultyRule[action] ?? CONFIG.QUESTIONS_PER_ACTION[action] ?? 1);
+ if (CONFIG.RANDOM_QUESTION_COUNT) {
+  const [min, max] = CONFIG.RANDOM_QUESTION_COUNT_RANGE;
+  count = Math.floor(Math.random() * (max - min + 1)) + min;
+ } else if (action === "attack") {
+  count += Math.max(0, cell.hp - CONFIG.ENEMY_START_HP) * CONFIG.EXTRA_QUESTION_PER_ENEMY_HP;
+ } else if (action === "train") {
+  count += Math.max(0, cell.def - 1) * CONFIG.EXTRA_QUESTION_PER_DEFENSE_LEVEL;
  }
- const action=actionFor(cell),cost=CONFIG.ENERGY_COST[action];
- if(state.energy<cost){openModal("能量不足",`<p class="info-text">進行「${actionLabel(action)}」需要 ${cost} 點能量，目前只有 ${state.energy} 點。能量會依設定逐步恢復。</p><button class="primary" onclick="closeModal()">了解</button>`);return;}
- const total=getQuestionCount(action,cell);
- state.quiz={cell,action,cost,questions:buildQuestionSet(total),index:0,correctCount:0,answered:false,energyCharged:false};
- renderQuizQuestion();
+ return Math.max(1, Math.min(CONFIG.MAX_QUESTIONS_PER_ACTION, Math.floor(count)));
 }
-function renderQuizQuestion(){
- const z=state.quiz;if(!z)return;
- const q=z.questions[z.index];z.answered=false;
- const options=q.a.map((a,i)=>`<button class="answer" data-answer="${i}">${"ＡＢＣＤ"[i]}．${a}</button>`).join("");
- openModal(`📚 ${actionLabel(z.action)}`,`<p class="info-text">行動目標：${z.cell.q}, ${z.cell.r}　｜　能量消耗：${z.cost}<br><b>題目進度：（${z.index+1}/${z.questions.length}）</b>　答對：${z.correctCount}</p><div class="question">${q.q}</div><div class="answers">${options}</div><div id="feedback"></div><div id="explain"></div><button class="primary" id="continue" style="display:none">${z.index+1===z.questions.length?"完成並結算":"下一題"}</button>`);
- document.querySelectorAll("[data-answer]").forEach(b=>b.addEventListener("click",()=>answer(Number(b.dataset.answer))));
- $("#continue").addEventListener("click",nextQuestion);
+
+async function beginAction(cell) {
+ if (!state.playerId) return;
+ const isMine = cell.owner === "player" && (cell.ownerId || cell.updatedBy) === state.playerId;
+ if (!isMine && !isAdjacent(cell)) {
+  openModal("無法抵達", `<p class="info-text">這塊土地目前不與你的領地相鄰。請先點選與你領地（綠色金色邊框）相鄰的土地進行擴張或攻擊。</p><button class="primary" onclick="closeModal()">知道了</button>`);
+  return;
+ }
+ const action = actionFor(cell), cost = CONFIG.ENERGY_COST[action];
+ if (state.energy < cost) {
+  openModal("能量不足", `<p class="info-text">進行「${actionLabel(action)}」需要 ${cost} 點能量，目前只有 ${state.energy} 點。</p><button class="primary" onclick="closeModal()">了解</button>`);
+  return;
+ }
+
+ const total = getQuestionCount(action, cell);
+ openModal(`📚 ${actionLabel(action)}`, `<p class="info-text">正在從資料庫題庫抽取題目…</p>`);
+ try {
+  const res = await api("get_questions", { category: state.category, count: total });
+  if (Array.isArray(res.categories)) state.categories = res.categories;
+  const questions = (res.questions || []).map(q => ({
+   q: q.question,
+   a: q.options,
+   c: Number(q.correct_index),
+   e: q.explanation || "無解析",
+   category: q.category
+  }));
+  state.quiz = { cell, action, cost, questions, index: 0, correctCount: 0, answered: false, energyCharged: false };
+  renderQuizQuestion();
+ } catch (err) {
+  openModal("無法開始答題", `<p class="info-text">${esc(err.message)}</p><button class="primary" onclick="closeModal()">關閉</button>`);
+ }
 }
-function answer(index){
- const z=state.quiz;if(!z||z.answered)return;
- z.answered=true;
- const q=z.questions[z.index],good=index===q.c;
- if(good)z.correctCount++;
- document.querySelectorAll("[data-answer]").forEach((b,i)=>{b.disabled=true;if(i===q.c)b.classList.add("correct");if(i===index&&!good)b.classList.add("wrong")});
- $("#feedback").textContent=good?"🎉 回答正確！":"再接再厲！這題沒有答對。";
- $("#feedback").style.color=good?"#347d2c":"#b23e31";
- $("#explain").innerHTML=`<p class="info-text">解析：${q.e}</p>`;
- $("#continue").style.display="inline-block";
- $("#continue").textContent=z.index+1===z.questions.length?"完成並結算":"下一題";
+
+function renderQuizQuestion() {
+ const z = state.quiz; if (!z) return;
+ const q = z.questions[z.index]; z.answered = false;
+ const letters = "ＡＢＣＤＥＦ";
+ const options = q.a.map((a, i) => `<button class="answer" data-answer="${i}">${letters[i] || (i + 1)}． ${esc(a)}</button>`).join("");
+ openModal(
+  `📚 ${actionLabel(z.action)}`,
+  `<p class="info-text">目標座標：(${z.cell.q}, ${z.cell.r})　｜　分類：<b>${esc(q.category || "一般")}</b>　｜　消耗能量：${z.cost}<br><b>題目進度：（${z.index + 1}/${z.questions.length}）</b>　已答對：${z.correctCount}</p>
+   <div class="question">${esc(q.q)}</div>
+   <div class="answers">${options}</div>
+   <div id="feedback"></div>
+   <div id="explain"></div>
+   <button class="primary" id="continue" style="display:none">${z.index + 1 === z.questions.length ? "完成並結算" : "下一題"}</button>`
+ );
+ document.querySelectorAll("[data-answer]").forEach(b => b.addEventListener("click", () => answer(Number(b.dataset.answer))));
+ $("#continue").addEventListener("click", nextQuestion);
 }
-function nextQuestion(){
- const z=state.quiz;if(!z||!z.answered)return;
- if(z.index+1<z.questions.length){z.index++;renderQuizQuestion();}
+
+function answer(index) {
+ const z = state.quiz; if (!z || z.answered) return;
+ z.answered = true;
+ const q = z.questions[z.index], good = index === q.c;
+ if (good) z.correctCount++;
+ document.querySelectorAll("[data-answer]").forEach((b, i) => {
+  b.disabled = true;
+  if (i === q.c) b.classList.add("correct");
+  if (i === index && !good) b.classList.add("wrong");
+ });
+ $("#feedback").textContent = good ? "🎉 回答正確！" : "再接再厲！這題沒有答對。";
+ $("#feedback").style.color = good ? "#347d2c" : "#b23e31";
+ $("#explain").innerHTML = `<p class="info-text">解析：${esc(q.e)}</p>`;
+ $("#continue").style.display = "inline-block";
+}
+
+function nextQuestion() {
+ const z = state.quiz; if (!z || !z.answered) return;
+ if (z.index + 1 < z.questions.length) { z.index++; renderQuizQuestion(); }
  else finishAction();
 }
-async function finishAction(){
- const z=state.quiz;if(!z||z.saving)return;z.saving=true;
- const c=z.cell,required=Math.ceil(z.questions.length*CONFIG.MIN_CORRECT_RATE),passed=z.correctCount>=required;
- if(!z.energyCharged){state.energy=Math.max(0,state.energy-z.cost);z.energyCharged=true;}
- try{
-  if(!passed){state.correctStreak=0;await savePlayerState(false);const summary=`本次共答 ${z.questions.length} 題，答對 ${z.correctCount} 題（需至少 ${required} 題）。`;
-   closeModal();updateHUD();openModal("📘 行動未成功",`<p class="info-text">${summary}<br>正確題數未達成功門檻，領地狀態維持不變。<br>本次消耗能量：${z.cost}</p><button class="primary" id="resultClose">返回地圖</button>`);$("#resultClose").onclick=closeModal;return;}
-  const action=z.action,uid=state.playerId,previousOwnerId=c.ownerId||c.updatedBy;
-  const {data:after,error}=await supabaseClient.rpc("apply_tile_action",{
-   p_world_id:WORLD_ID,p_tile_key:tileKey(c.q,c.r),p_action:action,p_default_tile:baseTile(c.q,c.r)
+
+async function finishAction() {
+ const z = state.quiz; if (!z || z.saving) return; z.saving = true;
+ const c = z.cell, required = Math.ceil(z.questions.length * CONFIG.MIN_CORRECT_RATE), passed = z.correctCount >= required;
+ if (!z.energyCharged) { state.energy = Math.max(0, state.energy - z.cost); z.energyCharged = true; }
+
+ try {
+  if (!passed) {
+   state.correctStreak = 0;
+   await savePlayerState();
+   const summary = `本次共答 ${z.questions.length} 題，答對 ${z.correctCount} 題（需至少 ${required} 題）。`;
+   closeModal(); updateHUD();
+   openModal("📘 行動未成功", `<p class="info-text">${summary}<br>正確題數未達成功門檻，領地狀態維持不變。</p><button class="primary" onclick="closeModal()">返回地圖</button>`);
+   return;
+  }
+
+  const res = await api("tile_action", {
+   world_id: WORLD_ID,
+   tile_key: tileKey(c.q, c.r),
+   tile_action: z.action
   });
-  if(error)throw error;
-  if(!after)throw new Error("這塊土地已被其他玩家先行改變，請重新整理地圖後再試一次。");
-  remoteTiles[tileKey(c.q,c.r)]=after;
-  if(action==="expand"||(action==="attack"&&after.owner==="player"&&(after.ownerId||after.updatedBy)===uid&&previousOwnerId!==uid))state.territories++;
-  state.coins+=CONFIG.CORRECT_COINS[action];state.correctStreak++;
-  await savePlayerState(true);
-  const summary=`本次共答 ${z.questions.length} 題，答對 ${z.correctCount} 題（需至少 ${required} 題）。`;
-  closeModal();render();updateHUD();openModal("🎉 行動成功",`<p class="info-text">${summary}<br>已完成「${actionLabel(action)}」，獲得 ${CONFIG.CORRECT_COINS[action]} 枚金幣。<br>本次消耗能量：${z.cost}<br>領地資料已同步至全體玩家。</p><button class="primary" id="resultClose">返回地圖</button>`);$("#resultClose").onclick=()=>{closeModal();render()};
- }catch(err){
-  z.saving=false;updateHUD();openModal("同步失敗",`<p class="info-text">${String(err.message||err)}<br>本次答題已完成，但領地尚未變更。請確認 Supabase 設定、SQL 與網路後再試。</p><button class="primary" id="syncClose">關閉</button>`);$("#syncClose").onclick=closeModal;
+
+  remoteTiles[tileKey(c.q, c.r)] = res.tile;
+  recountMyTerritories(false);
+  state.coins += CONFIG.CORRECT_COINS[z.action];
+  state.correctStreak++;
+  await savePlayerState();
+
+  const summary = `本次共答 ${z.questions.length} 題，答對 ${z.correctCount} 題（需至少 ${required} 題）。`;
+  closeModal(); render(); updateHUD();
+  openModal("🎉 行動成功", `<p class="info-text">${summary}<br>已完成「${actionLabel(z.action)}」，獲得 ${CONFIG.CORRECT_COINS[z.action]} 枚金幣！<br>領地狀態已即時同步至全體玩家。</p><button class="primary" onclick="closeModal()">返回地圖</button>`);
+ } catch (err) {
+  z.saving = false; updateHUD();
+  openModal("同步失敗", `<p class="info-text">${esc(err.message)}</p><button class="primary" onclick="closeModal()">關閉</button>`);
  }
 }
-async function savePlayerState(scoreChanged){
- if(!supabaseClient||!state.playerId)return;
- const data={name:state.name,coins:state.coins,energy:state.energy,territories:state.territories,streak:state.correctStreak,lastActionAt:new Date().toISOString()};
- const {error}=await supabaseClient.from("world_players").upsert({world_id:WORLD_ID,user_id:state.playerId,data},{onConflict:"world_id,user_id"});
- if(error)throw error;
+
+async function savePlayerState() {
+ if (!state.token || !state.playerId) return;
+ await api("save_player", {
+  world_id: WORLD_ID,
+  data: {
+   name: state.name,
+   avatar: state.avatar,
+   coins: state.coins,
+   energy: state.energy,
+   territories: state.territories,
+   streak: state.correctStreak,
+   homeTile: state.homeTile
+  }
+ });
 }
-function recountMyTerritories(){
- if(!state.playerId)return;
- const count=Object.values(remoteTiles).filter(t=>t&&t.owner==="player"&&(t.ownerId||t.updatedBy)===state.playerId).length;
- if(count!==state.territories){state.territories=count;updateHUD();savePlayerState(false).catch(console.error);}
-}
-function setConnection(text,online=false){const el=$("#networkStatus");$("#connectionText").textContent=text;el.classList.toggle("online",online);}
-async function claimSpawn(uid){
- const candidates=[];const start=hash32(uid.length,uid.charCodeAt(0)||1);
- for(let q=-45;q<45;q++)for(let r=-45;r<45;r++)if(isLand(q,r)&&baseTile(q,r).owner==="neutral")candidates.push({q,r,d:Math.max(Math.abs(q+7),Math.abs(r+7),Math.abs(q+r+14)),h:hash32(q,r,start)});
- candidates.sort((a,b)=>a.d-b.d||a.h-b.h);
- for(const c of candidates){
-  const {data,error}=await supabaseClient.rpc("apply_tile_action",{p_world_id:WORLD_ID,p_tile_key:tileKey(c.q,c.r),p_action:"spawn",p_default_tile:baseTile(c.q,c.r)});
-  if(error)throw error;
-  if(data){remoteTiles[tileKey(c.q,c.r)]=data;return c;}
+
+function recountMyTerritories(sync = true) {
+ if (!state.playerId) return;
+ const myTiles = Object.entries(remoteTiles).filter(([, t]) => t && t.owner === "player" && (t.ownerId || t.updatedBy) === state.playerId);
+ const count = myTiles.length;
+ if (!state.homeTile || !myTiles.some(([tk]) => tk === state.homeTile)) {
+  const homeEntry = myTiles.find(([, t]) => t.isHome) || myTiles[0];
+  if (homeEntry) state.homeTile = homeEntry[0];
  }
- throw new Error("目前可用的起始土地不足，請稍後再加入。");
+ if (count !== state.territories) {
+  state.territories = count;
+  updateHUD();
+  if (sync) savePlayerState().catch(console.error);
+ }
 }
-async function loadWorldData(){
- const [{data:tiles,error:tileError},{data:players,error:playerError}]=await Promise.all([
-  supabaseClient.from("world_tiles").select("tile_key,tile").eq("world_id",WORLD_ID),
-  supabaseClient.from("world_players").select("user_id,data").eq("world_id",WORLD_ID)
+
+/* ============================================================
+   Supabase 讀取與 Realtime 連線（唯讀監聽地圖與在線人數）
+============================================================ */
+async function initWorldRealtime() {
+ if (!supabaseClient) {
+  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+  });
+ }
+ await loadWorldData();
+
+ if (!realtimeChannel) {
+  realtimeChannel = supabaseClient.channel("world-main-db-v2")
+   .on("postgres_changes", { event: "*", schema: "public", table: "world_tiles", filter: `world_id=eq.${WORLD_ID}` }, payload => {
+    const row = payload.new || payload.old;
+    if (!row?.tile_key) return;
+    if (payload.eventType === "DELETE") delete remoteTiles[row.tile_key];
+    else remoteTiles[row.tile_key] = row.tile;
+    recountMyTerritories(false);
+    render();
+   })
+   .on("postgres_changes", { event: "*", schema: "public", table: "world_players", filter: `world_id=eq.${WORLD_ID}` }, payload => {
+    const row = payload.new || payload.old;
+    if (!row?.user_id) return;
+    if (payload.eventType === "DELETE") delete remotePlayers[row.user_id];
+    else remotePlayers[row.user_id] = row.data || {};
+    render();
+   })
+   .subscribe(status => {
+    if (status === "SUBSCRIBED") setConnection("已連線・共同世界", true);
+   });
+ }
+
+ if (!presenceChannel) {
+  tabSessionId = `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  presenceChannel = supabaseClient.channel("world-main-presence", { config: { presence: { key: tabSessionId } } });
+  presenceChannel.on("presence", { event: "sync" }, () => {
+   const count = Object.keys(presenceChannel.presenceState()).length;
+   $("#onlineCount").textContent = `在線 ${count}/${CONFIG.MAX_ONLINE}`;
+  });
+  presenceChannel.subscribe(async status => {
+   if (status === "SUBSCRIBED") {
+    await presenceChannel.track({ user_id: state.playerId, name: state.name, role: state.role, joined_at: new Date().toISOString() });
+   }
+  });
+ }
+}
+
+async function loadWorldData() {
+ const [{ data: tiles, error: tErr }, { data: players, error: pErr }] = await Promise.all([
+  supabaseClient.from("world_tiles").select("tile_key, tile").eq("world_id", WORLD_ID),
+  supabaseClient.from("world_players").select("user_id, data").eq("world_id", WORLD_ID)
  ]);
- if(tileError)throw tileError;if(playerError)throw playerError;
- remoteTiles={};for(const row of tiles||[])remoteTiles[row.tile_key]=row.tile;
- remotePlayers={};for(const row of players||[])remotePlayers[row.user_id]=row.data||{};
- recountMyTerritories();render();
+ if (tErr) throw tErr;
+ if (pErr) throw pErr;
+ remoteTiles = {};
+ for (const row of tiles || []) remoteTiles[row.tile_key] = row.tile;
+ remotePlayers = {};
+ for (const row of players || []) remotePlayers[row.user_id] = row.data || {};
+ recountMyTerritories(false);
+ render();
 }
-function setupRealtime(){
- if(listenersStarted)return;listenersStarted=true;
- supabaseClient.channel("world-main-database")
-  .on("postgres_changes",{event:"*",schema:"public",table:"world_tiles",filter:`world_id=eq.${WORLD_ID}`},payload=>{
-   const row=payload.new||payload.old;if(!row?.tile_key)return;
-   if(payload.eventType==="DELETE")delete remoteTiles[row.tile_key];else remoteTiles[row.tile_key]=row.tile;
-   recountMyTerritories();render();
-  })
-  .on("postgres_changes",{event:"*",schema:"public",table:"world_players",filter:`world_id=eq.${WORLD_ID}`},payload=>{
-   const row=payload.new||payload.old;if(!row?.user_id)return;
-   if(payload.eventType==="DELETE")delete remotePlayers[row.user_id];else remotePlayers[row.user_id]=row.data||{};
-  })
-  .subscribe(status=>{if(status==="SUBSCRIBED")setConnection("已連線・共同世界",true);});
+
+/* ============================================================
+   登入與首次設定密碼流程
+============================================================ */
+function applySessionPayload(res) {
+ if (res.token) {
+  state.token = res.token;
+  localStorage.setItem(SESSION_STORAGE_KEY, res.token);
+ }
+ state.playerId = res.player.id;
+ state.username = res.player.username;
+ state.name = res.world_player?.name || res.player.display_name || res.player.username;
+ state.className = res.player.class_name || res.world_player?.className || "";
+ state.role = res.player.role || "student";
+ state.avatar = Number(res.world_player?.avatar ?? 0);
+ state.coins = Number(res.world_player?.coins ?? CONFIG.START_COINS);
+ state.energy = Number(res.world_player?.energy ?? CONFIG.START_ENERGY);
+ state.territories = Number(res.world_player?.territories ?? 1);
+ state.correctStreak = Number(res.world_player?.streak ?? 0);
+ state.homeTile = res.world_player?.homeTile || null;
+ state.categories = Array.isArray(res.categories) ? res.categories : [];
+ $("#authOverlay").classList.add("hidden");
+ updateHUD();
 }
-function setupPresence(){
- tabSessionId=`tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,12)}`;
- presenceChannel=supabaseClient.channel("world-main-presence",{config:{presence:{key:tabSessionId}}});
- presenceChannel.on("presence",{event:"sync"},()=>{
-  const count=Object.keys(presenceChannel.presenceState()).length;
-  $("#onlineCount").textContent=`在線 ${count}/${CONFIG.MAX_ONLINE}`;
-  if(count>CONFIG.MAX_ONLINE)setConnection("共同世界已超過建議人數",false);
- });
- return new Promise((resolve,reject)=>{
-  presenceChannel.subscribe(async status=>{
-   if(status==="SUBSCRIBED"){
-    const {error}=await presenceChannel.track({user_id:state.playerId,tab_id:tabSessionId,joined_at:new Date().toISOString()});
-    if(error)reject(error);else resolve();
-   }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")reject(new Error("Supabase Presence 連線失敗："+status));
-  });
- });
+
+function showAuthStep1() {
+ $("#authStep1").style.display = "block";
+ $("#authStepPassword").style.display = "none";
+ $("#authMsg1").textContent = "";
+ $("#authMsg2").textContent = "";
+ $("#loginPassword").value = "";
+ $("#loginPasswordConfirm").value = "";
+ $("#loginUsername").focus();
 }
-async function initSupabase(){
- if(!SUPABASE_URL||!SUPABASE_PUBLISHABLE_KEY||!window.supabase){setConnection("Supabase 設定或 SDK 載入失敗",false);return;}
- if(connectionInitInProgress)return;connectionInitInProgress=true;
- try{
-  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  let {data:{session},error:sessionError}=await supabaseClient.auth.getSession();if(sessionError)throw sessionError;
-  if(!session){const {data,error}=await supabaseClient.auth.signInAnonymously();if(error)throw error;session=data.session;}
-  const uid=session.user.id;state.playerId=uid;
-  const {data:old,error:oldError}=await supabaseClient.from("world_players").select("data").eq("world_id",WORLD_ID).eq("user_id",uid).maybeSingle();
-  if(oldError)throw oldError;
-  const oldData=old?.data||null;
-  if(oldData){state.name=oldData.name||state.name;state.coins=Number(oldData.coins??state.coins);state.energy=Number(oldData.energy??state.energy);state.territories=Number(oldData.territories??state.territories);state.correctStreak=Number(oldData.streak??0);}
-  if(!oldData?.territories){await claimSpawn(uid);state.territories=1;}
-  await savePlayerState(false);
-  setupRealtime();await loadWorldData();await setupPresence();
-  setConnection("已連線・共同世界",true);updateHUD();render();
- }catch(err){state.playerId=null;const msg=String(err.message||err);setConnection("連線失敗："+msg.slice(0,70),false);console.error("Supabase connection error:",err);}
- finally{connectionInitInProgress=false;}
+
+async function handleCheckAccount() {
+ const username = $("#loginUsername").value.trim().toLowerCase();
+ $("#authMsg1").textContent = "";
+ if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+  $("#authMsg1").textContent = "帳號須為 3～20 個英文、數字或底線";
+  return;
+ }
+ $("#btnCheckAccount").disabled = true;
+ try {
+  const res = await api("check_account", { username });
+  if (res.status === "not_found") {
+   $("#authMsg1").textContent = "找不到此帳號，請確認拼字或向管理員申請建立帳號。";
+   return;
+  }
+  if (res.status === "disabled") {
+   $("#authMsg1").textContent = "此帳號已被管理員停用。";
+   return;
+  }
+  authPending = {
+   username,
+   mode: res.status === "needs_password" ? "setup" : "login",
+   displayName: res.display_name || username,
+   role: res.role || "student"
+  };
+  $("#authStep1").style.display = "none";
+  $("#authStepPassword").style.display = "block";
+  $("#authMsg2").textContent = "";
+  const roleLabel = authPending.role === "admin" ? "👑 管理員" : "🧑‍🎓 學生";
+
+  if (authPending.mode === "setup") {
+   $("#authWelcome").innerHTML = `👋 歡迎 ${esc(authPending.displayName)}（${roleLabel}）！<br><small style="color:#8b4a07">這是您第一次登入（或密碼已重設），請設定專屬密碼：</small>`;
+   $("#loginPasswordLabel").textContent = "設定新密碼（至少 6 碼）";
+   $("#confirmPasswordWrap").style.display = "grid";
+   $("#btnSubmitAuth").textContent = "設定密碼並進入遊戲";
+  } else {
+   $("#authWelcome").innerHTML = `歡迎回來，${esc(authPending.displayName)}（${roleLabel}）`;
+   $("#loginPasswordLabel").textContent = "請輸入密碼";
+   $("#confirmPasswordWrap").style.display = "none";
+   $("#btnSubmitAuth").textContent = "登入遊戲";
+  }
+  $("#loginPassword").focus();
+ } catch (err) {
+  $("#authMsg1").textContent = err.message;
+ } finally {
+  $("#btnCheckAccount").disabled = false;
+ }
 }
-canvas.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y};moved=false;canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){view.x=drag.ox+dx;view.y=drag.oy+dy;render()}});
-canvas.addEventListener("pointerup",e=>{if(!drag)return;if(!moved){const rect=canvas.getBoundingClientRect(),c=cellAt(e.clientX-rect.left,e.clientY-rect.top);if(c){state.selected=c;render();beginAction(c)}}drag=null});
-canvas.addEventListener("wheel",e=>{e.preventDefault();const rect=canvas.getBoundingClientRect(),mx=e.clientX-rect.left,my=e.clientY-rect.top,old=view.scale;view.scale=Math.max(CONFIG.ZOOM_MIN,Math.min(CONFIG.ZOOM_MAX,view.scale*(e.deltaY<0?1.12:.89)));view.x=mx-(mx-view.x)*view.scale/old;view.y=my-(my-view.y)*view.scale/old;render()},{passive:false});
-$("#zoomIn").onclick=()=>{view.scale=Math.min(CONFIG.ZOOM_MAX,view.scale*1.15);render()};
-$("#zoomOut").onclick=()=>{view.scale=Math.max(CONFIG.ZOOM_MIN,view.scale/1.15);render()};
-$("#resetView").onclick=()=>{view.scale=1;const home=hexXY(-7,-7);view.x=canvas.clientWidth*.52-home.x;view.y=canvas.clientHeight*.48-home.y;render()};
-$("#collapse").onclick=()=>{$("#side").classList.toggle("collapsed");$("#collapse").textContent=$("#side").classList.contains("collapsed")?"❯":"❮"};
-$("#closeModal").onclick=closeModal;$("#modal").addEventListener("click",e=>{if(e.target===$("#modal"))closeModal()});
-document.querySelectorAll("[data-panel]").forEach(b=>b.addEventListener("click",()=>showPanel(b.dataset.panel)));
-function showPanel(name){
- const panels={
- "任務書":`<p class="info-text">🧭 <b>群島拓荒任務</b><br>・佔領 3 塊中立土地<br>・完成 2 次知識挑戰<br>・訓練 1 塊己方土地<br><small>任務進度會隨本原型中的行動更新。</small></p>`,
- "日巡筆記":`<p class="info-text">今日探索紀錄：<br>📍 已探索 ${state.territories} 塊領地<br>📚 題庫主題：${"共同世界 main"}<br>🌊 海域仍有許多未知島嶼。</p>`,
- "魔物指南":`<p class="info-text">📕 <b>島嶼守衛資料</b><br>紅旗領地：敵方控制區，需答題造成傷害。<br>防禦值：訓練己方土地可提高防禦等級。<br>中立土地：答對即可佔領。</p>`,
- "競賽之盾":`<p class="info-text">🏆 本週挑戰<br>答題連勝：${state.correctStreak||0}<br>領地數：${state.territories}<br>答題連勝與領地資料會同步至共同世界。</p>`,
- "每日獎勵":`<p class="info-text">🎁 每日登入補給：100 金幣與 20 能量。</p><button class="primary" id="dailyClaim" ${state.claimedDaily?"disabled":""}>${state.claimedDaily?"今日已領取":"領取獎勵"}</button>`,
- "交易市集":`<div class="inventory"><div class="item">🧭<br>探險羅盤<br><b>150 金幣</b></div><div class="item">🛡️<br>守護徽章<br><b>200 金幣</b></div><div class="item">⚡<br>能量飲<br><b>100 金幣</b></div></div><p class="info-text">市集為介面示意，購買按鈕尚未加入交易規則。</p>`,
- "道具背包":`<div class="inventory"><div class="item">🧭<br>探險羅盤<br><b>${state.inventory.compass}</b></div><div class="item">🛡️<br>守護徽章<br><b>${state.inventory.shield}</b></div><div class="item">⚡<br>能量飲<br><b>${state.inventory.energy}</b></div></div>`,
- "好友名單":`<p class="info-text">👥 好友冒險者<br>小島探險家　在線<br>海風同學　離線<br><small>在線玩家數顯示於畫面右上角；目前上限設定為 60 人。</small></p>`,
- "地圖圖例":`<p class="info-text">🟩 綠色：你的領地<br>🟥 紅色：敵方領地<br>🟨 淺色：中立土地<br>🌳 森林　🌵 荒地　🏠 特殊建築<br>拖曳平移、滾輪縮放，點選土地進行行動。</p>`,
- "遊戲設定":`<div class="field"><label>玩家名稱</label><input id="settingName" value="${state.name}" maxlength="16"></div><div class="field"><label>介面提示</label><select id="settingTips"><option>顯示提示</option><option>簡潔模式</option></select></div><p class="info-text">能量恢復、行動消耗、各行動題數、難度題數與隨機題數都可在檔案頂部 CONFIG 調整。</p><button class="primary" id="saveName">儲存設定</button>`,
- "我的班級":`<p class="info-text">🏫 班級：群島探索 801<br>導師：冒險指導員<br>成員：12 位冒險者<br><small>資料由 Supabase 即時資料庫同步。</small></p>`,
- "班級管理":`<p class="info-text">📋 班級管理面板<br>可在正式版本加入題庫管理、學生名單與班級任務。本原型不會蒐集或上傳個人資料。</p>`,
- "遊戲教學":`<p class="info-text"><b>新手指南</b><br>1. 點擊與己方土地相鄰的中立格進行擴張。<br>2. 點擊敵方紅色領地進行攻擊，敵方有 HP。<br>3. 點擊己方土地可答題訓練，提高防禦。<br>4. 每次行動需回答 CONFIG 設定的動態題數，完成後才結算。<br>5. 拖曳移動地圖，滾輪或右側按鈕縮放。<br>6. 全體玩家共用 world/main；只有變動過的格子會寫入資料庫。</p>`,
- "學習數據":`<p class="info-text">📊 <b>冒險統計</b><br>目前領地：${state.territories}<br>敵方領地：${Object.values(remoteTiles).filter(c=>c.owner==="enemy").length}<br>中立土地：${"由 seed 即時生成"}<br>金幣：${state.coins.toLocaleString()}<br>能量：${state.energy}/${CONFIG.MAX_ENERGY}</p>`
+
+async function handleSubmitAuth() {
+ const password = $("#loginPassword").value;
+ const confirmPwd = $("#loginPasswordConfirm").value;
+ $("#authMsg2").textContent = "";
+
+ if (password.length < 6) {
+  $("#authMsg2").textContent = "密碼長度至少需要 6 個字元";
+  return;
+ }
+ if (authPending.mode === "setup" && password !== confirmPwd) {
+  $("#authMsg2").textContent = "兩次輸入的密碼不一致，請重新確認";
+  return;
+ }
+
+ $("#btnSubmitAuth").disabled = true;
+ try {
+  const action = authPending.mode === "setup" ? "setup_password" : "login";
+  const res = await api(action, { username: authPending.username, password });
+  applySessionPayload(res);
+  setConnection("載入共同世界…", false);
+  await initWorldRealtime();
+  centerOnHome();
+ } catch (err) {
+  $("#authMsg2").textContent = err.message;
+ } finally {
+  $("#btnSubmitAuth").disabled = false;
+ }
+}
+
+async function tryRestoreSession() {
+ if (!state.token) {
+  $("#authOverlay").classList.remove("hidden");
+  showAuthStep1();
+  return;
+ }
+ setConnection("驗證登入狀態…", false);
+ try {
+  const res = await api("me");
+  applySessionPayload(res);
+  await initWorldRealtime();
+  centerOnHome();
+ } catch {
+  state.token = "";
+  localStorage.removeItem(SESSION_STORAGE_KEY);
+  setConnection("待登入…", false);
+  $("#authOverlay").classList.remove("hidden");
+  showAuthStep1();
+ }
+}
+
+/* ============================================================
+   管理後台（帳號與密碼管理 + 題庫 JSON 大批匯入）
+============================================================ */
+let adminTab = "accounts";
+let adminAccountsCache = [];
+let adminQuestionsCache = [];
+let adminQCategory = "all";
+let parsedImportData = null;
+
+function openAdminPanel(tab = "accounts") {
+ if (state.role !== "admin") return;
+ adminTab = tab;
+ openModal(
+  "🛠 管理員後台",
+  `<div class="tabs">
+    <button class="tab-btn ${tab === "accounts" ? "active" : ""}" id="tabAccounts">👥 帳號與密碼管理</button>
+    <button class="tab-btn ${tab === "questions" ? "active" : ""}" id="tabQuestions">📚 題庫管理（JSON 匯入）</button>
+   </div>
+   <div id="adminBody"><p class="info-text">載入資料中…</p></div>`,
+  true
+ );
+ $("#tabAccounts").onclick = () => openAdminPanel("accounts");
+ $("#tabQuestions").onclick = () => openAdminPanel("questions");
+ if (tab === "accounts") loadAdminAccounts();
+ else loadAdminQuestions();
+}
+
+async function loadAdminAccounts() {
+ try {
+  const res = await api("admin_list_accounts");
+  adminAccountsCache = res.accounts || [];
+  renderAdminAccounts();
+ } catch (err) {
+  $("#adminBody").innerHTML = `<p class="info-text" style="color:#b13629">${esc(err.message)}</p>`;
+ }
+}
+
+function renderAdminAccounts(keyword = "") {
+ const kw = keyword.trim().toLowerCase();
+ const filtered = adminAccountsCache.filter(a =>
+  !kw || a.username.toLowerCase().includes(kw) || (a.display_name || "").toLowerCase().includes(kw) || (a.class_name || "").toLowerCase().includes(kw)
+ );
+
+ const rowsHtml = filtered.map(a => {
+  const isSelf = a.id === state.playerId;
+  const pwdBadge = a.must_set_password
+   ? `<span class="pill warn">⏳ 待首次設密碼</span>`
+   : `<span class="pill ok">✅ 已設密碼</span>`;
+  const roleBadge = a.role === "admin"
+   ? `<span class="pill admin">👑 管理員</span>`
+   : `<span class="pill student">🧑‍🎓 學生</span>`;
+  const statusBadge = a.is_active ? "" : ` <span class="pill off">已停用</span>`;
+  return `<tr>
+   <td><b>${esc(a.username)}</b>${isSelf ? " <small>(你)</small>" : ""}</td>
+   <td>${esc(a.display_name || a.username)}<br><small style="color:#7c5b37">${esc(a.class_name || "未填班級")}</small></td>
+   <td>${roleBadge}${statusBadge}</td>
+   <td>${pwdBadge}</td>
+   <td>🗺️ ${a.territories} 格<br><small>🪙 ${Number(a.coins || 0).toLocaleString()}</small></td>
+   <td>
+    <div class="actions-inline">
+     <button class="secondary sm-btn" data-act="setpwd" data-id="${a.id}" data-user="${esc(a.username)}">🔑 改密碼</button>
+     ${!isSelf ? `<button class="secondary sm-btn" data-act="resetpwd" data-id="${a.id}" data-user="${esc(a.username)}">🔄 重設首次登入</button>` : ""}
+     ${!isSelf ? `<button class="secondary sm-btn" data-act="toggle" data-id="${a.id}" data-active="${a.is_active ? "1" : "0"}">${a.is_active ? "停用" : "啟用"}</button>` : ""}
+     ${!isSelf ? `<button class="danger sm-btn" data-act="del" data-id="${a.id}" data-user="${esc(a.username)}">刪除</button>` : ""}
+    </div>
+   </td>
+  </tr>`;
+ }).join("");
+
+ $("#adminBody").innerHTML = `
+  <div class="admin-card">
+   <h3>➕ 建立新帳號（學生／管理員）</h3>
+   <div class="row-grid">
+    <div class="field" style="margin:0"><label>帳號（英文/數字/底線）*</label><input id="newAccUser" placeholder="例如 s80101" maxlength="20"></div>
+    <div class="field" style="margin:0"><label>顯示姓名</label><input id="newAccName" placeholder="例如 王小明" maxlength="30"></div>
+    <div class="field" style="margin:0"><label>班級（選填）</label><input id="newAccClass" placeholder="例如 801班" maxlength="30"></div>
+    <div class="field" style="margin:0"><label>身分角色</label><select id="newAccRole"><option value="student">學生</option><option value="admin">管理員</option></select></div>
+    <div class="field" style="margin:0"><label>初始密碼（留空＝首次登入自設）</label><input id="newAccPwd" type="password" placeholder="留空最方便" maxlength="128"></div>
+   </div>
+   <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+    <button class="primary" id="btnCreateAcc">建立帳號</button>
+    <span id="createAccMsg" style="font-size:13px;font-weight:800"></span>
+   </div>
+   <details style="margin-top:10px">
+    <summary style="cursor:pointer;font-weight:800;color:#6c421e">📋 展開：批次建立學生帳號（每行一筆）</summary>
+    <div class="field" style="margin-top:8px">
+     <label>格式：<code>帳號,姓名,班級</code>（所有建立的學生都會在首次登入時自行設定密碼）</label>
+     <textarea id="bulkAccText" rows="4" placeholder="s80101,王小明,801班&#10;s80102,陳小華,801班&#10;s80103,林小美,801班"></textarea>
+    </div>
+    <button class="secondary" id="btnBulkAcc">批次建立學生帳號</button>
+    <span id="bulkAccMsg" style="font-size:13px;font-weight:800;margin-left:8px"></span>
+   </details>
+  </div>
+
+  <div class="admin-card">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+    <h3 style="margin:0">帳號清單（共 ${adminAccountsCache.length} 個帳號）</h3>
+    <input id="accSearch" value="${esc(keyword)}" placeholder="搜尋帳號、姓名或班級…" style="padding:6px 10px;border:2px solid #c69b60;border-radius:7px;width:220px">
+   </div>
+   <div class="table-wrap">
+    <table>
+     <thead><tr><th>帳號</th><th>姓名／班級</th><th>角色</th><th>密碼狀態</th><th>戰績</th><th>操作</th></tr></thead>
+     <tbody>${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:18px">沒有符合的帳號</td></tr>`}</tbody>
+    </table>
+   </div>
+  </div>
+ `;
+
+ $("#accSearch").oninput = e => renderAdminAccounts(e.target.value);
+
+ $("#btnCreateAcc").onclick = async () => {
+  const msg = $("#createAccMsg");
+  msg.style.color = "#b13629"; msg.textContent = "";
+  try {
+   await api("admin_create_account", {
+    username: $("#newAccUser").value,
+    display_name: $("#newAccName").value,
+    class_name: $("#newAccClass").value,
+    role: $("#newAccRole").value,
+    initial_password: $("#newAccPwd").value
+   });
+   msg.style.color = "#2a7726";
+   msg.textContent = "✅ 帳號建立成功！";
+   await loadAdminAccounts();
+  } catch (err) {
+   msg.textContent = err.message;
+  }
  };
- openModal(name,panels[name]||`<p class="info-text">這是「${name}」功能的原型面板。</p>`);
- if(name==="每日獎勵")$("#dailyClaim").onclick=()=>{if(!state.claimedDaily){state.claimedDaily=true;state.coins+=100;state.energy=Math.min(CONFIG.MAX_ENERGY,state.energy+20);closeModal();updateHUD();showPanel("每日獎勵")}};
- if(name==="遊戲設定")$("#saveName").onclick=()=>{state.name=$("#settingName").value.trim()||"冒險者";updateHUD();closeModal()};
+
+ $("#btnBulkAcc").onclick = async () => {
+  const msg = $("#bulkAccMsg");
+  const lines = $("#bulkAccText").value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const accounts = lines.map(line => {
+   const parts = line.split(/[,\t，]+/).map(s => s.trim());
+   return { username: parts[0] || "", display_name: parts[1] || parts[0] || "", class_name: parts[2] || "" };
+  });
+  msg.style.color = "#b13629"; msg.textContent = "處理中…";
+  try {
+   const res = await api("admin_bulk_create_accounts", { accounts });
+   msg.style.color = "#2a7726";
+   msg.textContent = `✅ 成功建立 ${res.created_count} 筆${res.skipped?.length ? `，略過 ${res.skipped.length} 筆` : ""}`;
+   await loadAdminAccounts();
+  } catch (err) {
+   msg.textContent = err.message;
+  }
+ };
+
+ document.querySelectorAll("[data-act]").forEach(btn => {
+  btn.onclick = async () => {
+   const { act, id, user, active } = btn.dataset;
+   try {
+    if (act === "setpwd") {
+     const np = prompt(`請輸入帳號「${user}」的新密碼（至少 6 碼）：`);
+     if (np === null) return;
+     if (np.length < 6) { alert("密碼長度至少需 6 個字元"); return; }
+     await api("admin_set_password", { account_id: id, new_password: np });
+     alert(`已成功修改「${user}」的密碼！`);
+     await loadAdminAccounts();
+    } else if (act === "resetpwd") {
+     if (!confirm(`確定要清除「${user}」的密碼，讓該帳號下次登入時自行重設密碼嗎？`)) return;
+     await api("admin_set_password", { account_id: id, force_first_login: true });
+     alert(`已重設「${user}」為首次登入狀態！`);
+     await loadAdminAccounts();
+    } else if (act === "toggle") {
+     await api("admin_update_account", { account_id: id, is_active: active !== "1" });
+     await loadAdminAccounts();
+    } else if (act === "del") {
+     if (!confirm(`確定要永久刪除帳號「${user}」嗎？`)) return;
+     await api("admin_delete_account", { account_id: id });
+     await loadAdminAccounts();
+    }
+   } catch (err) {
+    alert(err.message);
+   }
+  };
+ });
 }
-$("#editPlayer").onclick=()=>{openModal("編輯玩家",`<div class="field"><label>玩家名稱</label><input id="newName" maxlength="16" value="${state.name}"></div><button class="primary" id="savePlayer">儲存</button>`);$("#savePlayer").onclick=()=>{state.name=$("#newName").value.trim()||"冒險者";updateHUD();closeModal()}};
-$("#changeAvatar").onclick=()=>{state.avatar=(state.avatar+1)%5;updateHUD()};
-$("#logout").onclick=()=>{openModal("登出共同世界",`<p class="info-text">登出後會結束本次 Supabase 玩家連線。再次開啟頁面即可重新登入。</p><button class="primary" id="confirmLogout">登出</button>`);$("#confirmLogout").onclick=async()=>{closeModal();if(presenceChannel){await presenceChannel.untrack();await supabaseClient.removeChannel(presenceChannel);presenceChannel=null;}if(supabaseClient)await supabaseClient.auth.signOut();state.playerId=null;setConnection("已登出",false);$("#onlineCount").textContent="在線 0/60";};};
-window.addEventListener("resize",resize);
-makeMap();updateHUD();resize();initSupabase();
-setInterval(tickEnergy,10000);
+
+async function loadAdminQuestions() {
+ try {
+  const res = await api("admin_list_questions", { category: adminQCategory });
+  adminQuestionsCache = res.questions || [];
+  state.categories = res.categories || [];
+  renderAdminQuestions();
+ } catch (err) {
+  $("#adminBody").innerHTML = `<p class="info-text" style="color:#b13629">${esc(err.message)}</p>`;
+ }
+}
+
+function downloadSampleJson() {
+ const sample = [
+  {
+   category: "自然科學",
+   difficulty: "easy",
+   question: "太陽系中體積最大的行星是哪一顆？",
+   options: ["地球", "火星", "木星", "土星"],
+   correct_index: 2,
+   explanation: "木星是太陽系體積與質量最大的行星。"
+  },
+  {
+   category: "國中數學",
+   difficulty: "normal",
+   question: "直角三角形兩股長為 3 與 4，斜邊長為多少？",
+   options: ["5", "6", "7", "8"],
+   correct_index: 0,
+   explanation: "依畢氏定理 √(3²+4²) = 5。"
+  },
+  {
+   category: "英文單字",
+   difficulty: "normal",
+   question: "「library」的中文意思是？",
+   options: ["體育館", "圖書館", "實驗室", "餐廳"],
+   answer: "B",
+   explanation: "library 是圖書館（支援數字索引 0~3 或字母 A~D）。"
+  }
+ ];
+ const blob = new Blob([JSON.stringify(sample, null, 2)], { type: "application/json;charset=utf-8" });
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement("a");
+ a.href = url; a.download = "island_quest_questions_sample.json"; a.click();
+ URL.revokeObjectURL(url);
+}
+
+function renderAdminQuestions() {
+ parsedImportData = null;
+ const catOptions = [`<option value="all" ${adminQCategory === "all" ? "selected" : ""}>全部分類</option>`]
+  .concat(state.categories.map(c => `<option value="${esc(c)}" ${adminQCategory === c ? "selected" : ""}>${esc(c)}</option>`)).join("");
+
+ const letters = "ABCDEF";
+ const listHtml = adminQuestionsCache.map(q => `
+  <div class="q-item">
+   <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+    <div><span class="pill student">${esc(q.category)}</span> <span class="pill ok">${esc(q.difficulty)}</span> <b>#${q.id} ${esc(q.question)}</b></div>
+    <button class="danger sm-btn" data-delq="${q.id}">刪除</button>
+   </div>
+   <div style="font-size:12px;color:#4f341b">
+    ${(q.options || []).map((opt, idx) => `<span style="margin-right:10px;${idx === q.correct_index ? "color:#1f751b;font-weight:900" : ""}">${letters[idx] || idx}. ${esc(opt)}${idx === q.correct_index ? " ✓" : ""}</span>`).join("")}
+   </div>
+   ${q.explanation ? `<div style="font-size:12px;color:#7d5932">解析：${esc(q.explanation)}</div>` : ""}
+  </div>
+ `).join("");
+
+ $("#adminBody").innerHTML = `
+  <div class="admin-card">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+    <h3 style="margin:0">📤 JSON 批次匯入題庫</h3>
+    <button class="secondary sm-btn" id="btnDownloadSample">⬇ 下載 JSON 範例檔</button>
+   </div>
+   <div class="row-grid">
+    <div class="field" style="margin:0">
+     <label>選擇 .json 題庫檔案</label>
+     <input type="file" id="jsonFileInput" accept=".json,application/json">
+    </div>
+    <div class="field" style="margin:0">
+     <label>匯入模式</label>
+     <select id="importMode">
+      <option value="append">追加到現有題庫（保留舊題）</option>
+      <option value="replace">覆蓋全部題庫（清空舊題後匯入）</option>
+     </select>
+    </div>
+    <div class="field" style="margin:0">
+     <label>預設分類（當題目未寫 category 時套用）</label>
+     <input id="importDefaultCat" value="自訂題庫" maxlength="40">
+    </div>
+   </div>
+   <div class="field" style="margin-top:8px">
+    <label>或直接貼上 JSON 內容（支援 <code>[{question, options, correct_index, explanation, category}]</code> 或 <code>{q, a, c, e}</code>）</label>
+    <textarea id="jsonPasteInput" rows="4" placeholder='[{"category":"數學","question":"2+3=?","options":["4","5","6","7"],"correct_index":1,"explanation":"2+3=5"}]'></textarea>
+   </div>
+   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <button class="primary" id="btnRunImport">開始匯入題庫</button>
+    <span id="importStatus" style="font-size:13px;font-weight:800"></span>
+   </div>
+  </div>
+
+  <div class="admin-card">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+    <h3 style="margin:0">資料庫題庫列表（目前顯示 ${adminQuestionsCache.length} 題）</h3>
+    <div style="display:flex;gap:8px;align-items:center">
+     <select id="adminQFilter" style="padding:6px 10px;border:2px solid #c69b60;border-radius:7px">${catOptions}</select>
+     <button class="danger sm-btn" id="btnClearQ">清空此分類</button>
+    </div>
+   </div>
+   <div class="table-wrap" style="max-height:300px">
+    ${listHtml || `<p class="info-text" style="text-align:center;padding:18px">目前沒有題目，請使用上方 JSON 工具匯入題庫。</p>`}
+   </div>
+  </div>
+ `;
+
+ $("#btnDownloadSample").onclick = downloadSampleJson;
+ $("#adminQFilter").onchange = e => { adminQCategory = e.target.value; loadAdminQuestions(); };
+
+ $("#jsonFileInput").onchange = async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const st = $("#importStatus");
+  try {
+   const text = await file.text();
+   $("#jsonPasteInput").value = text;
+   parsedImportData = JSON.parse(text);
+   const count = Array.isArray(parsedImportData)
+    ? parsedImportData.length
+    : Array.isArray(parsedImportData?.questions) ? parsedImportData.questions.length : Object.values(parsedImportData || {}).flat().length;
+   st.style.color = "#2a7726";
+   st.textContent = `✅ 已讀取檔案「${file.name}」，偵測到約 ${count} 題，點擊「開始匯入題庫」即可寫入資料庫。`;
+  } catch (err) {
+   parsedImportData = null;
+   st.style.color = "#b13629";
+   st.textContent = `JSON 解析失敗：${err.message}`;
+  }
+ };
+
+ $("#btnRunImport").onclick = async () => {
+  const st = $("#importStatus");
+  const mode = $("#importMode").value;
+  if (mode === "replace" && !confirm("確定要清空現有全部題庫並以本次 JSON 覆蓋嗎？")) return;
+  let data = parsedImportData;
+  const rawText = $("#jsonPasteInput").value.trim();
+  if (!data && rawText) {
+   try { data = JSON.parse(rawText); }
+   catch (err) { st.style.color = "#b13629"; st.textContent = `JSON 格式錯誤：${err.message}`; return; }
+  }
+  if (!data) { st.style.color = "#b13629"; st.textContent = "請先選擇 JSON 檔案或貼上 JSON 內容"; return; }
+
+  st.style.color = "#6b471f"; st.textContent = "匯入中…";
+  $("#btnRunImport").disabled = true;
+  try {
+   const res = await api("admin_import_questions", {
+    questions: data,
+    mode,
+    default_category: $("#importDefaultCat").value.trim() || "自訂題庫"
+   });
+   alert(`匯入完成！成功匯入 ${res.imported_count} 題${res.skipped_count ? `，略過格式有誤 ${res.skipped_count} 題` : ""}。`);
+   adminQCategory = "all";
+   await loadAdminQuestions();
+  } catch (err) {
+   st.style.color = "#b13629"; st.textContent = err.message;
+  } finally {
+   $("#btnRunImport").disabled = false;
+  }
+ };
+
+ $("#btnClearQ").onclick = async () => {
+  const label = adminQCategory === "all" ? "全部題庫" : `「${adminQCategory}」分類的所有題目`;
+  if (!confirm(`確定要清空${label}嗎？此操作無法復原。`)) return;
+  try {
+   await api("admin_clear_questions", { category: adminQCategory });
+   await loadAdminQuestions();
+  } catch (err) {
+   alert(err.message);
+  }
+ };
+
+ document.querySelectorAll("[data-delq]").forEach(btn => {
+  btn.onclick = async () => {
+   try {
+    await api("admin_delete_question", { question_id: Number(btn.dataset.delq) });
+    await loadAdminQuestions();
+   } catch (err) {
+    alert(err.message);
+   }
+  };
+ });
+}
+
+/* ============================================================
+   一般功能面板與互動事件
+============================================================ */
+function openChangeOwnPassword() {
+ openModal("🔑 修改我的密碼", `
+  <div class="field"><label>目前密碼</label><input id="curPwd" type="password" maxlength="128"></div>
+  <div class="field"><label>新密碼（至少 6 碼）</label><input id="newPwd1" type="password" maxlength="128"></div>
+  <div class="field"><label>確認新密碼</label><input id="newPwd2" type="password" maxlength="128"></div>
+  <div id="pwdChangeMsg" class="auth-msg"></div>
+  <button class="primary" id="btnDoChangePwd">更新密碼</button>
+ `);
+ $("#btnDoChangePwd").onclick = async () => {
+  const msg = $("#pwdChangeMsg");
+  const cur = $("#curPwd").value, p1 = $("#newPwd1").value, p2 = $("#newPwd2").value;
+  if (p1.length < 6) { msg.textContent = "新密碼長度至少需 6 碼"; return; }
+  if (p1 !== p2) { msg.textContent = "兩次輸入的新密碼不一致"; return; }
+  try {
+   await api("change_own_password", { current_password: cur, new_password: p1 });
+   msg.classList.add("ok"); msg.textContent = "✅ 密碼已更新成功！";
+   setTimeout(closeModal, 900);
+  } catch (err) {
+   msg.classList.remove("ok"); msg.textContent = err.message;
+  }
+ };
+}
+
+function showPanel(name) {
+ const catOpts = [`<option value="all" ${state.category === "all" ? "selected" : ""}>全部題庫（隨機抽取）</option>`]
+  .concat(state.categories.map(c => `<option value="${esc(c)}" ${state.category === c ? "selected" : ""}>${esc(c)}</option>`)).join("");
+
+ const leaderboardRows = Object.entries(remotePlayers)
+  .map(([uid, d]) => ({ uid, name: d.name || "冒險者", className: d.className || "", territories: Number(d.territories || 0), coins: Number(d.coins || 0) }))
+  .sort((a, b) => b.territories - a.territories || b.coins - a.coins)
+  .slice(0, 30)
+  .map((p, idx) => {
+   const pal = getPlayerPalette(p.uid);
+   const isMe = p.uid === state.playerId;
+   return `<tr style="${isMe ? "background:#f2ffe8;font-weight:900" : ""}">
+    <td>#${idx + 1}</td>
+    <td><i class="swatch" style="background:${pal.top};border-color:${pal.edge}"></i>${esc(p.name)}${isMe ? "（你）" : ""}</td>
+    <td>${esc(p.className || "—")}</td>
+    <td>${p.territories} 格</td>
+    <td>${p.coins.toLocaleString()}</td>
+   </tr>`;
+  }).join("");
+
+ const panels = {
+  "任務書": `<p class="info-text">🧭 <b>群島拓荒任務</b><br>・佔領 3 塊中立土地（目前擁有 ${state.territories} 格）<br>・答題連勝達到 3 次（目前連勝 ${state.correctStreak}）<br>・訓練 1 塊己方土地提升防禦</p>`,
+  "日巡筆記": `<p class="info-text">今日探索紀錄：<br>📍 你的基地（我家）：${esc(state.homeTile || "尚未指定")}<br>🗺️ 目前領地數：${state.territories} 格<br>📚 目前題庫分類：${esc(state.category === "all" ? "全部題庫" : state.category)}</p>`,
+  "魔物指南": `<p class="info-text">📕 <b>領地與戰鬥規則</b><br>・<b>磚紅領地</b>：敵方守衛控制區，需與己方領地相鄰才可答題攻擊。<br>・<b>其他顏色領地</b>：其他同學的國土，同樣需接壤才可進攻。<br>・<b>防禦值 🛡</b>：點擊自己的綠色領地可答題訓練，提升防禦與血量。</p>`,
+  "競賽之盾": `<p class="info-text">🏆 <b>本週挑戰</b><br>答題連勝：${state.correctStreak}<br>擁有領地：${state.territories} 格<br>累積金幣：${state.coins.toLocaleString()}</p>`,
+  "每日獎勵": `<p class="info-text">🎁 每日登入補給：100 金幣與 20 能量。</p><button class="primary" id="dailyClaim" ${state.claimedDaily ? "disabled" : ""}>${state.claimedDaily ? "今日已領取" : "領取獎勵"}</button>`,
+  "道具背包": `<div class="inventory"><div class="item">🧭<br>探險羅盤<br><b>${state.inventory.compass}</b></div><div class="item">🛡️<br>守護徽章<br><b>${state.inventory.shield}</b></div><div class="item">⚡<br>能量飲<br><b>${state.inventory.energy}</b></div></div>`,
+  "地圖圖例": `<p class="info-text">
+   <i class="swatch" style="background:#76d964;border-color:#ffe45e;border-width:2px"></i><b>翠綠＋金色國界</b>：你的領地（起始格標示 <b>★ 我家</b>）<br>
+   <i class="swatch" style="background:#66b8f5"></i><i class="swatch" style="background:#b88bfa"></i><i class="swatch" style="background:#f5bc53"></i><b>其他高對比色＋國界線</b>：不同同學的國土（基地格會顯示 ⚑ 姓名）<br>
+   <i class="swatch" style="background:#e8785d"></i><b>磚紅色＋♥血量</b>：敵方守衛領地<br>
+   <i class="swatch" style="background:#cde09c"></i><b>淺草／🌳森林／🌵荒地</b>：中立土地<br>
+   <br>💡 右上角點 <b>「★ 回到我家」</b> 可隨時把鏡頭飛回自己的基地；滑鼠移到任何土地上都能查看歸屬與可否行動。</p>`,
+  "領地排行榜": `<div class="table-wrap"><table><thead><tr><th>排名</th><th>國家／玩家</th><th>班級</th><th>領地數</th><th>金幣</th></tr></thead><tbody>${leaderboardRows || `<tr><td colspan="5" style="text-align:center;padding:16px">尚無玩家資料</td></tr>`}</tbody></table></div>`,
+  "遊戲設定": `<div class="field"><label>顯示名稱</label><input id="settingName" value="${esc(state.name)}" maxlength="30"></div>
+   <div class="field"><label>答題題庫分類（由管理員透過 JSON 匯入管理）</label><select id="settingCategory">${catOpts}</select></div>
+   <button class="primary" id="saveSetting">儲存設定</button>`,
+  "遊戲教學": `<p class="info-text"><b>新手指南</b><br>1. 登入後鏡頭會自動定位到你的基地（標有 <b>★ 我家</b> 的綠色土地）。<br>2. 點擊與自己綠色領地<b>相鄰</b>的中立格答題即可擴張國土。<br>3. 點擊相鄰的紅色敵方或其他同學的領地即可答題發動攻擊。<br>4. 點擊自己的領地可答題訓練，增加防禦與血量。<br>5. 拖曳移動地圖、滾輪縮放，迷路時點右上角 <b>「★ 回到我家」</b>。</p>`,
+  "學習數據": `<p class="info-text">📊 <b>冒險統計</b><br>玩家：${esc(state.name)}（${esc(state.username)}）<br>目前領地：${state.territories} 格<br>金幣：${state.coins.toLocaleString()}<br>能量：${state.energy}/${CONFIG.MAX_ENERGY}<br>答題連勝：${state.correctStreak}</p>`
+ };
+
+ openModal(name, panels[name] || `<p class="info-text">這是「${esc(name)}」面板。</p>`);
+ if (name === "每日獎勵") {
+  $("#dailyClaim").onclick = async () => {
+   if (state.claimedDaily) return;
+   state.claimedDaily = true;
+   state.coins += 100;
+   state.energy = Math.min(CONFIG.MAX_ENERGY, state.energy + 20);
+   updateHUD();
+   await savePlayerState().catch(console.error);
+   closeModal(); showPanel("每日獎勵");
+  };
+ }
+ if (name === "遊戲設定") {
+  $("#saveSetting").onclick = async () => {
+   state.name = $("#settingName").value.trim() || state.username;
+   state.category = $("#settingCategory").value || "all";
+   updateHUD();
+   await savePlayerState().catch(console.error);
+   closeModal();
+  };
+ }
+}
+
+// 滑鼠與觸控地圖互動 + Hover 領地資訊卡
+const tooltip = $("#tileTooltip");
+function updateTooltip(clientX, clientY, cell) {
+ if (!cell || drag) { tooltip.style.display = "none"; return; }
+ const tk = tileKey(cell.q, cell.r);
+ const isMine = cell.owner === "player" && (cell.ownerId || cell.updatedBy) === state.playerId;
+ const isHome = isMine && (tk === state.homeTile || cell.isHome);
+ const adj = isAdjacent(cell);
+
+ let title = "", hint = "";
+ if (isMine) {
+  title = isHome ? "★ 你的領地（我家基地）" : "🟩 你的領地";
+  hint = `防禦 ${cell.def}｜HP ${cell.hp}・點擊訓練 (-${CONFIG.ENERGY_COST.train}⚡)`;
+ } else if (cell.owner === "player") {
+  const ownerName = getPlayerDisplayName(cell.ownerId || cell.updatedBy);
+  title = `🏳️ ${ownerName} 的國土`;
+  hint = adj ? `防禦 ${cell.def}｜HP ${cell.hp}・點擊攻擊 (-${CONFIG.ENERGY_COST.attack}⚡)` : `防禦 ${cell.def}｜HP ${cell.hp}・需與你的領地相鄰`;
+ } else if (cell.owner === "enemy") {
+  title = "⚔️ 敵方守衛領地";
+  hint = adj ? `HP ${cell.hp}・點擊攻擊 (-${CONFIG.ENERGY_COST.attack}⚡)` : `HP ${cell.hp}・需與你的領地相鄰`;
+ } else {
+  const tName = cell.type === "tree" ? "森林" : cell.type === "dry" ? "荒地" : "草地";
+  title = `🌿 中立${tName}`;
+  hint = adj ? `點擊擴張 (-${CONFIG.ENERGY_COST.expand}⚡)` : "需先佔領相鄰土地";
+ }
+ tooltip.innerHTML = `<b>${esc(title)}</b> <small>(${cell.q}, ${cell.r})</small><br>${esc(hint)}`;
+ tooltip.style.left = `${Math.min(window.innerWidth - 250, clientX + 14)}px`;
+ tooltip.style.top = `${Math.min(window.innerHeight - 70, clientY + 14)}px`;
+ tooltip.style.display = "block";
+}
+
+canvas.addEventListener("pointerdown", e => {
+ drag = { x: e.clientX, y: e.clientY, ox: view.x, oy: view.y };
+ moved = false;
+ canvas.classList.add("dragging");
+ canvas.setPointerCapture(e.pointerId);
+ tooltip.style.display = "none";
+});
+
+canvas.addEventListener("pointermove", e => {
+ if (drag) {
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+  if (moved) { view.x = drag.ox + dx; view.y = drag.oy + dy; render(); }
+  return;
+ }
+ const rect = canvas.getBoundingClientRect();
+ const c = cellAt(e.clientX - rect.left, e.clientY - rect.top);
+ const prev = state.hovered;
+ state.hovered = c;
+ updateTooltip(e.clientX, e.clientY, c);
+ if ((prev?.q !== c?.q) || (prev?.r !== c?.r)) render();
+});
+
+canvas.addEventListener("pointerleave", () => {
+ state.hovered = null;
+ tooltip.style.display = "none";
+ render();
+});
+
+canvas.addEventListener("pointerup", e => {
+ canvas.classList.remove("dragging");
+ if (!drag) return;
+ if (!moved) {
+  const rect = canvas.getBoundingClientRect();
+  const c = cellAt(e.clientX - rect.left, e.clientY - rect.top);
+  if (c) { state.selected = c; render(); beginAction(c); }
+ }
+ drag = null;
+});
+
+canvas.addEventListener("wheel", e => {
+ e.preventDefault();
+ const rect = canvas.getBoundingClientRect();
+ const mx = e.clientX - rect.left, my = e.clientY - rect.top, old = view.scale;
+ view.scale = Math.max(CONFIG.ZOOM_MIN, Math.min(CONFIG.ZOOM_MAX, view.scale * (e.deltaY < 0 ? 1.12 : 0.89)));
+ view.x = mx - (mx - view.x) * view.scale / old;
+ view.y = my - (my - view.y) * view.scale / old;
+ render();
+}, { passive: false });
+
+// 按鈕綁定
+$("#btnCheckAccount").onclick = handleCheckAccount;
+$("#loginUsername").addEventListener("keydown", e => { if (e.key === "Enter") handleCheckAccount(); });
+$("#btnBackStep1").onclick = showAuthStep1;
+$("#btnSubmitAuth").onclick = handleSubmitAuth;
+$("#loginPassword").addEventListener("keydown", e => { if (e.key === "Enter") handleSubmitAuth(); });
+$("#loginPasswordConfirm").addEventListener("keydown", e => { if (e.key === "Enter") handleSubmitAuth(); });
+
+$("#btnAdminPanel").onclick = () => openAdminPanel("accounts");
+$("#btnChangePwd").onclick = openChangeOwnPassword;
+$("#goHome").onclick = centerOnHome;
+$("#zoomIn").onclick = () => { view.scale = Math.min(CONFIG.ZOOM_MAX, view.scale * 1.15); render(); };
+$("#zoomOut").onclick = () => { view.scale = Math.max(CONFIG.ZOOM_MIN, view.scale / 1.15); render(); };
+$("#collapse").onclick = () => {
+ $("#side").classList.toggle("collapsed");
+ $("#collapse").textContent = $("#side").classList.contains("collapsed") ? "❯" : "❮";
+};
+$("#closeModal").onclick = closeModal;
+$("#modal").addEventListener("click", e => { if (e.target === $("#modal")) closeModal(); });
+document.querySelectorAll("[data-panel]").forEach(b => b.addEventListener("click", () => showPanel(b.dataset.panel)));
+
+$("#editPlayer").onclick = () => {
+ openModal("修改顯示名稱", `<div class="field"><label>顯示名稱</label><input id="newName" maxlength="30" value="${esc(state.name)}"></div><button class="primary" id="savePlayer">儲存</button>`);
+ $("#savePlayer").onclick = async () => {
+  state.name = $("#newName").value.trim() || state.username;
+  updateHUD();
+  await savePlayerState().catch(console.error);
+  closeModal();
+ };
+};
+
+$("#changeAvatar").onclick = () => {
+ state.avatar = (state.avatar + 1) % 5;
+ updateHUD();
+ savePlayerState().catch(console.error);
+};
+
+$("#logout").onclick = async () => {
+ if (!confirm("確定要登出目前帳號嗎？")) return;
+ try { await api("logout"); } catch {}
+ if (presenceChannel) { await presenceChannel.untrack().catch(() => {}); await supabaseClient.removeChannel(presenceChannel).catch(() => {}); presenceChannel = null; }
+ if (realtimeChannel) { await supabaseClient.removeChannel(realtimeChannel).catch(() => {}); realtimeChannel = null; }
+ state.token = ""; state.playerId = null; state.username = ""; state.role = "student"; state.homeTile = null;
+ localStorage.removeItem(SESSION_STORAGE_KEY);
+ setConnection("已登出", false);
+ $("#onlineCount").textContent = "在線 0/60";
+ updateHUD();
+ $("#authOverlay").classList.remove("hidden");
+ showAuthStep1();
+};
+
+window.addEventListener("resize", resize);
+resize();
+updateHUD();
+tryRestoreSession();
+setInterval(tickEnergy, 10000);
 </script>
 </body>
 </html>
