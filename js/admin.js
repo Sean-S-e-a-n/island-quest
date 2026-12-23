@@ -1,0 +1,606 @@
+"use strict";
+
+/* ============================================================
+   js/admin.js — 管理員後台（使用者清單、新增、批量新增、JSON 題庫、📊 系統額度）
+============================================================ */
+(function (App) {
+  const { $, esc, state } = App;
+  let adminAccountsCache = [];
+  let adminQuestionsCache = [];
+  let adminQCategory = "all";
+  let parsedImportData = null;
+  let bulkUsersDraft = [];
+
+  App.openAdminPanel = function (tab = "accounts") {
+    if (state.role !== "admin") return;
+    App.openModal(
+      "🛠 管理員後台",
+      `<div class="tabs">
+        <button class="tab-btn ${tab === "accounts" ? "active" : ""}" id="tabAccounts">👥 使用者清單</button>
+        <button class="tab-btn ${tab === "add_user" ? "active" : ""}" id="tabAddUser">➕ 增加使用者</button>
+        <button class="tab-btn ${tab === "bulk_users" ? "active" : ""}" id="tabBulkUsers">📥 批量增加使用者</button>
+        <button class="tab-btn ${tab === "questions" ? "active" : ""}" id="tabQuestions">📚 題庫管理（JSON）</button>
+        <button class="tab-btn ${tab === "quota" ? "active" : ""}" id="tabQuota">📊 系統額度</button>
+       </div>
+       <div id="adminBody"><p class="info-text">載入資料中…</p></div>`,
+      true
+    );
+    $("#tabAccounts").onclick = () => App.openAdminPanel("accounts");
+    $("#tabAddUser").onclick = () => App.openAdminPanel("add_user");
+    $("#tabBulkUsers").onclick = () => App.openAdminPanel("bulk_users");
+    $("#tabQuestions").onclick = () => App.openAdminPanel("questions");
+    $("#tabQuota").onclick = () => App.openAdminPanel("quota");
+
+    if (tab === "accounts") loadAdminAccounts();
+    else if (tab === "add_user") renderAdminAddUser();
+    else if (tab === "bulk_users") renderAdminBulkUsers();
+    else if (tab === "questions") loadAdminQuestions();
+    else loadAdminQuota();
+  };
+
+  /* -------------------- 1. 使用者清單 -------------------- */
+  async function loadAdminAccounts() {
+    try {
+      const res = await App.api("admin_list_accounts");
+      adminAccountsCache = res.accounts || [];
+      renderAdminAccounts();
+    } catch (err) {
+      $("#adminBody").innerHTML = `<p class="info-text" style="color:#fb7185">${esc(err.message)}</p>`;
+    }
+  }
+
+  function renderAdminAccounts(keyword = "") {
+    const kw = keyword.trim().toLowerCase();
+    const filtered = adminAccountsCache.filter(
+      (a) => !kw || a.username.toLowerCase().includes(kw) || (a.display_name || "").toLowerCase().includes(kw) || (a.class_name || "").toLowerCase().includes(kw)
+    );
+
+    const rowsHtml = filtered.map((a) => {
+      const isSelf = a.id === state.playerId;
+      const pwdBadge = a.must_set_password
+        ? `<span class="pill warn">⏳ 待首次設密碼</span>`
+        : `<span class="pill ok">✅ 已設密碼</span>`;
+      const roleBadge = a.role === "admin"
+        ? `<span class="pill admin">👑 管理員</span>`
+        : `<span class="pill student">👨‍🚀 學員</span>`;
+      const statusBadge = a.is_active ? "" : ` <span class="pill off">已停用</span>`;
+      return `<tr>
+        <td><b>${esc(a.username)}</b>${isSelf ? " <small>(你)</small>" : ""}</td>
+        <td>${esc(a.display_name || a.username)}<br><small style="color:#94a3b8">${esc(a.class_name || "未填班級")}</small></td>
+        <td>${roleBadge}${statusBadge}</td>
+        <td>${pwdBadge}</td>
+        <td>⬡ ${a.territories} 區<br><small>💎 ${Number(a.coins || 0).toLocaleString()}</small></td>
+        <td>
+         <div class="actions-inline">
+          <button class="secondary sm-btn" data-act="setpwd" data-id="${a.id}" data-user="${esc(a.username)}">🔑 改密碼</button>
+          ${!isSelf ? `<button class="secondary sm-btn" data-act="resetpwd" data-id="${a.id}" data-user="${esc(a.username)}">🔄 重設首次登入</button>` : ""}
+          ${!isSelf ? `<button class="secondary sm-btn" data-act="toggle" data-id="${a.id}" data-active="${a.is_active ? "1" : "0"}">${a.is_active ? "停用" : "啟用"}</button>` : ""}
+          ${!isSelf ? `<button class="danger sm-btn" data-act="del" data-id="${a.id}" data-user="${esc(a.username)}">刪除</button>` : ""}
+         </div>
+        </td>
+      </tr>`;
+    }).join("");
+
+    $("#adminBody").innerHTML = `
+      <div class="admin-card">
+       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+        <h3 style="margin:0">使用者帳號清單（共 ${adminAccountsCache.length} 位）</h3>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+         <input id="accSearch" value="${esc(keyword)}" placeholder="搜尋帳號、姓名或班級…" style="padding:6px 10px;border:1px solid rgba(148,163,184,0.4);border-radius:8px;background:rgba(2,6,23,0.7);color:#f8fafc;width:210px">
+         <button class="primary sm-btn" id="jumpAddUser">➕ 增加使用者</button>
+         <button class="secondary sm-btn" id="jumpBulkUsers">📥 批量增加</button>
+        </div>
+       </div>
+       <div class="table-wrap" style="max-height:420px">
+        <table>
+         <thead><tr><th>帳號</th><th>姓名／班級</th><th>角色</th><th>密碼狀態</th><th>戰績</th><th>操作</th></tr></thead>
+         <tbody>${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:18px">沒有符合的帳號</td></tr>`}</tbody>
+        </table>
+       </div>
+      </div>
+    `;
+
+    $("#accSearch").oninput = (e) => renderAdminAccounts(e.target.value);
+    $("#jumpAddUser").onclick = () => App.openAdminPanel("add_user");
+    $("#jumpBulkUsers").onclick = () => App.openAdminPanel("bulk_users");
+
+    document.querySelectorAll("[data-act]").forEach((btn) => {
+      btn.onclick = async () => {
+        const { act, id, user, active } = btn.dataset;
+        try {
+          if (act === "setpwd") {
+            const np = prompt(`請輸入帳號「${user}」的新密碼（至少 6 碼）：`);
+            if (np === null) return;
+            if (np.length < 6) { alert("密碼長度至少需 6 個字元"); return; }
+            await App.api("admin_set_password", { account_id: id, new_password: np });
+            alert(`已成功修改「${user}」的密碼！`);
+            await loadAdminAccounts();
+          } else if (act === "resetpwd") {
+            if (!confirm(`確定要清除「${user}」的密碼，讓該帳號下次登入時自行重設密碼嗎？`)) return;
+            await App.api("admin_set_password", { account_id: id, force_first_login: true });
+            alert(`已重設「${user}」為首次登入狀態！`);
+            await loadAdminAccounts();
+          } else if (act === "toggle") {
+            await App.api("admin_update_account", { account_id: id, is_active: active !== "1" });
+            await loadAdminAccounts();
+          } else if (act === "del") {
+            if (!confirm(`確定要永久刪除帳號「${user}」嗎？`)) return;
+            await App.api("admin_delete_account", { account_id: id });
+            await loadAdminAccounts();
+          }
+        } catch (err) {
+          alert(err.message);
+        }
+      };
+    });
+  }
+
+  /* -------------------- 2. 單筆增加使用者 -------------------- */
+  function renderAdminAddUser() {
+    const createdThisSession = [];
+    $("#adminBody").innerHTML = `
+      <div class="admin-card">
+       <h3>➕ 增加單筆使用者（學員／管理員）</h3>
+       <p class="info-text" style="margin-top:0;font-size:13px">
+        初始密碼建議<b>留空</b>：該使用者第一次登入輸入帳號時，系統會自動引導其設定專屬密碼。
+       </p>
+       <div class="row-grid">
+        <div class="field"><label>登入帳號（3～20 碼英文、數字或底線）*</label><input id="newAccUser" placeholder="例如 80805 或 s80101" maxlength="20"></div>
+        <div class="field"><label>顯示姓名</label><input id="newAccName" placeholder="例如 王小明" maxlength="30"></div>
+        <div class="field"><label>所屬班級（強制班級公會）</label><input id="newAccClass" placeholder="例如 808班" maxlength="30"></div>
+        <div class="field"><label>身分角色</label><select id="newAccRole"><option value="student">👨‍🚀 學員</option><option value="admin">👑 管理員</option></select></div>
+        <div class="field"><label>初始密碼（留空＝首次登入自設）</label><input id="newAccPwd" type="password" placeholder="留空最方便" maxlength="128"></div>
+       </div>
+       <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap">
+        <button class="primary" id="btnCreateAcc">➕ 立即建立使用者</button>
+        <button class="secondary" id="btnGoListAfterAdd">查看使用者清單</button>
+        <span id="createAccMsg" style="font-size:13px;font-weight:800"></span>
+       </div>
+       <div id="recentCreatedBox" style="margin-top:12px"></div>
+      </div>
+    `;
+
+    $("#btnGoListAfterAdd").onclick = () => App.openAdminPanel("accounts");
+    $("#btnCreateAcc").onclick = async () => {
+      const msg = $("#createAccMsg");
+      msg.style.color = "#fb7185"; msg.textContent = "";
+      const username = $("#newAccUser").value.trim().toLowerCase();
+      if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+        msg.textContent = "帳號必須為 3～20 個英文、數字或底線";
+        return;
+      }
+      $("#btnCreateAcc").disabled = true;
+      try {
+        const res = await App.api("admin_create_account", {
+          username,
+          display_name: $("#newAccName").value,
+          class_name: $("#newAccClass").value,
+          role: $("#newAccRole").value,
+          initial_password: $("#newAccPwd").value
+        });
+        const acc = res.account;
+        createdThisSession.unshift(acc);
+        msg.style.color = "#4ade80";
+        msg.textContent = `✅ 已建立帳號「${acc.username}」（${acc.must_set_password ? "首次登入自設密碼" : "已設初始密碼"}）`;
+        $("#newAccUser").value = ""; $("#newAccName").value = ""; $("#newAccPwd").value = "";
+        $("#newAccUser").focus();
+        $("#recentCreatedBox").innerHTML = `
+          <div style="font-weight:800;font-size:13px;margin-bottom:6px;color:#bae6fd">本次已建立（${createdThisSession.length} 筆）：</div>
+          <div class="table-wrap" style="max-height:180px">
+           <table>
+            <thead><tr><th>帳號</th><th>姓名</th><th>班級</th><th>角色</th><th>密碼狀態</th></tr></thead>
+            <tbody>${createdThisSession.map((a) => `<tr><td><b>${esc(a.username)}</b></td><td>${esc(a.display_name)}</td><td>${esc(a.class_name || "—")}</td><td>${a.role === "admin" ? "管理員" : "學員"}</td><td>${a.must_set_password ? "⏳ 首次登入自設" : "✅ 已設密碼"}</td></tr>`).join("")}</tbody>
+           </table>
+          </div>`;
+      } catch (err) {
+        msg.textContent = err.message;
+      } finally {
+        $("#btnCreateAcc").disabled = false;
+      }
+    };
+  }
+
+  /* -------------------- 3. 批量增加使用者 -------------------- */
+  function downloadBulkUserSample(type) {
+    if (type === "csv") {
+      const csv = "\uFEFFusername,display_name,class_name,role,initial_password\r\n80801,王小明,808班,student,\r\n80802,陳小華,808班,student,\r\n80803,林小美,808班,student,123456\r\n";
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "students_sample.csv"; a.click();
+      URL.revokeObjectURL(url);
+    } else {
+      const sample = [
+        { username: "80801", display_name: "王小明", class_name: "808班", role: "student" },
+        { username: "80802", display_name: "陳小華", class_name: "808班", role: "student" },
+        { username: "80803", display_name: "林小美", class_name: "808班", role: "student", initial_password: "" }
+      ];
+      const blob = new Blob([JSON.stringify(sample, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "students_sample.json"; a.click();
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function parseBulkUsersText(rawText) {
+    const trimmed = rawText.replace(/^\uFEFF/, "").trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+      const parsed = JSON.parse(trimmed);
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.accounts) ? parsed.accounts : Array.isArray(parsed.users) ? parsed.users : []);
+      return arr.filter((x) => x && typeof x === "object").map((r) => ({
+        username: String(r.username ?? r.account ?? "").trim().toLowerCase(),
+        display_name: String(r.display_name ?? r.name ?? "").trim(),
+        class_name: String(r.class_name ?? r.className ?? r.class ?? "").trim(),
+        role: (String(r.role ?? "student").trim().toLowerCase() === "admin" || String(r.role ?? "").trim() === "管理員") ? "admin" : "student",
+        initial_password: String(r.initial_password ?? r.password ?? "").trim()
+      }));
+    }
+    const lines = trimmed.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const result = [];
+    lines.forEach((line, idx) => {
+      const parts = line.split(/[,\t，]+/).map((s) => s.trim().replace(/^"|"$/g, ""));
+      const first = (parts[0] || "").toLowerCase();
+      if (idx === 0 && ["username", "account", "帳號", "登入帳號", "學號"].includes(first)) return;
+      const rawRole = (parts[3] || "student").toLowerCase();
+      result.push({
+        username: first,
+        display_name: parts[1] || first,
+        class_name: parts[2] || "",
+        role: (rawRole === "admin" || rawRole === "管理員") ? "admin" : "student",
+        initial_password: parts[4] || ""
+      });
+    });
+    return result;
+  }
+
+  function renderAdminBulkUsers() {
+    bulkUsersDraft = [];
+    $("#adminBody").innerHTML = `
+      <div class="admin-card">
+       <h3>🔢 方式一：依班級座號一鍵產生整班帳號</h3>
+       <div class="row-grid">
+        <div class="field" style="margin:0"><label>帳號前綴（例如 808）</label><input id="genPrefix" value="808" maxlength="14"></div>
+        <div class="field" style="margin:0"><label>起始座號</label><input id="genStart" type="number" value="1" min="1" max="999"></div>
+        <div class="field" style="margin:0"><label>結束座號</label><input id="genEnd" type="number" value="30" min="1" max="999"></div>
+        <div class="field" style="margin:0"><label>座號位數</label><select id="genPad"><option value="2" selected>2 位（01～30）</option><option value="3">3 位（001～030）</option><option value="1">不補零（1～30）</option></select></div>
+        <div class="field" style="margin:0"><label>班級名稱</label><input id="genClass" value="808班" maxlength="30"></div>
+       </div>
+       <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="secondary" id="btnGenSeq">✨ 產生清單到下方預覽</button>
+        <small style="color:#94a3b8">所有帳號預設為「首次登入自行設定密碼」。</small>
+       </div>
+      </div>
+
+      <div class="admin-card">
+       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <h3 style="margin:0">📄 方式二／三：上傳 CSV / JSON 檔案或直接貼上清單</h3>
+        <div class="actions-inline">
+         <button class="secondary sm-btn" id="btnSampleUserCsv">⬇ 下載 CSV 範例</button>
+         <button class="secondary sm-btn" id="btnSampleUserJson">⬇ 下載 JSON 範例</button>
+        </div>
+       </div>
+       <div class="field" style="margin-top:0">
+        <label>選擇 .csv / .txt / .json 檔案（Excel 另存 UTF-8 CSV 即可）</label>
+        <input type="file" id="bulkUserFile" accept=".csv,.txt,.json,text/csv,application/json">
+       </div>
+       <div class="field">
+        <label>批次清單內容（每行一筆，支援逗號或 Excel 貼上：<code>帳號,姓名,班級</code> 或 <code>帳號,姓名,班級,角色,初始密碼</code>）</label>
+        <textarea id="bulkAccText" rows="5" placeholder="80801,王小明,808班&#10;80802,陳小華,808班&#10;80803,林小美,808班"></textarea>
+       </div>
+       <div id="bulkPreviewWrap" style="margin:10px 0"></div>
+       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button class="primary" id="btnRunBulkUsers">📥 確認批量建立使用者</button>
+        <button class="secondary" id="btnBulkClear">清空內容</button>
+        <span id="bulkAccMsg" style="font-size:13px;font-weight:800"></span>
+       </div>
+       <div id="bulkResultBox" style="margin-top:10px"></div>
+      </div>
+    `;
+
+    function refreshBulkPreview() {
+      const wrap = $("#bulkPreviewWrap"), msg = $("#bulkAccMsg"), raw = $("#bulkAccText").value;
+      if (!raw.trim()) { bulkUsersDraft = []; wrap.innerHTML = ""; return; }
+      try {
+        bulkUsersDraft = parseBulkUsersText(raw);
+        const seen = new Set();
+        let validCount = 0, badCount = 0;
+        const rows = bulkUsersDraft.slice(0, 100).map((u, idx) => {
+          let err = "";
+          if (!/^[a-z0-9_]{3,20}$/.test(u.username)) err = "帳號格式不符";
+          else if (seen.has(u.username)) err = "清單內重複";
+          else if (u.initial_password && u.initial_password.length < 6) err = "密碼少於 6 碼";
+          seen.add(u.username);
+          if (err) badCount++; else validCount++;
+          return `<tr>
+            <td>${idx + 1}</td><td><b>${esc(u.username || "(空)")}</b></td>
+            <td>${esc(u.display_name || u.username)}</td><td>${esc(u.class_name || "—")}</td>
+            <td>${u.role === "admin" ? "管理員" : "學員"}</td>
+            <td>${u.initial_password ? "指定初始密碼" : "首次登入自設"}</td>
+            <td>${err ? `<span class="pill off">${err}</span>` : `<span class="pill ok">可建立</span>`}</td>
+          </tr>`;
+        }).join("");
+        const more = bulkUsersDraft.length > 100 ? `<tr><td colspan="7" style="text-align:center;color:#94a3b8">… 僅預覽前 100 筆（共 ${bulkUsersDraft.length} 筆）</td></tr>` : "";
+        wrap.innerHTML = `
+          <div style="font-size:13px;font-weight:800;margin-bottom:6px;color:#bae6fd">
+           匯入預覽：共 ${bulkUsersDraft.length} 筆（格式正確 ${validCount} 筆${badCount ? `，有誤 ${badCount} 筆` : ""}）
+          </div>
+          <div class="table-wrap" style="max-height:190px">
+           <table><thead><tr><th>#</th><th>帳號</th><th>姓名</th><th>班級</th><th>角色</th><th>密碼方式</th><th>檢查</th></tr></thead><tbody>${rows}${more}</tbody></table>
+          </div>`;
+        msg.textContent = "";
+      } catch (err) {
+        bulkUsersDraft = []; wrap.innerHTML = "";
+        msg.style.color = "#fb7185"; msg.textContent = `解析失敗：${err.message}`;
+      }
+    }
+
+    $("#btnSampleUserCsv").onclick = () => downloadBulkUserSample("csv");
+    $("#btnSampleUserJson").onclick = () => downloadBulkUserSample("json");
+    $("#bulkAccText").oninput = refreshBulkPreview;
+    $("#btnBulkClear").onclick = () => { $("#bulkAccText").value = ""; $("#bulkResultBox").innerHTML = ""; $("#bulkAccMsg").textContent = ""; refreshBulkPreview(); };
+
+    $("#btnGenSeq").onclick = () => {
+      const prefix = $("#genPrefix").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+      const start = Math.max(1, Number($("#genStart").value) || 1);
+      const end = Math.max(start, Math.min(start + 299, Number($("#genEnd").value) || start));
+      const pad = Number($("#genPad").value) || 2;
+      const cls = $("#genClass").value.trim();
+      const lines = [];
+      for (let i = start; i <= end; i++) {
+        const num = pad > 1 ? String(i).padStart(pad, "0") : String(i);
+        lines.push(`${prefix}${num},${cls ? `${cls} ${num}號` : `${num}號`},${cls}`);
+      }
+      $("#bulkAccText").value = lines.join("\n");
+      refreshBulkPreview();
+    };
+
+    $("#bulkUserFile").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try { $("#bulkAccText").value = await file.text(); refreshBulkPreview(); }
+      catch (err) { $("#bulkAccMsg").style.color = "#fb7185"; $("#bulkAccMsg").textContent = `讀檔失敗：${err.message}`; }
+    };
+
+    $("#btnRunBulkUsers").onclick = async () => {
+      const msg = $("#bulkAccMsg"), box = $("#bulkResultBox");
+      refreshBulkPreview();
+      if (!bulkUsersDraft.length) { msg.style.color = "#fb7185"; msg.textContent = "請先產生、上傳或貼上使用者清單"; return; }
+      $("#btnRunBulkUsers").disabled = true;
+      msg.style.color = "#fbbf24"; msg.textContent = `正在建立 ${bulkUsersDraft.length} 筆帳號…`;
+      try {
+        const res = await App.api("admin_bulk_create_accounts", { accounts: bulkUsersDraft });
+        msg.style.color = "#4ade80";
+        msg.textContent = `✅ 完成！成功建立 ${res.created_count} 筆，略過 ${res.skipped_count || 0} 筆。`;
+        const skipHtml = (res.skipped && res.skipped.length)
+          ? `<div style="margin-top:8px;font-size:12px;color:#fda4af"><b>略過明細：</b><br>${res.skipped.map((s) => `• ${esc(s.username)}：${esc(s.reason)}`).join("<br>")}</div>`
+          : "";
+        box.innerHTML = `<div class="auth-hint" style="margin-top:0"><b>批量建立結果：</b>成功建立 <b>${res.created_count}</b> 位使用者！ <button class="secondary sm-btn" id="btnViewAllAfterBulk" style="margin-left:8px">前往使用者清單</button>${skipHtml}</div>`;
+        $("#btnViewAllAfterBulk").onclick = () => App.openAdminPanel("accounts");
+      } catch (err) {
+        msg.style.color = "#fb7185"; msg.textContent = err.message;
+      } finally {
+        $("#btnRunBulkUsers").disabled = false;
+      }
+    };
+  }
+
+  /* -------------------- 4. JSON 題庫管理 -------------------- */
+  async function loadAdminQuestions() {
+    try {
+      const res = await App.api("admin_list_questions", { category: adminQCategory });
+      adminQuestionsCache = res.questions || [];
+      state.categories = res.categories || [];
+      renderAdminQuestions();
+    } catch (err) {
+      $("#adminBody").innerHTML = `<p class="info-text" style="color:#fb7185">${esc(err.message)}</p>`;
+    }
+  }
+
+  function downloadSampleJson() {
+    const sample = [
+      { category: "自然科學", difficulty: "easy", question: "太陽系中體積最大的行星是哪一顆？", options: ["地球", "火星", "木星", "土星"], correct_index: 2, explanation: "木星是太陽系體積與質量最大的行星。" },
+      { category: "國中數學", difficulty: "normal", question: "直角三角形兩股長為 3 與 4，斜邊長為多少？", options: ["5", "6", "7", "8"], correct_index: 0, explanation: "依畢氏定理 √(3²+4²) = 5。" },
+      { category: "英文單字", difficulty: "normal", question: "「library」的中文意思是？", options: ["體育館", "圖書館", "實驗室", "餐廳"], answer: "B", explanation: "library 是圖書館。" }
+    ];
+    const blob = new Blob([JSON.stringify(sample, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "star_sector_questions_sample.json"; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function renderAdminQuestions() {
+    parsedImportData = null;
+    const catOptions = [`<option value="all" ${adminQCategory === "all" ? "selected" : ""}>全部分類</option>`]
+      .concat(state.categories.map((c) => `<option value="${esc(c)}" ${adminQCategory === c ? "selected" : ""}>${esc(c)}</option>`)).join("");
+
+    const letters = "ABCDEF";
+    const listHtml = adminQuestionsCache.map((q) => `
+      <div class="q-item">
+       <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+        <div><span class="pill student">${esc(q.category)}</span> <span class="pill ok">${esc(q.difficulty)}</span> <b>#${q.id} ${esc(q.question)}</b></div>
+        <button class="danger sm-btn" data-delq="${q.id}">刪除</button>
+       </div>
+       <div style="font-size:12px;color:#cbd5e1">
+        ${(q.options || []).map((opt, idx) => `<span style="margin-right:10px;${idx === q.correct_index ? "color:#4ade80;font-weight:900" : ""}">${letters[idx] || idx}. ${esc(opt)}${idx === q.correct_index ? " ✓" : ""}</span>`).join("")}
+       </div>
+       ${q.explanation ? `<div style="font-size:12px;color:#94a3b8">解析：${esc(q.explanation)}</div>` : ""}
+      </div>
+    `).join("");
+
+    $("#adminBody").innerHTML = `
+      <div class="admin-card">
+       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+        <h3 style="margin:0">📤 JSON 批次匯入題庫</h3>
+        <button class="secondary sm-btn" id="btnDownloadSample">⬇ 下載 JSON 範例檔</button>
+       </div>
+       <div class="row-grid">
+        <div class="field" style="margin:0"><label>選擇 .json 題庫檔案</label><input type="file" id="jsonFileInput" accept=".json,application/json"></div>
+        <div class="field" style="margin:0"><label>匯入模式</label><select id="importMode"><option value="append">追加到現有題庫</option><option value="replace">覆蓋全部題庫（清空舊題）</option></select></div>
+        <div class="field" style="margin:0"><label>預設分類</label><input id="importDefaultCat" value="自訂題庫" maxlength="40"></div>
+       </div>
+       <div class="field" style="margin-top:8px">
+        <label>或直接貼上 JSON（支援 <code>[{question, options, correct_index, explanation, category}]</code> 或 <code>{q, a, c, e}</code>）</label>
+        <textarea id="jsonPasteInput" rows="4" placeholder='[{"category":"數學","question":"2+3=?","options":["4","5","6","7"],"correct_index":1,"explanation":"2+3=5"}]'></textarea>
+       </div>
+       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button class="primary" id="btnRunImport">開始匯入題庫</button>
+        <span id="importStatus" style="font-size:13px;font-weight:800"></span>
+       </div>
+      </div>
+
+      <div class="admin-card">
+       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <h3 style="margin:0">資料庫題庫列表（目前顯示 ${adminQuestionsCache.length} 題）</h3>
+        <div style="display:flex;gap:8px;align-items:center">
+         <select id="adminQFilter" style="padding:6px 10px;border:1px solid rgba(148,163,184,0.4);border-radius:8px;background:rgba(2,6,23,0.7);color:#f8fafc">${catOptions}</select>
+         <button class="danger sm-btn" id="btnClearQ">清空此分類</button>
+        </div>
+       </div>
+       <div class="table-wrap" style="max-height:300px">
+        ${listHtml || `<p class="info-text" style="text-align:center;padding:18px">目前沒有題目，請使用上方 JSON 工具匯入題庫。</p>`}
+       </div>
+      </div>
+    `;
+
+    $("#btnDownloadSample").onclick = downloadSampleJson;
+    $("#adminQFilter").onchange = (e) => { adminQCategory = e.target.value; loadAdminQuestions(); };
+    $("#jsonFileInput").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const st = $("#importStatus");
+      try {
+        const text = await file.text();
+        $("#jsonPasteInput").value = text;
+        parsedImportData = JSON.parse(text);
+        const count = Array.isArray(parsedImportData) ? parsedImportData.length : Array.isArray(parsedImportData?.questions) ? parsedImportData.questions.length : Object.values(parsedImportData || {}).flat().length;
+        st.style.color = "#4ade80"; st.textContent = `✅ 已讀取「${file.name}」（約 ${count} 題），點「開始匯入題庫」寫入。`;
+      } catch (err) {
+        parsedImportData = null; st.style.color = "#fb7185"; st.textContent = `JSON 解析失敗：${err.message}`;
+      }
+    };
+    $("#btnRunImport").onclick = async () => {
+      const st = $("#importStatus"), mode = $("#importMode").value;
+      if (mode === "replace" && !confirm("確定要清空現有全部題庫並以本次 JSON 覆蓋嗎？")) return;
+      let data = parsedImportData;
+      const rawText = $("#jsonPasteInput").value.trim();
+      if (!data && rawText) {
+        try { data = JSON.parse(rawText); }
+        catch (err) { st.style.color = "#fb7185"; st.textContent = `JSON 格式錯誤：${err.message}`; return; }
+      }
+      if (!data) { st.style.color = "#fb7185"; st.textContent = "請先選擇 JSON 檔案或貼上內容"; return; }
+      st.style.color = "#fbbf24"; st.textContent = "匯入中…"; $("#btnRunImport").disabled = true;
+      try {
+        const res = await App.api("admin_import_questions", { questions: data, mode, default_category: $("#importDefaultCat").value.trim() || "自訂題庫" });
+        alert(`匯入完成！成功匯入 ${res.imported_count} 題${res.skipped_count ? `，略過 ${res.skipped_count} 題` : ""}。`);
+        adminQCategory = "all"; await loadAdminQuestions();
+      } catch (err) {
+        st.style.color = "#fb7185"; st.textContent = err.message;
+      } finally {
+        $("#btnRunImport").disabled = false;
+      }
+    };
+    $("#btnClearQ").onclick = async () => {
+      if (!confirm(`確定要清空${adminQCategory === "all" ? "全部題庫" : `「${adminQCategory}」分類`}嗎？`)) return;
+      await App.api("admin_clear_questions", { category: adminQCategory });
+      await loadAdminQuestions();
+    };
+    document.querySelectorAll("[data-delq]").forEach((btn) => {
+      btn.onclick = async () => {
+        await App.api("admin_delete_question", { question_id: Number(btn.dataset.delq) });
+        await loadAdminQuestions();
+      };
+    });
+  }
+
+  /* -------------------- 5. 📊 Supabase 免費額度與系統監控 -------------------- */
+  function fmtBytes(b) {
+    const n = Number(b || 0);
+    if (n >= 1073741824) return `${(n / 1073741824).toFixed(2)} GB`;
+    if (n >= 1048576) return `${(n / 1048576).toFixed(2)} MB`;
+    if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${n} B`;
+  }
+
+  async function loadAdminQuota() {
+    try {
+      const res = await App.api("admin_system_usage");
+      const u = res.usage || {};
+      const dbPct = Math.min(100, (Number(u.db_size_bytes || 0) / Number(u.db_limit_bytes || 524288000)) * 100);
+      const callsPct = Math.min(100, (Number(u.edge_calls || 0) / Number(u.edge_calls_limit || 500000)) * 100);
+      const egressPct = Math.min(100, (Number(u.estimated_egress_bytes || 0) / Number(u.egress_limit_bytes || 5368709120)) * 100);
+      const onlineNow = state.onlineCount || 0;
+      const onlinePct = Math.min(100, (onlineNow / Number(u.realtime_conn_limit || 200)) * 100);
+
+      const dbRem = Math.max(0, Number(u.db_limit_bytes || 524288000) - Number(u.db_size_bytes || 0));
+      const callsRem = Math.max(0, Number(u.edge_calls_limit || 500000) - Number(u.edge_calls || 0));
+      const egressRem = Math.max(0, Number(u.egress_limit_bytes || 5368709120) - Number(u.estimated_egress_bytes || 0));
+
+      const tableRows = (u.tables || []).map((t) => `<tr>
+        <td><code>public.${esc(t.name)}</code></td>
+        <td>約 ${Math.max(0, Number(t.rows || 0)).toLocaleString()} 筆</td>
+        <td>${fmtBytes(t.bytes)}</td>
+      </tr>`).join("");
+
+      const lastAct = u.last_activity_at ? new Date(u.last_activity_at).toLocaleString("zh-TW") : "剛剛";
+
+      $("#adminBody").innerHTML = `
+        <div class="admin-card">
+         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">📊 Supabase Free 方案額度監控（統計月份：${esc(u.year_month || "本月")}）</h3>
+          <div class="actions-inline">
+           <button class="secondary sm-btn" id="btnRefreshQuota">🔄 重新整理</button>
+           <a class="primary sm-btn" href="${App.SUPABASE_USAGE_URL}" target="_blank" rel="noopener" style="text-decoration:none">🔗 開啟 Supabase 官方用量總覽</a>
+          </div>
+         </div>
+
+         <div class="quota-grid">
+          <div class="quota-box">
+           <div class="quota-label">🗄️ 資料庫容量（即時精準）</div>
+           <div class="quota-val">${fmtBytes(u.db_size_bytes)} / 500 MB</div>
+           <div class="quota-bar ${dbPct > 80 ? "warn" : ""}"><div style="width:${Math.max(1.5, dbPct).toFixed(1)}%"></div></div>
+           <div class="quota-sub">已用 ${dbPct.toFixed(1)}%｜剩餘約 <b>${fmtBytes(dbRem)}</b></div>
+          </div>
+
+          <div class="quota-box">
+           <div class="quota-label">⚡ 本月 API 呼叫（系統追蹤）</div>
+           <div class="quota-val">${Number(u.edge_calls || 0).toLocaleString()} / 500,000</div>
+           <div class="quota-bar ${callsPct > 80 ? "warn" : ""}"><div style="width:${Math.max(1.5, callsPct).toFixed(1)}%"></div></div>
+           <div class="quota-sub">已用 ${callsPct.toFixed(2)}%｜剩餘約 <b>${callsRem.toLocaleString()} 次</b></div>
+          </div>
+
+          <div class="quota-box">
+           <div class="quota-label">🌐 本月預估 API 流量（系統追蹤）</div>
+           <div class="quota-val">${fmtBytes(u.estimated_egress_bytes)} / 5 GB</div>
+           <div class="quota-bar ${egressPct > 80 ? "warn" : ""}"><div style="width:${Math.max(1.5, egressPct).toFixed(1)}%"></div></div>
+           <div class="quota-sub">剩餘約 <b>${fmtBytes(egressRem)}</b>（完整含 Realtime 流量請看官方頁）</div>
+          </div>
+
+          <div class="quota-box">
+           <div class="quota-label">📡 目前同時在線連線</div>
+           <div class="quota-val">${onlineNow} / 200 人</div>
+           <div class="quota-bar ${onlinePct > 80 ? "warn" : ""}"><div style="width:${Math.max(1.5, onlinePct).toFixed(1)}%"></div></div>
+           <div class="quota-sub">免費版峰值同時在線上限 200 人</div>
+          </div>
+         </div>
+
+         <div class="auth-hint" style="margin-top:0">
+          ⏱️ <b>免費版防休眠狀態：</b>最後資料庫活動時間為 <b>${esc(lastAct)}</b>。Supabase Free 專案若連續 <b>7 天</b>完全無活動會自動暫停，只要期間有人登入即可維持活躍。
+         </div>
+        </div>
+
+        <div class="admin-card">
+         <h3>🗂️ 各資料表空間明細</h3>
+         <div class="table-wrap" style="max-height:240px">
+          <table>
+           <thead><tr><th>資料表</th><th>預估筆數</th><th>佔用空間（含索引）</th></tr></thead>
+           <tbody>${tableRows}</tbody>
+          </table>
+         </div>
+        </div>
+      `;
+      $("#btnRefreshQuota").onclick = loadAdminQuota;
+    } catch (err) {
+      $("#adminBody").innerHTML = `<p class="info-text" style="color:#fb7185">${esc(err.message)}</p>`;
+    }
+  }
+})(window.StarSector);
