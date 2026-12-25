@@ -7,16 +7,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261225d" />
+  <link rel="stylesheet" href="css/style.css?v=20261225e" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="js/config.js?v=20261225d"></script>
-  <script defer src="js/sound.js?v=20261225d"></script>
-  <script defer src="js/map.js?v=20261225d"></script>
-  <script defer src="js/auth.js?v=20261225d"></script>
-  <script defer src="js/guilds.js?v=20261225d"></script>
-  <script defer src="js/gameplay.js?v=20261225d"></script>
-  <script defer src="js/admin.js?v=20261225d"></script>
-  <script defer src="js/main.js?v=20261225d"></script>
+  <script defer src="js/config.js?v=20261225e"></script>
+  <script defer src="js/sound.js?v=20261225e"></script>
+  <script defer src="js/map.js?v=20261225e"></script>
+  <script defer src="js/auth.js?v=20261225e"></script>
+  <script defer src="js/guilds.js?v=20261225e"></script>
+  <script defer src="js/gameplay.js?v=20261225e"></script>
+  <script defer src="js/admin.js?v=20261225e"></script>
+  <script defer src="js/main.js?v=20261225e"></script>
 </head>
 <body>
   <!-- Auth Overlay -->
@@ -153,6 +153,10 @@
       <div id="renderModeSwitch" class="mode-switch" role="group" aria-label="視角切換" title="切換 2D / 2.5D 視角">
         <button type="button" class="mode-btn" data-rmode="2d">2D</button>
         <button type="button" class="mode-btn active" data-rmode="2.5d">2.5D</button>
+      </div>
+      <div id="tiltControl" class="tilt-control" title="左右拖曳調整視角傾斜度">
+        <span class="tilt-label">📐 <b id="tiltValueLabel">72%</b></span>
+        <input id="tiltSlider" type="range" min="50" max="100" step="1" value="72" aria-label="視角傾斜度" />
       </div>
       <button id="goHome" type="button" class="hud-btn map-sq-btn" title="回到首都" aria-label="回到首都">👑</button>
       <button id="btnRefreshWorld" type="button" class="hud-btn map-sq-btn" title="刷新大地圖" aria-label="刷新大地圖">🔄</button>

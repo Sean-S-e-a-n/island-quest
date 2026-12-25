@@ -12,6 +12,7 @@ window.HexRealm = window.HexRealm || {};
   const ISO_Y = 0.5;                // sin(30°)
 
   const RENDER_MODE_KEY = "hex_realm_render_mode";
+  const TILT_STORAGE_KEY = "hex_realm_tilt_y";
   const MODE_CFG = {
     "2d": {
       tiltY: 1.0,
@@ -24,6 +25,45 @@ window.HexRealm = window.HexRealm || {};
       extrudeX: 2.5
     }
   };
+
+  function loadCustomTilt() {
+    try {
+      const v = Number(localStorage.getItem(TILT_STORAGE_KEY));
+      if (Number.isFinite(v) && v >= 0.5 && v <= 1.0) return v;
+    } catch (_) {}
+    return 0.72;
+  }
+
+  let customTiltY = loadCustomTilt();
+  MODE_CFG["2.5d"].tiltY = customTiltY;
+
+  function getTiltY() {
+    return renderMode === "2d" ? 1.0 : customTiltY;
+  }
+
+  function setTiltY(val) {
+    const clamped = Math.max(0.5, Math.min(1.0, Number(val) || 0.72));
+    customTiltY = Math.round(clamped * 100) / 100;
+    MODE_CFG["2.5d"].tiltY = customTiltY;
+    try { localStorage.setItem(TILT_STORAGE_KEY, String(customTiltY)); } catch (_) {}
+    if (customTiltY >= 0.99) {
+      if (renderMode !== "2d") {
+        renderMode = "2d";
+        terrainSpriteCache.clear();
+        buildingSpriteCache.clear();
+        brokenSpriteCache.clear();
+        try { localStorage.setItem(RENDER_MODE_KEY, "2d"); } catch (_) {}
+      }
+    } else if (renderMode !== "2.5d") {
+      renderMode = "2.5d";
+      terrainSpriteCache.clear();
+      buildingSpriteCache.clear();
+      brokenSpriteCache.clear();
+      try { localStorage.setItem(RENDER_MODE_KEY, "2.5d"); } catch (_) {}
+    }
+    requestRender();
+    return customTiltY;
+  }
 
   function loadRenderMode() {
     try {
@@ -2529,4 +2569,6 @@ window.HexRealm = window.HexRealm || {};
   App.startSiegeAnim = ensureAnimLoop;
   App.getRenderMode = getRenderMode;
   App.setRenderMode = setRenderMode;
+  App.getTiltY = getTiltY;
+  App.setTiltY = setTiltY;
 })(window.HexRealm);

@@ -81,20 +81,37 @@
       }
     });
 
-    // 右上地圖控制（含 2D / 2.5D 視角切換）
+    // 右上地圖控制（含 2D / 2.5D 視角與左右拖曳傾斜滑桿）
+    const tiltSlider = $("#tiltSlider");
+    const tiltLabel = $("#tiltValueLabel");
     const syncModeBtns = () => {
       const cur = App.getRenderMode ? App.getRenderMode() : "2.5d";
       document.querySelectorAll("[data-rmode]").forEach((b) => {
         b.classList.toggle("active", b.dataset.rmode === cur);
       });
+      const ty = App.getTiltY ? App.getTiltY() : (cur === "2d" ? 1.0 : 0.72);
+      const pct = Math.round(ty * 100);
+      if (tiltSlider) tiltSlider.value = String(pct);
+      if (tiltLabel) tiltLabel.textContent = pct >= 99 ? "2D" : `${pct}%`;
     };
     document.querySelectorAll("[data-rmode]").forEach((btn) => {
       btn.onclick = () => {
-        if (App.setRenderMode) App.setRenderMode(btn.dataset.rmode);
+        if (btn.dataset.rmode === "2.5d" && App.getTiltY && App.getTiltY() >= 0.99 && App.setTiltY) {
+          App.setTiltY(0.72);
+        } else if (App.setRenderMode) {
+          App.setRenderMode(btn.dataset.rmode);
+        }
         syncModeBtns();
         App.sfx?.click?.();
       };
     });
+    if (tiltSlider) {
+      tiltSlider.oninput = (e) => {
+        const val = Number(e.target.value) / 100;
+        if (App.setTiltY) App.setTiltY(val);
+        syncModeBtns();
+      };
+    }
     syncModeBtns();
 
     bindClick("#goHome", () => { if (App.centerOnHome) App.centerOnHome(); });
