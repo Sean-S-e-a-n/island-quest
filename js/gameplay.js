@@ -108,8 +108,8 @@
     if ($("#playerName")) $("#playerName").textContent = k ? kName(k) : (state.name || state.username || "尚未登入");
     if ($("#playerSubline")) {
       $("#playerSubline").textContent = state.username
-        ? `班級：${state.className || "未分班"}｜帳號：${state.username}`
-        : "班級：—";
+        ? (state.className || "未分班")
+        : "—";
     }
     if ($("#territoryCount")) $("#territoryCount").textContent = String(res.tileCount);
     if ($("#streakCount")) $("#streakCount").textContent = String(k?.streak ?? 0);
@@ -131,7 +131,7 @@
     if (shieldEl) {
       const mins = getShieldMinutesLeft(k);
       if (mins > 0) {
-        shieldEl.textContent = `🛡️ 護盾剩餘 ${mins} 分`;
+        shieldEl.textContent = `🛡️ ${mins}分`;
         shieldEl.style.display = "inline-flex";
       } else {
         shieldEl.textContent = "";
@@ -176,8 +176,8 @@
       applyKingdomUpdate(res);
       if (btn) {
         const old = btn.textContent;
-        btn.textContent = "✅ 已同步";
-        setTimeout(() => { btn.textContent = old; }, 1100);
+        btn.textContent = "✅";
+        setTimeout(() => { btn.textContent = old; }, 1000);
       }
     } catch (err) {
       alert(err.message);
@@ -226,39 +226,52 @@
       const hp = Number(tile.hp || getFacilityHp(type, lv));
       const stats = App.computeKingdomStats(state.kingdom);
 
-      let prodText = fCfg.desc || "";
+      let prodText = "";
       if (type === "farm") {
         const rate = lv * (terrain === "wheat" ? 28 : 20);
-        prodText = `產出：+${rate} 糧食/時${terrain === "wheat" ? "（沃土麥田加成）" : ""}`;
+        prodText = `糧 +${rate}/h`;
       } else if (type === "mine") {
         const rate = lv * (terrain === "gold_vein" ? 25 : 18);
-        prodText = `產出：+${rate} 金幣/時${terrain === "gold_vein" ? "（金礦脈加成）" : ""}`;
+        prodText = `金 +${rate}/h`;
       } else if (type === "house") {
-        prodText = `人口上限 +${lv * 15}`;
+        prodText = `人口 +${lv * 15}`;
       } else if (type === "barracks") {
-        prodText = `答題徵兵效率 +${lv * 3} 士兵/題（目前總計 +${stats.quizSoldiersPerCorrect} 兵/題）`;
+        prodText = `徵兵 +${lv * 3}/題`;
       } else if (type === "tower") {
-        prodText = `防禦箭塔：每 3 秒造成 ${getTowerDmg(lv)} 兵力傷害（射程 2 格）`;
+        prodText = `箭塔 ${getTowerDmg(lv)}傷 · 2格`;
+      } else if (type === "wall") {
+        prodText = `高耐久防線`;
       }
+
+      const BUILD_TAGS = {
+        house: "人口 +15",
+        farm: terrain === "wheat" ? "糧 +28/h" : "糧 +20/h",
+        mine: terrain === "gold_vein" ? "金 +25/h" : "金 +18/h",
+        barracks: "徵兵 +3/題",
+        wall: "耐久 180",
+        tower: "射程 2格"
+      };
 
       let bodyHtml = `
         <div class="sector-head">
-          <h3>${fCfg.icon} ${esc(fCfg.name)}${type !== "empty" ? ` <small>Lv.${lv}</small>` : ""} <small style="color:#64748b">(${q}, ${r})</small></h3>
+          <h3>${fCfg.icon} ${esc(fCfg.name)}${type !== "empty" ? ` <small>Lv.${lv}</small>` : ""} <small>(${q}, ${r})</small></h3>
           <span class="pill ok">我的領地</span>
         </div>
         <div class="sector-meta">
-          <span class="pill student">${tCfg.icon} ${esc(tCfg.name)}：${esc(tCfg.bonus)}</span>
-          ${type !== "empty" ? `<span class="pill ok">🛡️ 耐久 ${hp} HP</span>` : ""}
-          <span class="pill student">${esc(prodText)}</span>
+          <span class="pill student">${tCfg.icon} ${esc(tCfg.name)}</span>
+          ${type !== "empty" ? `<span class="pill ok">🛡️ ${hp} HP</span>` : ""}
+          ${prodText ? `<span class="pill student">${esc(prodText)}</span>` : ""}
         </div>
       `;
 
       if (type === "empty") {
         const cards = BUILDABLE_TYPES.map((bType) => {
           const b = getFacilityCfg(bType);
+          const tag = BUILD_TAGS[bType] || "";
           return `
-            <button type="button" class="facility-btn" data-build-type="${bType}" title="${esc(b.desc || "")}">
-              <div class="fac-top"><span>${b.icon} <b>${esc(b.name)}</b></span></div>
+            <button type="button" class="facility-btn" data-build-type="${bType}">
+              <div class="fac-top"><span>${b.icon}</span><b>${esc(b.name)}</b></div>
+              ${tag ? `<div class="fac-tag">${esc(tag)}</div>` : ""}
               <div class="fac-cost">🌾${b.food || 0} 🪙${b.gold || 0}</div>
             </button>
           `;
@@ -268,17 +281,15 @@
         let actionsHtml = "";
         if (lv < (fCfg.maxLv || 3)) {
           const upCost = App.getUpgradeCost(type, lv + 1);
-          actionsHtml += `<button type="button" class="primary" id="actUpgradeTile">⬆️ 答題升級至 Lv.${lv + 1}（🌾${upCost.food} 🪙${upCost.gold}）</button>`;
+          actionsHtml += `<button type="button" class="primary" id="actUpgradeTile">⬆️ 答題升級 Lv.${lv + 1} · 🌾${upCost.food} 🪙${upCost.gold}</button>`;
         } else {
-          actionsHtml += `<button type="button" class="secondary" disabled>✨ 已達最高等級 Lv.3</button>`;
+          actionsHtml += `<button type="button" class="secondary" disabled>✨ 已滿級 Lv.3</button>`;
         }
         if (type === "barracks") {
-          actionsHtml += `
-            <button type="button" class="emerald-btn" id="actBarracksQuizRecruit">⚔️ 前往答題徵兵（每答對 1 題 +${stats.quizSoldiersPerCorrect} 兵）</button>
-          `;
+          actionsHtml += `<button type="button" class="emerald-btn" id="actBarracksQuizRecruit">⚔️ 答題徵兵 (+${stats.quizSoldiersPerCorrect}/題)</button>`;
         }
         if (type !== "capital") {
-          actionsHtml += `<button type="button" class="danger" id="actDemolishTile">🗑️ 拆除（退還 50%）</button>`;
+          actionsHtml += `<button type="button" class="danger" id="actDemolishTile">🗑️ 拆除</button>`;
         }
         bodyHtml += `<div class="sector-actions">${actionsHtml}</div>`;
       }
@@ -307,22 +318,17 @@
 
       let actionsHtml = "";
       if (isWater) {
-        actionsHtml = `<button type="button" class="secondary" disabled>🌊 蔚藍海域無法擴張國土</button>`;
+        actionsHtml = `<button type="button" class="secondary" disabled>🌊 海域無法擴張</button>`;
       } else if (!adjacent) {
-        actionsHtml = `<button type="button" class="secondary" disabled>🔒 需與你的王國領地相鄰才可擴張</button>`;
+        actionsHtml = `<button type="button" class="secondary" disabled>🔒 需相鄰己方領地</button>`;
       } else {
-        actionsHtml = `
-          <button type="button" class="primary" id="actExpandQuiz">📚 答題擴張國土（答對 1 題＋🌾${cost.food} 🪙${cost.gold}）</button>
-        `;
+        actionsHtml = `<button type="button" class="primary" id="actExpandQuiz">📚 答題擴張 · 🌾${cost.food} 🪙${cost.gold}</button>`;
       }
 
       $("#sectorCardBody").innerHTML = `
         <div class="sector-head">
-          <h3>${tCfg.icon} 無主・${esc(tCfg.name)} <small style="color:#64748b">(${q}, ${r})</small></h3>
-          <span class="pill student">${isWater ? "海洋" : "可拓荒"}</span>
-        </div>
-        <div class="sector-meta">
-          <span class="pill student">${esc(tCfg.bonus)}</span>
+          <h3>${tCfg.icon} ${esc(tCfg.name)} <small>(${q}, ${r})</small></h3>
+          <span class="pill student">${isWater ? "海洋" : "無主地"}</span>
         </div>
         <div class="sector-actions">${actionsHtml}</div>
       `;
@@ -346,24 +352,24 @@
 
     let actionHtml = "";
     if (isAlly) {
-      actionHtml = `<button type="button" class="secondary" disabled>🤝 盟友禁止互打</button>`;
+      actionHtml = `<button type="button" class="secondary" disabled>🤝 盟友</button>`;
     } else if (shieldMins > 0) {
-      actionHtml = `<button type="button" class="secondary" disabled>🛡️ 對方和平護盾中（剩餘 ${shieldMins} 分）</button>`;
+      actionHtml = `<button type="button" class="secondary" disabled>🛡️ 護盾中 (${shieldMins}分)</button>`;
     } else {
-      actionHtml = `<button type="button" class="danger" id="actStartSiege">⚔️ 出兵入侵此王國</button>`;
+      actionHtml = `<button type="button" class="danger" id="actStartSiege">⚔️ 出兵入侵</button>`;
     }
 
     $("#sectorCardBody").innerHTML = `
       <div class="sector-head">
-        <h3>${fCfg.icon} ${esc(enemyName)} <small style="color:#64748b">(${q}, ${r})</small></h3>
-        ${isAlly ? `<span class="pill ok">🤝 盟友禁止互打</span>` : `<span class="pill warn">🚩 敵對王國</span>`}
+        <h3>${fCfg.icon} ${esc(enemyName)} <small>(${q}, ${r})</small></h3>
+        ${isAlly ? `<span class="pill ok">🤝 盟友</span>` : `<span class="pill warn">🚩 敵國</span>`}
       </div>
       <div class="sector-meta">
-        <span class="pill student">🏫 ${esc(enemyClass)}</span>
-        <span class="pill student">🏆 ${enemyTrophies} 獎盃</span>
-        <span class="pill student">⬡ ${enemyTiles} 格領地</span>
+        <span class="pill student">${esc(enemyClass)}</span>
+        <span class="pill student">🏆 ${enemyTrophies}</span>
+        <span class="pill student">⬡ ${enemyTiles}</span>
         ${tile?.type && tile.type !== "empty" ? `<span class="pill student">${fCfg.icon} ${esc(fCfg.name)} Lv.${tile.lv || 1}</span>` : ""}
-        ${shieldMins > 0 ? `<span class="pill ok">🛡️ 護盾剩餘 ${shieldMins} 分</span>` : ""}
+        ${shieldMins > 0 ? `<span class="pill ok">🛡️ ${shieldMins}分</span>` : ""}
       </div>
       <div class="sector-actions">${actionHtml}</div>
     `;
@@ -825,7 +831,7 @@
     const bar = $("#siegeBar");
     if (!s || !bar) return;
     bar.classList.remove("hidden");
-    if ($("#siegeTargetName")) $("#siegeTargetName").textContent = `進攻「${kName(s.defender)}」`;
+    if ($("#siegeTargetName")) $("#siegeTargetName").textContent = `⚔️ ${kName(s.defender)}`;
     if ($("#siegeSoldiersLeft")) $("#siegeSoldiersLeft").textContent = String(Math.max(0, Math.round(s.soldiersLeft)));
     if ($("#siegeLootPreview")) $("#siegeLootPreview").textContent = `🌾${s.lootFood} 🪙${s.lootGold}`;
     const prog = $("#siegeProgressText");
@@ -836,21 +842,19 @@
 
     if (prog) {
       if (isClashing) {
-        prog.textContent = `⚔️ 兩軍交戰！我軍 ${Math.max(0, Math.round(s.soldiersLeft))} vs 敵守軍 ${Math.max(0, Math.round(s.enemyArmy.soldiers))}（答題可增援翻盤！）`;
+        prog.textContent = `⚔️ 交戰 ${Math.max(0, Math.round(s.soldiersLeft))} vs ${Math.max(0, Math.round(s.enemyArmy.soldiers))}`;
       } else if (s.activeTarget && typeof s.tileHp[s.activeTarget.key] === "number" && !s.broken.has(s.activeTarget.key)) {
         const key = s.activeTarget.key;
         if (isShielded) {
-          prog.textContent = "🛡️ 知識護盾啟動（剩 30%）！點「⚡ 答題加速衝鋒」破盾！";
+          prog.textContent = "🛡️ 護盾 30% · 請答題破盾";
         } else {
           const meta = s.tileMeta[key] || { type: "empty" };
           const fCfg = getFacilityCfg(meta.type);
-          prog.textContent = `🔨 正在拆毀 ${fCfg.icon}${fCfg.name}（${Math.max(0, Math.round(s.tileHp[key]))}/${s.tileMaxHp[key]} HP）`;
+          prog.textContent = `🔨 拆毀 ${fCfg.name} ${Math.max(0, Math.round(s.tileHp[key]))}/${s.tileMaxHp[key]}`;
         }
       } else {
         const remDist = s.army ? App.hexDistance(s.army.q, s.army.r, s.defCapQ, s.defCapR) : 0;
-        prog.textContent = remDist > 3
-          ? `🚶 部隊自兵營遠征中（距敵都 ${remDist} 格｜答題可急行軍衝刺）`
-          : "🚶 部隊進軍中…（點擊地圖可改變行軍方向）";
+        prog.textContent = `🚶 行軍中（距敵都 ${remDist} 格）`;
       }
     }
   }
@@ -879,7 +883,7 @@
         const boostBtn = $("#btnSiegeQuizBoost");
         if (boostBtn) boostBtn.classList.add("pulse-cta");
         const prog = $("#siegeProgressText");
-        if (prog) prog.textContent = "🛡️ 知識護盾啟動（剩 30%）！點「⚡ 答題加速衝鋒」破盾！";
+        if (prog) prog.textContent = "🛡️ 護盾 30% · 請答題破盾";
         if (App.spawnSiegeEffect) {
           App.spawnSiegeEffect("float", q, r, q, r, actualDmg > 0 ? `-${actualDmg}` : "🛡️ 護盾阻擋");
         }
@@ -1671,32 +1675,13 @@
 
   /* -------------------- 遊戲指南 (openGuideModal) -------------------- */
   App.openGuideModal = function () {
-    App.openModal("❔ 六角王國｜領主指南", `
-      <div class="admin-card">
-        <h3>1. 答題動工：擴張、建造與升級</h3>
-        <p class="info-text" style="margin:0;font-size:13px;line-height:1.7">
-          • <b>📚 答題動工</b>：無論是<b>擴張無主領地</b>、在空地<b>建造 6 大設施</b>，或是將建築<b>升級至 Lv.2 / Lv.3</b>，皆須先答對 1 題知識題才會動工（答錯不扣除任何資源，看解析後可立刻換題重試）。<br>
-          • <b>🏠 民宅</b>：每級提升人口上限 +15。<b>🌾 農田</b>：產糧食 +20/時/級（沃土麥田 +28/時/級）。<b>⛏️ 金礦</b>：產金幣 +18/時/級（金礦脈 +25/時/級）。<br>
-          • <b>🧱 城牆</b>：高耐久白石防線。<b>🏰 箭塔堡壘</b>：射程 2 格，守城時每 3 秒自動放箭消耗敵兵。非首都建築可拆除並退還 50% 成本。
-        </p>
-      </div>
-      <div class="admin-card">
-        <h3>2. 答題徵兵與兵營加成</h3>
-        <p class="info-text" style="margin:0;font-size:13px;line-height:1.7">
-          • <b>⚔️ 取消掛機送兵</b>：所有士兵皆須透過<b>「⚔️ 答題徵兵／📚 答題補給」</b>親手答題獲得！<br>
-          • 基礎每答對 1 題可獲得 <b>⚔️ +3 士兵、🌾 +45 糧食、🪙 +40 金幣</b>。<br>
-          • 建造並升級<b>⚔️ 兵營</b>：每 1 級兵營可讓「答題徵兵」效率額外 <b>+3 士兵/題</b>（多座兵營等級可累加），答一題就能招募大軍！
-        </p>
-      </div>
-      <div class="admin-card">
-        <h3>3. 自動攻城 × 30% 知識護盾破盾戰</h3>
-        <p class="info-text" style="margin:0;font-size:13px;line-height:1.7">
-          • 擁有至少 5 名士兵即可從地圖、世界王國清單或戰報<b>🔥 復仇</b>出兵入侵非盟友王國。<br>
-          • <b>🛡️ 30% 知識護盾</b>：敵方建築血量被一般士兵打到剩 <b>30%</b> 時，會啟動青色知識護盾阻擋普通攻擊。<br>
-          • 此時請點擊閃爍的<b>「⚡ 答題加速衝鋒」</b>（答題期間暫停箭塔傷害）：答對 1 題立即<b>粉碎知識護盾</b>並造成巨額重擊，同時空降 <b>+5 增援士兵</b>！攻破敵方<b>👑 首都主堡</b>即獲大捷！<br>
-          • 凡屬同一個自訂公會即為<b>🤝 盟友</b>，禁止互相入侵；戰敗後王國亦會獲得<b>🛡️ 和平護盾</b>保護。
-        </p>
-      </div>
+    App.openModal("❔ 領主速覽", `
+      <ul class="guide-list">
+        <li><span>📚</span><div><b>答題動工</b>：擴張、建造與升級皆須答對 1 題（答錯不扣資源）。</div></li>
+        <li><span>⚔️</span><div><b>答題徵兵</b>：每答對 1 題 +3 兵、+45 糧、+40 金；升級<b>兵營</b>可累加 +3 兵/題。</div></li>
+        <li><span>🛡️</span><div><b>破盾攻城</b>：建築剩 30% 血啟動護盾，點<b>「⚡ 答題衝鋒」</b>破盾並空降增援。</div></li>
+        <li><span>🤝</span><div><b>盟友護盾</b>：同自訂公會互不侵犯；戰敗後將獲得和平護盾保護。</div></li>
+      </ul>
     `);
   };
 })(window.HexRealm);

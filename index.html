@@ -24,20 +24,20 @@
       <div class="auth-brand">
         <div class="auth-emblem" aria-hidden="true">⬡</div>
         <div>
-          <h1 id="authTitle">HEX REALM</h1>
-          <p class="auth-subtitle">六角王國 · 領地戰略與知識試煉</p>
+          <h1 id="authTitle">六角王國</h1>
+          <p class="auth-subtitle">HEX REALM</p>
         </div>
       </div>
 
       <!-- Step 1: Username -->
       <div id="authStep1" class="auth-step">
         <div class="field">
-          <label for="loginUsername">王國帳號（學號或管理員帳號）</label>
-          <input id="loginUsername" type="text" autocomplete="username" placeholder="請輸入帳號" />
+          <label for="loginUsername">帳號</label>
+          <input id="loginUsername" type="text" autocomplete="username" placeholder="輸入帳號" />
         </div>
         <div id="authMsg1" class="auth-msg" role="status" aria-live="polite"></div>
         <button id="btnCheckAccount" type="button" class="primary auth-submit">繼續</button>
-        <p class="auth-hint">首次登入將於下一步設定個人密碼。</p>
+        <p class="auth-hint">首次登入將自動引導設定密碼</p>
       </div>
 
       <!-- Step 2: Password / First-time setup -->
@@ -45,11 +45,11 @@
         <div id="authWelcome" class="auth-welcome"></div>
         <div class="field">
           <label id="loginPasswordLabel" for="loginPassword">密碼</label>
-          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="請輸入密碼" />
+          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="輸入密碼" />
         </div>
         <div id="confirmPasswordWrap" class="field" style="display:none">
           <label for="loginPasswordConfirm">確認密碼</label>
-          <input id="loginPasswordConfirm" type="password" autocomplete="new-password" placeholder="請再次輸入密碼" />
+          <input id="loginPasswordConfirm" type="password" autocomplete="new-password" placeholder="再次輸入密碼" />
         </div>
         <div id="authMsg2" class="auth-msg" role="status" aria-live="polite"></div>
         <div class="auth-actions">
@@ -65,28 +65,28 @@
     <div class="topbar-left">
       <div class="brand">
         <span class="brand-hex" aria-hidden="true">⬡</span>
-        <span class="brand-title">HEX REALM <small>六角王國</small></span>
+        <span class="brand-title">六角王國</span>
       </div>
       <div id="networkStatus" class="net-status" title="連線狀態">
         <i class="dot"></i>
-        <span id="connectionText">待登入…</span>
+        <span id="connectionText">待登入</span>
       </div>
     </div>
 
     <nav class="topbar-nav" aria-label="主要導覽">
-      <button id="btnQuickAddUser" type="button" class="navbtn admin-btn admin-only" style="display:none">➕ 增加使用者</button>
-      <button id="btnQuickBulkUser" type="button" class="navbtn admin-btn admin-only" style="display:none">📥 批量增加</button>
-      <button id="btnAdminPanel" type="button" class="navbtn admin-btn admin-only" style="display:none">🛠 管理後台</button>
-      <button id="btnWorldList" type="button" class="navbtn">🌍 世界王國</button>
+      <button id="btnQuickAddUser" type="button" class="navbtn admin-btn admin-only" style="display:none">➕ 新增</button>
+      <button id="btnQuickBulkUser" type="button" class="navbtn admin-btn admin-only" style="display:none">📥 批量</button>
+      <button id="btnAdminPanel" type="button" class="navbtn admin-btn admin-only" style="display:none">🛠 後台</button>
+      <button id="btnWorldList" type="button" class="navbtn">🌍 世界</button>
       <button id="btnBattleLogs" type="button" class="navbtn">📜 戰報 <span id="unreadBattlesBadge" class="badge-pill">0</span></button>
       <button id="btnGuilds" type="button" class="navbtn">🤝 公會 <span id="guildCountBadge" class="badge-pill">0/3</span></button>
-      <button id="btnLeaderboard" type="button" class="navbtn">🏆 排行榜</button>
-      <button id="btnGuide" type="button" class="navbtn">❔ 指南</button>
+      <button id="btnLeaderboard" type="button" class="navbtn">🏆 排行</button>
+      <button id="btnGuide" type="button" class="navbtn nav-icon-btn" title="遊戲指南" aria-label="遊戲指南">❔</button>
     </nav>
 
     <div class="topbar-right">
       <span id="roleBadge" class="pill student">領主</span>
-      <span id="onlineCount" class="online-chip">在線 0/200</span>
+      <span id="onlineCount" class="online-chip" title="在線人數">0/200</span>
       <button id="btnChangePwd" type="button" class="icon-btn" title="修改密碼" aria-label="修改密碼">🔑</button>
       <button id="logout" type="button" class="navbtn logout-btn">登出</button>
     </div>
@@ -106,17 +106,17 @@
         </div>
         <div class="res-item" title="糧食與時產">
           <span class="res-ico">🌾</span>
-          <b id="resFood">300</b>
+          <b id="resFood">0</b>
           <small id="resFoodRate">+0/h</small>
         </div>
         <div class="res-item" title="金幣與時產">
           <span class="res-ico">🪙</span>
-          <b id="resGold">450</b>
+          <b id="resGold">0</b>
           <small id="resGoldRate">+0/h</small>
         </div>
         <div class="res-item" title="可用兵力">
           <span class="res-ico">⚔️</span>
-          <b id="resSoldiers">35</b>
+          <b id="resSoldiers">0</b>
         </div>
         <div class="res-item" title="榮譽獎盃">
           <span class="res-ico">🏆</span>
@@ -124,57 +124,49 @@
         </div>
       </div>
       <div class="res-actions">
-        <button id="btnClaimSync" type="button" class="sm-btn secondary">🔄 同步產出</button>
-        <button id="btnHomeQuiz" type="button" class="sm-btn emerald-btn">📚 答題補給</button>
-        <button id="btnRecruitQuick" type="button" class="sm-btn primary">⚔️ 答題徵兵</button>
+        <button id="btnClaimSync" type="button" class="sm-btn secondary icon-only-sm" title="同步產出" aria-label="同步產出">🔄</button>
+        <button id="btnHomeQuiz" type="button" class="sm-btn emerald-btn">📚 答題</button>
+        <button id="btnRecruitQuick" type="button" class="sm-btn primary">⚔️ 徵兵</button>
       </div>
     </section>
 
     <!-- Siege Mode Overlay Bar -->
     <section id="siegeBar" class="hud-panel siege-bar hidden" aria-label="攻城模式">
-      <div class="siege-head">
-        <span class="siege-badge">⚔️ 攻城戰</span>
-        <span id="siegeTargetName" class="siege-target">攻城中</span>
-      </div>
-      <div class="siege-stats">
-        <span>⚔️ 剩餘 <b id="siegeSoldiersLeft">0</b></span>
-        <span class="sep">|</span>
-        <span>💰 掠奪 <b id="siegeLootPreview">0</b></span>
-        <span class="sep">|</span>
-        <span id="siegeProgressText" class="siege-progress">選擇敵國邊界格出兵</span>
-      </div>
+      <span id="siegeTargetName" class="siege-target">攻城中</span>
+      <span class="sep">|</span>
+      <span class="siege-stat">⚔️ <b id="siegeSoldiersLeft">0</b></span>
+      <span class="sep">|</span>
+      <span id="siegeLootPreview" class="siege-stat">🌾0 🪙0</span>
+      <span class="sep">|</span>
+      <span id="siegeProgressText" class="siege-progress">行軍中</span>
       <div class="siege-actions">
-        <button id="btnSiegeQuizBoost" type="button" class="sm-btn emerald-btn">⚡ 答題加速衝鋒</button>
-        <button id="btnSiegeRetreat" type="button" class="sm-btn danger">🏳️ 撤軍結算</button>
+        <button id="btnSiegeQuizBoost" type="button" class="sm-btn emerald-btn">⚡ 答題衝鋒</button>
+        <button id="btnSiegeRetreat" type="button" class="sm-btn danger">🏳️ 撤軍</button>
       </div>
     </section>
 
     <!-- Top-right Map Controls -->
     <aside id="mapControls" class="map-controls" aria-label="地圖控制">
-      <button id="goHome" type="button" class="hud-btn" title="回到首都">👑 回到首都</button>
-      <button id="btnRefreshWorld" type="button" class="hud-btn" title="刷新大地圖">🔄 刷新大地圖</button>
-      <div class="zoom-group">
-        <button id="zoomIn" type="button" class="hud-btn zoom-btn" title="放大" aria-label="放大">＋</button>
-        <button id="zoomOut" type="button" class="hud-btn zoom-btn" title="縮小" aria-label="縮小">－</button>
-      </div>
+      <button id="goHome" type="button" class="hud-btn map-sq-btn" title="回到首都" aria-label="回到首都">👑</button>
+      <button id="btnRefreshWorld" type="button" class="hud-btn map-sq-btn" title="刷新大地圖" aria-label="刷新大地圖">🔄</button>
+      <button id="zoomIn" type="button" class="hud-btn map-sq-btn" title="放大" aria-label="放大">＋</button>
+      <button id="zoomOut" type="button" class="hud-btn map-sq-btn" title="縮小" aria-label="縮小">－</button>
     </aside>
 
     <!-- Bottom-left Kingdom Card -->
     <section id="playerCard" class="hud-panel player-card" aria-label="我的王國">
-      <div class="player-head">
-        <button id="kingdomBannerDot" type="button" class="banner-dot" title="更換王國旗幟顏色" aria-label="更換王國旗幟顏色"></button>
-        <div class="player-identity">
-          <div class="player-name-row">
-            <strong id="playerName">載入中…</strong>
-            <button id="editPlayer" type="button" class="icon-btn-sm" title="編輯王國名稱" aria-label="編輯王國名稱">✏️</button>
-          </div>
-          <div id="playerSubline" class="player-subline">班級：—</div>
+      <button id="kingdomBannerDot" type="button" class="banner-dot" title="更換王國旗幟顏色" aria-label="更換王國旗幟顏色"></button>
+      <div class="player-identity">
+        <div class="player-name-row">
+          <strong id="playerName">載入中…</strong>
+          <button id="editPlayer" type="button" class="icon-btn-sm" title="編輯王國名稱" aria-label="編輯王國名稱">✏️</button>
         </div>
-      </div>
-      <div class="player-metrics">
-        <span class="metric-chip">⬡ <b id="territoryCount">7</b> 格</span>
-        <span class="metric-chip streak">🔥 <b id="streakCount">0</b></span>
-        <span id="shieldStatus" class="shield-status"></span>
+        <div class="player-meta-row">
+          <span id="playerSubline" class="player-subline">—</span>
+          <span class="metric-chip">⬡ <b id="territoryCount">7</b></span>
+          <span class="metric-chip streak">🔥 <b id="streakCount">0</b></span>
+          <span id="shieldStatus" class="shield-status"></span>
+        </div>
       </div>
     </section>
 
