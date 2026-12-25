@@ -149,6 +149,9 @@ window.HexRealm = window.HexRealm || {};
         codeSpans.push(`<code>${code}</code>`);
         return `\u0000CODE${idx}\u0000`;
       });
+      s = s.replace(/!\[([^\]]*)\]\(((?:https?:\/\/|data:image\/(?:png|jpeg|jpg|webp|gif);base64,)[^\s)]+)\)/g, (_, alt, url) => {
+        return `<img class="md-img" src="${url}" alt="${alt}" loading="lazy" referrerpolicy="no-referrer">`;
+      });
       s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
         return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
       });

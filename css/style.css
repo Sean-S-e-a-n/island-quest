@@ -2088,3 +2088,16 @@ table tbody tr:hover {
 .md-body del {
   color: var(--ink-muted);
 }
+
+.md-body .md-img {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  width: auto;
+  height: auto;
+  margin: 10px auto;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  object-fit: contain;
+  background: #f8fafc;
+}
