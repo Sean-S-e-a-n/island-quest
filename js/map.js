@@ -19,9 +19,9 @@ window.HexRealm = window.HexRealm || {};
       extrudeX: 0
     },
     "2.5d": {
-      tiltY: 0.86,
-      extrudeY: 11,
-      extrudeX: 2.0
+      tiltY: 0.72,
+      extrudeY: 20,
+      extrudeX: 2.5
     }
   };
 
@@ -130,7 +130,7 @@ window.HexRealm = window.HexRealm || {};
   // 離屏 Sprite 尺寸設定（2× 超採樣銳利解析度）
   const SPRITE_SCALE = 2;
   const TERRAIN_W = 128;
-  const TERRAIN_H = 148;
+  const TERRAIN_H = 172;
   const TERRAIN_AX = 64;
   const TERRAIN_AY = 72;
 
