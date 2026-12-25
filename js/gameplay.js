@@ -1098,6 +1098,8 @@
           if (state.siege) state.siege.pausedForQuiz = false;
           state.quiz = null;
           App.closeModal();
+          if (App.renderMap) App.renderMap();
+          if (App.startSiegeAnim) App.startSiegeAnim();
         };
         $("#sqNext").onclick = () => {
           idx++;
@@ -1119,7 +1121,7 @@
     if (s.timerId) clearInterval(s.timerId);
     s.timerId = null;
 
-    const result = forcedResult || (isRetreat ? "retreat" : "defeat");
+    const result = forcedResult || (isRetreat ? (s.buildingsBroken > 0 ? "partial" : "defeat") : "defeat");
     const siegeBar = $("#siegeBar");
     if (siegeBar) siegeBar.classList.add("hidden");
     const boostBtn = $("#btnSiegeQuizBoost");
@@ -1133,6 +1135,7 @@
       loot_food: s.lootFood,
       loot_gold: s.lootGold,
       buildings_broken: s.buildingsBroken,
+      broken_keys: Array.from(s.broken || []),
       quiz_correct: s.quizCorrect
     };
 
@@ -1146,24 +1149,33 @@
       applyKingdomUpdate(res);
       App.loadWorldKingdoms().catch(() => {});
 
+      const b = res.battle_log || {};
+      const wiped = !!res.defender_wiped;
+      const demolishedCount = Number(res.demolished_count ?? payload.buildings_broken ?? 0);
       const titleMap = {
-        victory: "🏆 攻城大捷！攻破敵國王都！",
-        retreat: "🏳️ 撤軍結算完成",
+        victory: "👑 滅國大捷！敵國已從大地圖抹除！",
+        partial: "💥 拆家成功・撤軍結算",
         defeat:  "🛡️ 攻城失利・全軍覆沒"
       };
-      const trophiesDelta = Number(res.trophies_delta ?? (result === "victory" ? 30 : 0));
-      const finalFood = Number(res.loot_food ?? payload.loot_food);
-      const finalGold = Number(res.loot_gold ?? payload.loot_gold);
+      const trophiesDelta = Number(b.trophies_delta ?? res.trophies_delta ?? (result === "victory" ? 50 : 0));
+      const finalFood = Number(b.loot_food ?? res.loot_food ?? payload.loot_food);
+      const finalGold = Number(b.loot_gold ?? res.loot_gold ?? payload.loot_gold);
+      const impactHtml = wiped
+        ? `<div class="auth-hint" style="background:#fef2f2;border-color:#fca5a5;color:#991b1b;margin:10px 0">🔥 你已徹底攻陷「<b>${esc(defenderName)}</b>」的首都主堡！對方王國已從大地圖<b>滅國抹除</b>（對方重登後須重新開局）。</div>`
+        : demolishedCount > 0
+          ? `<div class="auth-hint" style="background:#fffbeb;border-color:#fcd34d;color:#92400e;margin:10px 0">💥 已真實拆毀對方 <b>${demolishedCount}</b> 座建築（不會自動修復，對方必須自己答題重蓋）！</div>`
+          : "";
 
       App.openModal(titleMap[result] || "⚔️ 攻城戰報", `
         <div class="admin-card" style="margin-bottom:12px">
           <p class="info-text" style="margin:0;line-height:1.8">
             目標王國：<b>${esc(defenderName)}</b><br>
-            攻破設施：<b>${payload.buildings_broken}</b> 座｜答題衝鋒：<b>${payload.quiz_correct}</b> 次<br>
+            真實拆毀建築：<b>${demolishedCount}</b> 座｜答題破盾：<b>${payload.quiz_correct}</b> 次<br>
             出動兵力：<b>${payload.soldiers_sent}</b>｜陣亡：<b>${payload.soldiers_lost}</b><br>
             掠奪戰利品：<b style="color:#16a34a">🌾 +${finalFood} 糧食・🪙 +${finalGold} 金幣</b><br>
             榮譽獎盃變動：<b>${trophiesDelta >= 0 ? `+${trophiesDelta}` : trophiesDelta} 🏆</b>
           </p>
+          ${impactHtml}
         </div>
         <button type="button" class="primary" onclick="HexRealm.closeModal()">返回大地圖</button>
       `);
