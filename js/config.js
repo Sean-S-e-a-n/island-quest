@@ -34,7 +34,7 @@ window.HexRealm = window.HexRealm || {};
   ];
 
   App.CONFIG = {
-    WORLD_RADIUS: 36,
+    WORLD_RADIUS: 80,
     HEX_SIZE: 44,
     ZOOM_MIN: 0.38,
     ZOOM_MAX: 1.9,
