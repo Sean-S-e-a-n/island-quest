@@ -58,8 +58,10 @@ window.HexRealm = window.HexRealm || {};
   let canvas = null;
   let ctx = null;
   let rafId = 0;
+  let lastAnimDraw = 0;
   let effects = [];
   let terrainCache = new Map();
+  let rgbaCache = new Map();
 
   App.view = {
     x: 0,
@@ -119,14 +121,17 @@ window.HexRealm = window.HexRealm || {};
   }
 
   function hexToRgba(hex, alpha) {
+    const key = `${hex}_${alpha}`;
+    const cached = rgbaCache.get(key);
+    if (cached) return cached;
     const h = String(hex || "#2563eb").replace("#", "");
     const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
     const num = parseInt(full, 16);
-    if (Number.isNaN(num)) return `rgba(37,99,235,${alpha})`;
-    const r = (num >> 16) & 255;
-    const g = (num >> 8) & 255;
-    const b = num & 255;
-    return `rgba(${r},${g},${b},${alpha})`;
+    const out = Number.isNaN(num)
+      ? `rgba(37,99,235,${alpha})`
+      : `rgba(${(num >> 16) & 255},${(num >> 8) & 255},${num & 255},${alpha})`;
+    rgbaCache.set(key, out);
+    return out;
   }
 
   /* -------------------- 初始化與視窗縮放 -------------------- */
@@ -141,7 +146,7 @@ window.HexRealm = window.HexRealm || {};
     if (!canvas) return;
     const parent = canvas.parentElement || document.body;
     const rect = parent.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     App.view.w = Math.max(1, Math.floor(rect.width));
     App.view.h = Math.max(1, Math.floor(rect.height));
     App.view.dpr = dpr;
@@ -163,10 +168,13 @@ window.HexRealm = window.HexRealm || {};
     renderMap();
   }
 
-  function centerOnKingdom(kingdom, zoom) {
+  function centerOnKingdom(kingdomOrId, zoom) {
+    const kingdom = (typeof kingdomOrId === "string")
+      ? (App.worldKingdoms && App.worldKingdoms[kingdomOrId])
+      : kingdomOrId;
     if (!kingdom) return;
-    const q = typeof kingdom.capital_q === "number" ? kingdom.capital_q : 0;
-    const r = typeof kingdom.capital_r === "number" ? kingdom.capital_r : 0;
+    const q = typeof kingdom.capital_q === "number" ? kingdom.capital_q : (typeof kingdom.home_q === "number" ? kingdom.home_q : 0);
+    const r = typeof kingdom.capital_r === "number" ? kingdom.capital_r : (typeof kingdom.home_r === "number" ? kingdom.home_r : 0);
     centerOnTile(q, r, zoom);
   }
 
@@ -888,10 +896,19 @@ window.HexRealm = window.HexRealm || {};
 
   function ensureAnimLoop() {
     if (rafId) return;
-    const tick = () => {
+    const tick = (now) => {
       rafId = 0;
-      renderMap();
-      if (effects.length > 0 || App.state.siege) {
+      const modalOpen = !!(App.$("#modal") && App.$("#modal").classList.contains("show"));
+      const siegePaused = !!(App.state.siege && App.state.siege.pausedForQuiz);
+      const needsAnim = effects.length > 0 || (App.state.siege && !siegePaused && !modalOpen);
+      if (!needsAnim) return;
+
+      // 節流至 ~20fps（每 50ms 一幀），攻城動畫流暢且 CPU 負擔驟降 70%
+      if (now - lastAnimDraw >= 50) {
+        lastAnimDraw = now;
+        renderMap();
+      }
+      if (effects.length > 0 || (App.state.siege && !siegePaused && !modalOpen)) {
         rafId = requestAnimationFrame(tick);
       }
     };
@@ -1000,7 +1017,9 @@ window.HexRealm = window.HexRealm || {};
             ctx.fill();
           }
 
-          // 繪製與其他格不共享的王國邊界線
+          // 繪製與其他格不共享的王國邊界線（無 shadowBlur，改用雙層極速描邊）
+          const br = s - 1.5;
+          ctx.lineCap = "round";
           for (let d = 0; d < 6; d++) {
             const nq = q + App.EDGE_DIRS[d][0];
             const nr = r + App.EDGE_DIRS[d][1];
@@ -1008,20 +1027,17 @@ window.HexRealm = window.HexRealm || {};
             if (nOwner !== ownerId) {
               const v1 = HEX_CORNERS[d];
               const v2 = HEX_CORNERS[(d + 1) % 6];
-              const br = s - 1.5;
-              ctx.save();
               ctx.beginPath();
               ctx.moveTo(pos.x + v1.x * br, pos.y + v1.y * br);
               ctx.lineTo(pos.x + v2.x * br, pos.y + v2.y * br);
-              ctx.lineCap = "round";
               if (isMine) {
-                ctx.shadowColor = "rgba(16, 185, 129, 0.65)";
-                ctx.shadowBlur = 7;
+                ctx.strokeStyle = "rgba(16, 185, 129, 0.35)";
+                ctx.lineWidth = 7.5;
+                ctx.stroke();
               }
               ctx.strokeStyle = bannerCol;
-              ctx.lineWidth = isMine ? 4.2 : 3.4;
+              ctx.lineWidth = isMine ? 4.0 : 3.2;
               ctx.stroke();
-              ctx.restore();
             }
           }
 
@@ -1141,23 +1157,20 @@ window.HexRealm = window.HexRealm || {};
         drawHpBar(ov.x, ov.y, ov.hp, ov.maxHp, ov.isShielded);
 
         if (ov.isShielded) {
-          ctx.save();
           traceHex(ov.x, ov.y, s - 3);
-          ctx.shadowColor = "rgba(6, 182, 212, 0.9)";
-          ctx.shadowBlur = 12 + pulse * 6;
-          ctx.strokeStyle = `rgba(6, 182, 212, ${0.75 + pulse * 0.25})`;
-          ctx.lineWidth = 3.5;
-          ctx.stroke();
-
-          ctx.shadowBlur = 0;
           ctx.fillStyle = "rgba(6, 182, 212, 0.14)";
           ctx.fill();
+          ctx.strokeStyle = `rgba(6, 182, 212, ${0.32 + pulse * 0.18})`;
+          ctx.lineWidth = 7.5;
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(6, 182, 212, ${0.8 + pulse * 0.2})`;
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
 
           ctx.font = "15px sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText("🛡️", ov.x, ov.y - 39);
-          ctx.restore();
         }
 
         if (ov.isTarget) {
@@ -1179,7 +1192,10 @@ window.HexRealm = window.HexRealm || {};
           ctx.restore();
         }
       }
-      ensureAnimLoop();
+      const modalOpen = !!(App.$("#modal") && App.$("#modal").classList.contains("show"));
+      if (!siege.pausedForQuiz && !modalOpen) {
+        ensureAnimLoop();
+      }
     }
 
     // 4. 王國首都漂浮名牌

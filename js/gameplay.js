@@ -1011,7 +1011,10 @@
       let idx = 0;
       const quizSession = {
         onClose: () => {
-          if (state.siege) state.siege.pausedForQuiz = false;
+          if (state.siege) {
+            state.siege.pausedForQuiz = false;
+            if (App.renderMap) App.renderMap();
+          }
         }
       };
       state.quiz = quizSession;
