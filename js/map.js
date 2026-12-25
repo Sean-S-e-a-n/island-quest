@@ -249,11 +249,41 @@ window.HexRealm = window.HexRealm || {};
     return { q: rq, r: rr };
   }
 
-  function screenToWorld(sx, sy) {
+  function getPerspK() {
     const cfg = getModeCfg();
+    const persp = Math.max(0, (1.0 - cfg.tiltY) * 0.44);
+    return persp / Math.max(200, App.view.h * 0.5);
+  }
+
+  function worldToScreen(wx, wy) {
+    const { w, h, x: camX, y: camY, zoom } = App.view;
+    const tiltY = getModeCfg().tiltY;
+    const dx = (wx - camX) * zoom;
+    const dy = (wy - camY) * zoom * tiltY;
+    const k = getPerspK();
+    const denom = Math.max(0.45, 1.0 - k * dy);
+    const pScale = 1.0 / denom;
     return {
-      x: (sx - App.view.w * 0.5) / App.view.zoom + App.view.x,
-      y: (sy - App.view.h * 0.5) / (App.view.zoom * cfg.tiltY) + App.view.y
+      x: w * 0.5 + dx * pScale,
+      y: h * 0.5 + dy * pScale,
+      scale: zoom * pScale,
+      scaleY: zoom * tiltY * pScale,
+      pScale
+    };
+  }
+
+  function screenToWorld(sx, sy) {
+    const { w, h, x: camX, y: camY, zoom } = App.view;
+    const tiltY = getModeCfg().tiltY;
+    const ux = sx - w * 0.5;
+    const uy = sy - h * 0.5;
+    const k = getPerspK();
+    const dy = uy / Math.max(0.45, 1.0 + k * uy);
+    const pScale = 1.0 / Math.max(0.45, 1.0 - k * dy);
+    const dx = ux / pScale;
+    return {
+      x: camX + dx / zoom,
+      y: camY + dy / (zoom * tiltY)
     };
   }
 
@@ -389,6 +419,16 @@ window.HexRealm = window.HexRealm || {};
 
   function traceHex(cx, cy, radius) {
     traceHexOn(ctx, cx, cy, radius);
+  }
+
+  function traceHexScreen(wx, wy, radius) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const p = worldToScreen(wx + HEX_CORNERS[i].x * radius, wy + HEX_CORNERS[i].y * radius);
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.closePath();
   }
 
   function drawRoundedRectOn(g, x, y, w, h, r) {
@@ -1432,38 +1472,81 @@ window.HexRealm = window.HexRealm || {};
   }
 
   /* -------------------- 海洋背景與海岸白沫 -------------------- */
-  function drawOceanBackground(minX, maxX, minY, maxY) {
-    const grad = ctx.createLinearGradient(0, minY - 40, 0, maxY + 40);
-    grad.addColorStop(0, "#60cdf8");
-    grad.addColorStop(0.55, "#7dd3fc");
+  function drawOceanBackground(w, h, camX, camY) {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "#4ec5f7");
+    grad.addColorStop(0.4, "#6dd2fa");
+    grad.addColorStop(0.78, "#93dffb");
     grad.addColorStop(1, "#bae6fd");
     ctx.fillStyle = grad;
-    ctx.fillRect(minX - 60, minY - 60, (maxX - minX) + 120, (maxY - minY) + 120);
+    ctx.fillRect(0, 0, w, h);
+
+    // 透視海面波紋（遠密近疏）
+    const spacingWorld = 110;
+    const topW = screenToWorld(w * 0.5, 0);
+    const botW = screenToWorld(w * 0.5, h);
+    const yStart = Math.floor(Math.min(topW.y, botW.y) / spacingWorld) * spacingWorld;
+    const yEnd = Math.ceil(Math.max(topW.y, botW.y) / spacingWorld) * spacingWorld;
+    const stepY = Math.max(
+      spacingWorld,
+      Math.ceil((yEnd - yStart) / 18 / spacingWorld) * spacingWorld
+    );
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+    const segWorld = 180;
+    for (let wy = yStart; wy <= yEnd; wy += stepY) {
+      const sp = worldToScreen(camX, wy);
+      if (sp.y < -12 || sp.y > h + 12) continue;
+      const leftW = screenToWorld(0, sp.y);
+      const rightW = screenToWorld(w, sp.y);
+      const xMinW = Math.min(leftW.x, rightW.x);
+      const xMaxW = Math.max(leftW.x, rightW.x);
+      const segStep = Math.max(
+        segWorld,
+        Math.ceil((xMaxW - xMinW) / 10 / segWorld) * segWorld
+      );
+      const rowShift = (Math.round(wy / spacingWorld) & 1) ? segStep * 0.5 : 0;
+      const xStart = Math.floor(xMinW / segStep) * segStep + rowShift;
+      ctx.lineWidth = Math.max(1, 1.6 * sp.scale);
+      ctx.beginPath();
+      for (let wx = xStart; wx <= xMaxW + segStep; wx += segStep) {
+        const p1 = worldToScreen(wx - 22, wy);
+        const p2 = worldToScreen(wx + 22, wy);
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
-  function drawCoastFoam(cx, cy, s, coastMask, cfg) {
-    const r = s - 0.5;
-    const wy = cy + (cfg.extrudeY > 0 ? 4 : 0);
-    const rRim = r - 1.1;
+  function drawCoastFoam(wx, wy, s, coastMask, cfg, sp) {
+    const rRim = s - 1.6;
+    const yOff = cfg.extrudeY > 0 ? 4 : 0;
     ctx.lineCap = "round";
     ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.4 * sp.scale;
     ctx.beginPath();
     for (let d = 0; d < 6; d++) {
       if (!(coastMask & (1 << d))) continue;
       const c1 = HEX_CORNERS[d];
       const c2 = HEX_CORNERS[(d + 1) % 6];
-      ctx.moveTo(cx + c1.x * rRim, wy + c1.y * rRim);
-      ctx.lineTo(cx + c2.x * rRim, wy + c2.y * rRim);
+      const p1 = worldToScreen(wx + c1.x * rRim, wy + yOff + c1.y * rRim);
+      const p2 = worldToScreen(wx + c2.x * rRim, wy + yOff + c2.y * rRim);
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
     }
     ctx.stroke();
   }
 
   /* -------------------- 攻城血條與低多邊形士兵小隊 -------------------- */
-  function drawHpBar(cx, cy, hp, maxHp, isShielded, cfg) {
+  function drawHpBar(wx, wy, hp, maxHp, isShielded) {
+    const sp = worldToScreen(wx, wy);
     ctx.save();
-    ctx.translate(cx, cy);
-    if (cfg && cfg.tiltY !== 1) ctx.scale(1, 1 / cfg.tiltY);
+    ctx.translate(sp.x, sp.y);
+    ctx.scale(sp.scale, sp.scale);
     const w = 38;
     const h = 6;
     const x = -w * 0.5;
@@ -1505,7 +1588,7 @@ window.HexRealm = window.HexRealm || {};
     ]
   };
 
-  function drawSoldierSquad(cx, cy, count, bannerColor, isEnemy, state, now, cfg) {
+  function drawSoldierSquad(cx, cy, count, bannerColor, isEnemy, state, now) {
     if (!count || count <= 0) return;
 
     const squadSize = count >= 26 ? 5 : count >= 11 ? 4 : 3;
@@ -1513,7 +1596,6 @@ window.HexRealm = window.HexRealm || {};
     const dir = isEnemy ? -1 : 1;
     const isCombat = state === "clashing" || state === "sieging";
     const colDark = shadeHex(bannerColor || "#2563eb", 0.72);
-    const invTilt = (cfg && cfg.tiltY) ? (1 / cfg.tiltY) : 1;
 
     ctx.save();
     for (let i = 0; i < formation.length; i++) {
@@ -1528,10 +1610,11 @@ window.HexRealm = window.HexRealm || {};
 
       const gx = cx + off.x + dx;
       const gy = cy + off.y;
+      const sp = worldToScreen(gx, gy);
 
       ctx.save();
-      ctx.translate(gx, gy);
-      if (invTilt !== 1) ctx.scale(1, invTilt);
+      ctx.translate(sp.x, sp.y);
+      ctx.scale(sp.scale, sp.scale);
 
       const wy = dy;
 
@@ -1607,9 +1690,10 @@ window.HexRealm = window.HexRealm || {};
     }
 
     // 兵力數字膠囊
+    const spBadge = worldToScreen(cx, cy);
     ctx.save();
-    ctx.translate(cx, cy);
-    if (invTilt !== 1) ctx.scale(1, invTilt);
+    ctx.translate(spBadge.x, spBadge.y);
+    ctx.scale(spBadge.scale, spBadge.scale);
 
     const label = (isEnemy ? "🛡 " : "⚔ ") + count;
     ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
@@ -1656,10 +1740,9 @@ window.HexRealm = window.HexRealm || {};
     ensureAnimLoop();
   }
 
-  function drawEffects(now, cfg) {
+  function drawEffects(now) {
     if (effects.length === 0) return;
     const alive = [];
-    const invTilt = (cfg && cfg.tiltY) ? (1 / cfg.tiltY) : 1;
 
     for (let i = 0; i < effects.length; i++) {
       const ef = effects[i];
@@ -1669,15 +1752,21 @@ window.HexRealm = window.HexRealm || {};
 
       ctx.save();
       if (ef.type === "arrow") {
-        const px = ef.from.x + (ef.to.x - ef.from.x) * t;
-        const arc = Math.sin(t * Math.PI) * 34 * invTilt;
-        const py = ef.from.y + (ef.to.y - ef.from.y) * t - arc;
+        const wx = ef.from.x + (ef.to.x - ef.from.x) * t;
+        const wy = ef.from.y + (ef.to.y - ef.from.y) * t;
+        const sp = worldToScreen(wx, wy);
+        const px = sp.x;
+        const py = sp.y - Math.sin(t * Math.PI) * 34 * sp.scale;
+
         const prevT = Math.max(0, t - 0.12);
-        const bx = ef.from.x + (ef.to.x - ef.from.x) * prevT;
-        const by = ef.from.y + (ef.to.y - ef.from.y) * prevT - Math.sin(prevT * Math.PI) * 34 * invTilt;
+        const bwx = ef.from.x + (ef.to.x - ef.from.x) * prevT;
+        const bwy = ef.from.y + (ef.to.y - ef.from.y) * prevT;
+        const spPrev = worldToScreen(bwx, bwy);
+        const bx = spPrev.x;
+        const by = spPrev.y - Math.sin(prevT * Math.PI) * 34 * spPrev.scale;
 
         ctx.strokeStyle = "#fef08a";
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 3 * sp.scale;
         ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(bx, by);
@@ -1686,33 +1775,39 @@ window.HexRealm = window.HexRealm || {};
 
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(px, py, 3, 0, Math.PI * 2);
+        ctx.arc(px, py, 3 * sp.scale, 0, Math.PI * 2);
         ctx.fill();
       } else if (ef.type === "strike") {
+        const sp = worldToScreen(ef.to.x, ef.to.y);
         if (t < 0.45) {
           const alpha = 1 - t / 0.45;
+          ctx.save();
+          ctx.translate(sp.x, sp.y);
+          ctx.scale(sp.scale, sp.scale);
           ctx.strokeStyle = `rgba(250, 204, 21, ${alpha})`;
           ctx.lineWidth = 6 * (1 - t);
           ctx.beginPath();
-          ctx.moveTo(ef.to.x - 10, ef.to.y - 160 * invTilt);
-          ctx.lineTo(ef.to.x + 8, ef.to.y - 95 * invTilt);
-          ctx.lineTo(ef.to.x - 6, ef.to.y - 45 * invTilt);
-          ctx.lineTo(ef.to.x, ef.to.y);
+          ctx.moveTo(-10, -160);
+          ctx.lineTo(8, -95);
+          ctx.lineTo(-6, -45);
+          ctx.lineTo(0, 0);
           ctx.stroke();
 
           ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
           ctx.lineWidth = 2.5;
           ctx.stroke();
+          ctx.restore();
         }
         const ringR = 10 + t * 48;
         ctx.strokeStyle = `rgba(249, 115, 22, ${1 - t})`;
-        ctx.lineWidth = 4 * (1 - t);
+        ctx.lineWidth = 4 * (1 - t) * sp.scale;
         ctx.beginPath();
-        ctx.arc(ef.to.x, ef.to.y, ringR, 0, Math.PI * 2);
+        ctx.ellipse(sp.x, sp.y, ringR * sp.scale, ringR * sp.scaleY, 0, 0, Math.PI * 2);
         ctx.stroke();
       } else if (ef.type === "reinforce") {
-        ctx.translate(ef.to.x, ef.to.y);
-        if (invTilt !== 1) ctx.scale(1, invTilt);
+        const sp = worldToScreen(ef.to.x, ef.to.y);
+        ctx.translate(sp.x, sp.y);
+        ctx.scale(sp.scale, sp.scale);
 
         const alpha = Math.sin(t * Math.PI);
         const grad = ctx.createLinearGradient(0, -90, 0, 10);
@@ -1734,8 +1829,9 @@ window.HexRealm = window.HexRealm || {};
       } else if (ef.type === "clash") {
         const mx = (ef.from.x + ef.to.x) * 0.5;
         const my = (ef.from.y + ef.to.y) * 0.5;
-        ctx.translate(mx, my);
-        if (invTilt !== 1) ctx.scale(1, invTilt);
+        const sp = worldToScreen(mx, my);
+        ctx.translate(sp.x, sp.y);
+        ctx.scale(sp.scale, sp.scale);
         const fade = 1 - t;
 
         const ringR = 5 + t * 24;
@@ -1779,8 +1875,9 @@ window.HexRealm = window.HexRealm || {};
           ctx.stroke();
         }
       } else if (ef.type === "float") {
-        ctx.translate(ef.to.x, ef.to.y);
-        if (invTilt !== 1) ctx.scale(1, invTilt);
+        const sp = worldToScreen(ef.to.x, ef.to.y);
+        ctx.translate(sp.x, sp.y);
+        ctx.scale(sp.scale, sp.scale);
         const yOff = -16 - t * 42;
         ctx.globalAlpha = t < 0.7 ? 1 : (1 - t) / 0.3;
         ctx.font = "bold 16px sans-serif";
@@ -1821,7 +1918,7 @@ window.HexRealm = window.HexRealm || {};
   }
 
   /* ============================================================
-     3. 主渲染迴圈（全離屏 Sprite 單次 drawImage 極速繪製）
+     3. 主渲染迴圈（螢幕空間真透視投影 + 全離屏 Sprite 單次 drawImage）
   ============================================================ */
   function renderMap() {
     if (!ctx || !canvas) return;
@@ -1830,27 +1927,25 @@ window.HexRealm = window.HexRealm || {};
     const { w, h, dpr, x: camX, y: camY, zoom } = App.view;
     const mode = renderMode;
     const cfg = getModeCfg();
-    const invTilt = 1 / cfg.tiltY;
     const s = App.CONFIG.HEX_SIZE;
     const R = App.CONFIG.WORLD_RADIUS;
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // 轉換至世界座標
-    ctx.translate(w * 0.5, h * 0.5);
-    ctx.scale(zoom, zoom * cfg.tiltY);
-    ctx.translate(-camX, -camY);
+    // 螢幕空間背景（天空至海洋漸層 + 透視波紋）
+    drawOceanBackground(w, h, camX, camY);
 
-    // 視錐剔除邊界
-    const pad = s * 2.5;
-    const padY = s * 3.0 + cfg.extrudeY;
-    const minX = camX - (w * 0.5) / zoom - pad;
-    const maxX = camX + (w * 0.5) / zoom + pad;
-    const minY = camY - (h * 0.5) / (zoom * cfg.tiltY) - padY;
-    const maxY = camY + (h * 0.5) / (zoom * cfg.tiltY) + padY;
-
-    drawOceanBackground(minX, maxX, minY, maxY);
+    // 以 4 個螢幕角落反推精準透視梯形世界邊界（保證遠端兩角零裁切）
+    const screenPad = Math.max(90, s * 2.5 * zoom);
+    const tl = screenToWorld(-screenPad, -screenPad);
+    const tr = screenToWorld(w + screenPad, -screenPad);
+    const bl = screenToWorld(-screenPad, h + screenPad);
+    const brCorner = screenToWorld(w + screenPad, h + screenPad);
+    const minX = Math.min(tl.x, bl.x) - s * 2;
+    const maxX = Math.max(tr.x, brCorner.x) + s * 2;
+    const minY = Math.min(tl.y, tr.y) - s * 3;
+    const maxY = Math.max(bl.y, brCorner.y) + s * 3;
 
     const rMin = Math.max(-R - 2, Math.floor(minY / (s * 1.5)) - 1);
     const rMax = Math.min(R + 2, Math.ceil(maxY / (s * 1.5)) + 1);
@@ -1885,12 +1980,9 @@ window.HexRealm = window.HexRealm || {};
     const siegeOverlays = [];
     let selectedTowerPos = null;
 
-    // 預計算建築精靈補償傾角的繪製高度（免 save/restore）
-    const bldDrawH = BLD_H * invTilt;
-    const bldDrawAY = BLD_AY * invTilt;
     const br = s - 1.5;
 
-    // 1. 由後往前逐列繪製（每格地形 1 次 drawImage + 每座建築 1 次 drawImage）
+    // 1. 由後往前逐列繪製（近大遠小透視投影 + 每格地形/建築單次 drawImage）
     for (let r = rMin; r <= rMax; r++) {
       const qCenterLeft = minX / (s * SQRT3) - r * 0.5;
       const qCenterRight = maxX / (s * SQRT3) - r * 0.5;
@@ -1901,6 +1993,16 @@ window.HexRealm = window.HexRealm || {};
         if (App.hexDistance(q, r, 0, 0) > R + 2) continue;
 
         const pos = hexToPixel(q, r);
+        const sp = worldToScreen(pos.x, pos.y);
+        if (
+          sp.x < -120 * sp.scale ||
+          sp.x > w + 120 * sp.scale ||
+          sp.y < -140 * sp.scale ||
+          sp.y > h + 140 * sp.scale
+        ) {
+          continue;
+        }
+
         const key = App.tileKey(q, r);
         const terrain = getCachedTerrain(q, r);
         const h32 = App.hash32(q, r);
@@ -1908,9 +2010,15 @@ window.HexRealm = window.HexRealm || {};
 
         if (terrain === "water") {
           const wSpr = getTerrainSprite(mode, "water", variant, false);
-          ctx.drawImage(wSpr, pos.x - TERRAIN_AX, pos.y - TERRAIN_AY, TERRAIN_W, TERRAIN_H);
+          ctx.drawImage(
+            wSpr,
+            sp.x - TERRAIN_AX * sp.scale,
+            sp.y - TERRAIN_AY * sp.scaleY,
+            TERRAIN_W * sp.scale,
+            TERRAIN_H * sp.scaleY
+          );
           const mask = getWaterCoastMask(q, r);
-          if (mask) drawCoastFoam(pos.x, pos.y, s, mask, cfg);
+          if (mask) drawCoastFoam(pos.x, pos.y, s, mask, cfg, sp);
           continue;
         }
 
@@ -1919,17 +2027,23 @@ window.HexRealm = window.HexRealm || {};
         const tileData = (ownerKingdom && ownerKingdom.tiles) ? ownerKingdom.tiles[key] : null;
         const hasFacility = !!(tileData && tileData.type);
 
-        // 單次 drawImage 繪製 2.5D/2D 地形精靈
+        // 單次 drawImage 繪製 2.5D/2D 地形精靈（透視縮放）
         const tSpr = getTerrainSprite(mode, terrain, variant, hasFacility);
-        ctx.drawImage(tSpr, pos.x - TERRAIN_AX, pos.y - TERRAIN_AY, TERRAIN_W, TERRAIN_H);
+        ctx.drawImage(
+          tSpr,
+          sp.x - TERRAIN_AX * sp.scale,
+          sp.y - TERRAIN_AY * sp.scaleY,
+          TERRAIN_W * sp.scale,
+          TERRAIN_H * sp.scaleY
+        );
 
-        // 王國領地染色與外框邊界
+        // 王國領地染色與外框邊界（6 頂點透視投影，相鄰邊界 100% 無縫銜接）
         if (ownerId && ownerKingdom) {
           const bannerCol = ownerKingdom.banner_color || "#2563eb";
           const isMine = ownerId === myId;
           const isSiegeTarget = siege && ownerId === siegeTargetOwner;
 
-          traceHex(pos.x, pos.y, s - 1);
+          traceHexScreen(pos.x, pos.y, s - 1);
           ctx.fillStyle = hexToRgba(bannerCol, isMine ? 0.18 : 0.15);
           ctx.fill();
 
@@ -1947,8 +2061,10 @@ window.HexRealm = window.HexRealm || {};
             if (tileOwner[App.tileKey(nq, nr)] !== ownerId) {
               const v1 = HEX_CORNERS[d];
               const v2 = HEX_CORNERS[(d + 1) % 6];
-              ctx.moveTo(pos.x + v1.x * br, pos.y + v1.y * br);
-              ctx.lineTo(pos.x + v2.x * br, pos.y + v2.y * br);
+              const p1 = worldToScreen(pos.x + v1.x * br, pos.y + v1.y * br);
+              const p2 = worldToScreen(pos.x + v2.x * br, pos.y + v2.y * br);
+              ctx.moveTo(p1.x, p1.y);
+              ctx.lineTo(p2.x, p2.y);
               hasEdge = true;
             }
           }
@@ -1956,15 +2072,15 @@ window.HexRealm = window.HexRealm || {};
             ctx.lineCap = "round";
             if (isMine) {
               ctx.strokeStyle = "rgba(16, 185, 129, 0.30)";
-              ctx.lineWidth = 7.0;
+              ctx.lineWidth = 7.0 * sp.scale;
               ctx.stroke();
             }
             ctx.strokeStyle = bannerCol;
-            ctx.lineWidth = isMine ? 3.8 : 3.0;
+            ctx.lineWidth = (isMine ? 3.8 : 3.0) * sp.scale;
             ctx.stroke();
           }
 
-          // 單次 drawImage 繪製 2.5D 真立體建築或廢墟精靈
+          // 單次 drawImage 繪製直立 2.5D 真立體建築或廢墟精靈（自然近大遠小）
           if (hasFacility) {
             const isBroken = !!(
               isSiegeTarget &&
@@ -1975,7 +2091,13 @@ window.HexRealm = window.HexRealm || {};
             const bSpr = isBroken
               ? getBrokenSprite(mode)
               : getBuildingSprite(mode, tileData.type, bannerCol, tileData.lv);
-            ctx.drawImage(bSpr, pos.x - BLD_AX, pos.y - bldDrawAY, BLD_W, bldDrawH);
+            ctx.drawImage(
+              bSpr,
+              sp.x - BLD_AX * sp.scale,
+              sp.y - BLD_AY * sp.scale,
+              BLD_W * sp.scale,
+              BLD_H * sp.scale
+            );
 
             if (tileData.type === "capital") {
               capitalLabels.push({
@@ -2030,20 +2152,20 @@ window.HexRealm = window.HexRealm || {};
           }
         } else {
           if (siege) {
-            traceHex(pos.x, pos.y, s - 1);
+            traceHexScreen(pos.x, pos.y, s - 1);
             ctx.fillStyle = "rgba(15, 23, 42, 0.30)";
             ctx.fill();
           }
 
           if (expandableSet && expandableSet.has(key)) {
             ctx.save();
-            traceHex(pos.x, pos.y, s - 4);
-            ctx.setLineDash([5, 4]);
+            traceHexScreen(pos.x, pos.y, s - 4);
+            ctx.setLineDash([5 * sp.scale, 4 * sp.scale]);
             ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 2 * sp.scale;
             ctx.stroke();
             ctx.strokeStyle = "rgba(16, 185, 129, 0.72)";
-            ctx.lineDashOffset = 4.5;
+            ctx.lineDashOffset = 4.5 * sp.scale;
             ctx.stroke();
             ctx.restore();
           }
@@ -2051,34 +2173,46 @@ window.HexRealm = window.HexRealm || {};
 
         // Hover 高亮
         if (App.state.hovered && App.state.hovered.q === q && App.state.hovered.r === r) {
-          traceHex(pos.x, pos.y, s - 1.5);
+          traceHexScreen(pos.x, pos.y, s - 1.5);
           ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
           ctx.fill();
           ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 2.2;
+          ctx.lineWidth = 2.2 * sp.scale;
           ctx.stroke();
         }
 
         // Selected 高亮
         if (App.state.selected && App.state.selected.q === q && App.state.selected.r === r) {
-          traceHex(pos.x, pos.y, s - 1.5);
+          traceHexScreen(pos.x, pos.y, s - 1.5);
           ctx.strokeStyle = "#facc15";
-          ctx.lineWidth = 3.2;
+          ctx.lineWidth = 3.2 * sp.scale;
           ctx.stroke();
         }
       }
     }
 
-    // 2. 選中箭塔時的射程 2 格指示圈
+    // 2. 選中箭塔時的射程 2 格指示圈（貼地透視投影）
     if (selectedTowerPos) {
+      const rangeR = s * SQRT3 * 2.15;
+      const spCenter = worldToScreen(selectedTowerPos.x, selectedTowerPos.y);
       ctx.save();
       ctx.beginPath();
-      ctx.arc(selectedTowerPos.x, selectedTowerPos.y, s * SQRT3 * 2.15, 0, Math.PI * 2);
+      const segs = 48;
+      for (let i = 0; i <= segs; i++) {
+        const ang = (i / segs) * Math.PI * 2;
+        const p = worldToScreen(
+          selectedTowerPos.x + Math.cos(ang) * rangeR,
+          selectedTowerPos.y + Math.sin(ang) * rangeR
+        );
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
       ctx.fillStyle = "rgba(239, 68, 68, 0.08)";
       ctx.fill();
-      ctx.setLineDash([8, 6]);
+      ctx.setLineDash([8 * spCenter.scale, 6 * spCenter.scale]);
       ctx.strokeStyle = "rgba(239, 68, 68, 0.75)";
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.2 * spCenter.scale;
       ctx.stroke();
       ctx.restore();
     }
@@ -2088,22 +2222,23 @@ window.HexRealm = window.HexRealm || {};
       const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
       for (let i = 0; i < siegeOverlays.length; i++) {
         const ov = siegeOverlays[i];
-        drawHpBar(ov.x, ov.y, ov.hp, ov.maxHp, ov.isShielded, cfg);
+        const sp = worldToScreen(ov.x, ov.y);
+        drawHpBar(ov.x, ov.y, ov.hp, ov.maxHp, ov.isShielded);
 
         if (ov.isShielded) {
-          traceHex(ov.x, ov.y, s - 3);
+          traceHexScreen(ov.x, ov.y, s - 3);
           ctx.fillStyle = "rgba(6, 182, 212, 0.14)";
           ctx.fill();
           ctx.strokeStyle = `rgba(6, 182, 212, ${0.32 + pulse * 0.18})`;
-          ctx.lineWidth = 7.5;
+          ctx.lineWidth = 7.5 * sp.scale;
           ctx.stroke();
           ctx.strokeStyle = `rgba(6, 182, 212, ${0.8 + pulse * 0.2})`;
-          ctx.lineWidth = 3.2;
+          ctx.lineWidth = 3.2 * sp.scale;
           ctx.stroke();
 
           ctx.save();
-          ctx.translate(ov.x, ov.y);
-          if (invTilt !== 1) ctx.scale(1, invTilt);
+          ctx.translate(sp.x, sp.y);
+          ctx.scale(sp.scale, sp.scale);
           const sy = -40;
           ctx.fillStyle = "#06b6d4";
           ctx.beginPath();
@@ -2123,11 +2258,11 @@ window.HexRealm = window.HexRealm || {};
 
         if (ov.isTarget) {
           ctx.save();
-          traceHex(ov.x, ov.y, s - 2 + pulse * 3);
+          traceHexScreen(ov.x, ov.y, s - 2 + pulse * 3);
           ctx.strokeStyle = ov.isShielded
             ? `rgba(6, 182, 212, ${0.7 + pulse * 0.3})`
             : `rgba(239, 68, 68, ${0.65 + pulse * 0.35})`;
-          ctx.lineWidth = 3.5;
+          ctx.lineWidth = 3.5 * sp.scale;
           ctx.stroke();
           ctx.restore();
         }
@@ -2155,51 +2290,55 @@ window.HexRealm = window.HexRealm || {};
         ay = aFrom.y + (aTo.y - aFrom.y) * tArmy;
 
         if (Array.isArray(army.path) && army.path.length > 0) {
+          const spStart = worldToScreen(ax, ay);
           ctx.save();
           ctx.beginPath();
-          ctx.moveTo(ax, ay);
-          let lastPos = null;
+          ctx.moveTo(spStart.x, spStart.y);
+          let lastSp = null;
           for (let p = 0; p < army.path.length; p++) {
             const step = army.path[p];
-            lastPos = hexToPixel(step.q, step.r);
-            ctx.lineTo(lastPos.x, lastPos.y);
+            const stepPos = hexToPixel(step.q, step.r);
+            lastSp = worldToScreen(stepPos.x, stepPos.y);
+            ctx.lineTo(lastSp.x, lastSp.y);
           }
 
-          const dashOff = -((now * 0.025) % 12);
+          const pathScale = lastSp ? (spStart.scale + lastSp.scale) * 0.5 : spStart.scale;
+          const dashOff = -((now * 0.025) % 12) * pathScale;
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
-          ctx.setLineDash([7, 5]);
+          ctx.setLineDash([7 * pathScale, 5 * pathScale]);
           ctx.lineDashOffset = dashOff;
           ctx.strokeStyle = "rgba(245, 158, 11, 0.85)";
-          ctx.lineWidth = 4;
+          ctx.lineWidth = 4 * pathScale;
           ctx.stroke();
 
           ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 1.6 * pathScale;
           ctx.stroke();
 
-          if (lastPos) {
+          if (lastSp) {
+            const ls = lastSp.scale;
             ctx.setLineDash([]);
             ctx.strokeStyle = "rgba(245, 158, 11, 0.95)";
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 2 * ls;
             ctx.beginPath();
-            ctx.arc(lastPos.x, lastPos.y, 9, 0, Math.PI * 2);
+            ctx.ellipse(lastSp.x, lastSp.y, 9 * ls, 9 * lastSp.scaleY, 0, 0, Math.PI * 2);
             ctx.stroke();
 
             ctx.fillStyle = "#ffffff";
             ctx.beginPath();
-            ctx.arc(lastPos.x, lastPos.y, 2.5, 0, Math.PI * 2);
+            ctx.arc(lastSp.x, lastSp.y, 2.5 * ls, 0, Math.PI * 2);
             ctx.fill();
 
             ctx.beginPath();
-            ctx.moveTo(lastPos.x - 13, lastPos.y);
-            ctx.lineTo(lastPos.x - 6, lastPos.y);
-            ctx.moveTo(lastPos.x + 6, lastPos.y);
-            ctx.lineTo(lastPos.x + 13, lastPos.y);
-            ctx.moveTo(lastPos.x, lastPos.y - 13);
-            ctx.lineTo(lastPos.x, lastPos.y - 6);
-            ctx.moveTo(lastPos.x, lastPos.y + 6);
-            ctx.lineTo(lastPos.x, lastPos.y + 13);
+            ctx.moveTo(lastSp.x - 13 * ls, lastSp.y);
+            ctx.lineTo(lastSp.x - 6 * ls, lastSp.y);
+            ctx.moveTo(lastSp.x + 6 * ls, lastSp.y);
+            ctx.lineTo(lastSp.x + 13 * ls, lastSp.y);
+            ctx.moveTo(lastSp.x, lastSp.y - 13 * lastSp.scaleY);
+            ctx.lineTo(lastSp.x, lastSp.y - 6 * lastSp.scaleY);
+            ctx.moveTo(lastSp.x, lastSp.y + 6 * lastSp.scaleY);
+            ctx.lineTo(lastSp.x, lastSp.y + 13 * lastSp.scaleY);
             ctx.stroke();
           }
           ctx.restore();
@@ -2242,8 +2381,7 @@ window.HexRealm = window.HexRealm || {};
           myBannerColor,
           false,
           army.state,
-          now,
-          cfg
+          now
         );
       }
 
@@ -2255,8 +2393,7 @@ window.HexRealm = window.HexRealm || {};
           defBannerColor,
           true,
           army && army.state === "clashing" ? "clashing" : "marching",
-          now,
-          cfg
+          now
         );
       }
     }
@@ -2267,9 +2404,10 @@ window.HexRealm = window.HexRealm || {};
       ctx.textBaseline = "middle";
       for (let i = 0; i < capitalLabels.length; i++) {
         const lb = capitalLabels[i];
+        const sp = worldToScreen(lb.x, lb.y);
         ctx.save();
-        ctx.translate(lb.x, lb.y);
-        if (invTilt !== 1) ctx.scale(1, invTilt);
+        ctx.translate(sp.x, sp.y);
+        ctx.scale(sp.scale, sp.scale);
 
         const tw = ctx.measureText(lb.name).width;
         const pw = tw + 24;
@@ -2310,9 +2448,10 @@ window.HexRealm = window.HexRealm || {};
       ctx.textAlign = "center";
       for (let i = 0; i < busyLabels.length; i++) {
         const bl = busyLabels[i];
+        const sp = worldToScreen(bl.x, bl.y);
         ctx.save();
-        ctx.translate(bl.x, bl.y);
-        if (invTilt !== 1) ctx.scale(1, invTilt);
+        ctx.translate(sp.x, sp.y);
+        ctx.scale(sp.scale, sp.scale);
 
         const tw = ctx.measureText(bl.text).width;
         const pw = tw + 14;
@@ -2334,7 +2473,7 @@ window.HexRealm = window.HexRealm || {};
     }
 
     // 5. 攻城動畫特效
-    drawEffects(now, cfg);
+    drawEffects(now);
 
     ctx.restore();
   }
