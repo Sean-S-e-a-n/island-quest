@@ -58,6 +58,7 @@ window.HexRealm = window.HexRealm || {};
   let canvas = null;
   let ctx = null;
   let rafId = 0;
+  let animLoopRunning = false;
   let lastAnimDraw = 0;
   let effects = [];
   let terrainCache = new Map();
@@ -895,22 +896,24 @@ window.HexRealm = window.HexRealm || {};
   }
 
   function ensureAnimLoop() {
-    if (rafId) return;
+    if (animLoopRunning) return;
+    animLoopRunning = true;
     const tick = (now) => {
       rafId = 0;
       const modalOpen = !!(App.$("#modal") && App.$("#modal").classList.contains("show"));
       const siegePaused = !!(App.state.siege && App.state.siege.pausedForQuiz);
       const needsAnim = effects.length > 0 || (App.state.siege && !siegePaused && !modalOpen);
-      if (!needsAnim) return;
+      if (!needsAnim) {
+        animLoopRunning = false;
+        return;
+      }
 
-      // 節流至 ~20fps（每 50ms 一幀），攻城動畫流暢且 CPU 負擔驟降 70%
-      if (now - lastAnimDraw >= 50) {
+      // 節流至 ~15fps（每 66ms 一幀），攻城動畫流暢且 CPU 負擔極低
+      if (now - lastAnimDraw >= 66) {
         lastAnimDraw = now;
         renderMap();
       }
-      if (effects.length > 0 || (App.state.siege && !siegePaused && !modalOpen)) {
-        rafId = requestAnimationFrame(tick);
-      }
+      rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
   }
@@ -1192,10 +1195,7 @@ window.HexRealm = window.HexRealm || {};
           ctx.restore();
         }
       }
-      const modalOpen = !!(App.$("#modal") && App.$("#modal").classList.contains("show"));
-      if (!siege.pausedForQuiz && !modalOpen) {
-        ensureAnimLoop();
-      }
+      // 不在 renderMap() 內重複排程，避免任何重入分裂；由 startSiege / spawnSiegeEffect 啟動單一迴圈
     }
 
     // 4. 王國首都漂浮名牌
@@ -1457,4 +1457,5 @@ window.HexRealm = window.HexRealm || {};
   App.centerOnHome = centerOnHome;
   App.centerOnKingdom = centerOnKingdom;
   App.spawnSiegeEffect = spawnSiegeEffect;
+  App.startSiegeAnim = ensureAnimLoop;
 })(window.HexRealm);

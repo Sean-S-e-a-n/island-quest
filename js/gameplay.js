@@ -976,6 +976,7 @@
     if (App.centerOnKingdom) App.centerOnKingdom(defenderId);
     updateSiegeBar();
     if (App.renderMap) App.renderMap();
+    if (App.startSiegeAnim) App.startSiegeAnim();
     s.timerId = setInterval(siegeTick, 1000);
   };
 
@@ -1014,6 +1015,7 @@
           if (state.siege) {
             state.siege.pausedForQuiz = false;
             if (App.renderMap) App.renderMap();
+            if (App.startSiegeAnim) App.startSiegeAnim();
           }
         }
       };
