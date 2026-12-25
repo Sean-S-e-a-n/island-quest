@@ -421,17 +421,18 @@
             `;
           }).join("");
 
+          const reqQ = nextLv === 2 ? 2 : 3;
           bodyHtml += `
             <div class="upgrade-diff">
               <div class="upgrade-diff-head">
                 <b>升級至 Lv.${nextLv}</b>
                 <span class="upgrade-diff-cost">🌾 ${upCost.food}  🪙 ${upCost.gold}</span>
               </div>
-              <div class="upgrade-diff-time">⏱️ ${durMin} 分（或答 ${qEst} 題加速）</div>
+              <div class="upgrade-diff-time">📚 動工先答 ${reqQ} 題 · ⏱️ 施工 ${durMin} 分（可再答 ${qEst} 題加速）</div>
               <div class="upgrade-diff-rows">${diffRowsHtml}</div>
             </div>
           `;
-          actionsHtml += `<button type="button" class="primary" id="actUpgradeTile">⬆️ 開始升級 Lv.${nextLv}（${durMin} 分）</button>`;
+          actionsHtml += `<button type="button" class="primary" id="actUpgradeTile">📚 答對 ${reqQ} 題升級 Lv.${nextLv}</button>`;
         } else {
           actionsHtml += `<button type="button" class="secondary" disabled>✨ 已滿級 Lv.3</button>`;
         }
@@ -475,7 +476,7 @@
       } else if (!adjacent) {
         actionsHtml = `<button type="button" class="secondary" disabled>🔒 需相鄰己方領地</button>`;
       } else {
-        actionsHtml = `<button type="button" class="primary" id="actExpandQuiz">🌱 開始擴張（${expMin} 分 · 🌾${cost.food} 🪙${cost.gold}）</button>`;
+        actionsHtml = `<button type="button" class="primary" id="actExpandQuiz">📚 答對 1 題擴張（${expMin} 分 · 🌾${cost.food} 🪙${cost.gold}）</button>`;
       }
 
       $("#sectorCardBody").innerHTML = `
@@ -716,8 +717,134 @@
     await loadBatch();
   };
 
+  /* -------------------- 動工前多題審批閘門 (runActionQuiz) -------------------- */
+  function runActionQuiz(actionTitle, actionSummary, requiredCorrect, onSuccess) {
+    const req = Math.max(1, Number(requiredCorrect || 1));
+    let passed = 0;
+    let pool = [];
+    let idx = 0;
+
+    async function fetchMore() {
+      App.openModal(actionTitle, `<div class="quiz-clean"><p class="info-text">正在準備動工題目…</p></div>`);
+      try {
+        const res = await App.api("get_questions", { category: state.category || "all", count: Math.max(3, req + 2) });
+        if (Array.isArray(res.categories)) state.categories = res.categories;
+        pool = res.questions || [];
+        idx = 0;
+        if (!pool.length) {
+          App.openModal(actionTitle, `<p class="info-text">目前題庫沒有可用題目，請管理員先匯入題庫。</p><button type="button" class="primary" onclick="HexRealm.closeModal()">關閉</button>`);
+          return;
+        }
+        renderGateQ();
+      } catch (err) {
+        App.openModal("無法載入題目", `<p class="info-text">${esc(err.message)}</p><button type="button" class="primary" onclick="HexRealm.closeModal()">關閉</button>`);
+      }
+    }
+
+    function renderGateQ() {
+      if (idx >= pool.length) {
+        fetchMore();
+        return;
+      }
+      const item = pool[idx];
+      const letters = "ＡＢＣＤＥＦ";
+      const optsHtml = (item.options || []).map((opt, i) =>
+        `<button type="button" class="quiz-opt" data-gate-opt="${i}">${letters[i] || i + 1}． ${esc(opt)}</button>`
+      ).join("");
+
+      App.openModal(actionTitle, `
+        <div class="quiz-clean">
+          <div class="quiz-meta">
+            <span>${esc(actionSummary)}</span>
+            <span>動工進度：<b>${passed} / ${req}</b> 題</span>
+          </div>
+          <div class="quiz-question">${esc(item.question)}</div>
+          <div class="quiz-options">${optsHtml}</div>
+          <div id="gateFeedback" style="font-weight:800;margin-top:10px"></div>
+          <div id="gateExplain" class="quiz-explain" style="display:none"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px">
+            <button type="button" class="secondary" id="gateCancel">取消</button>
+            <button type="button" class="primary" id="gateNext" style="display:none">下一題 →</button>
+          </div>
+        </div>
+      `);
+
+      let answered = false;
+      $("#gateCancel").onclick = () => App.closeModal();
+      $("#gateNext").onclick = () => { idx++; renderGateQ(); };
+
+      document.querySelectorAll("[data-gate-opt]").forEach((btn) => {
+        btn.onclick = async () => {
+          if (answered) return;
+          answered = true;
+          const pick = Number(btn.dataset.gateOpt);
+          const correct = Number(item.correct_index);
+          const good = pick === correct;
+
+          if (good) App.sfx?.correct?.();
+          else App.sfx?.wrong?.();
+
+          if (item.id) {
+            App.api("record_quiz_attempt", { question_id: item.id, correct: good })
+              .then((r) => {
+                if (r && Array.isArray(r.assignments)) {
+                  state.assignments = r.assignments;
+                  App.updateHUD();
+                }
+              }).catch(() => {});
+          }
+
+          document.querySelectorAll("[data-gate-opt]").forEach((b, i) => {
+            b.disabled = true;
+            if (i === correct) b.classList.add("correct");
+            if (i === pick && !good) b.classList.add("wrong");
+          });
+
+          const expEl = $("#gateExplain");
+          if (expEl && item.explanation) {
+            expEl.textContent = `解析：${item.explanation}`;
+            expEl.style.display = "block";
+          }
+
+          const fb = $("#gateFeedback");
+          const nextBtn = $("#gateNext");
+          if (good) {
+            passed++;
+            if (passed >= req) {
+              fb.style.color = "#16a34a";
+              fb.textContent = `✓ 已答對 ${passed}/${req} 題！立即開工…`;
+              try {
+                await onSuccess();
+                setTimeout(() => App.closeModal(), 700);
+              } catch (err) {
+                fb.style.color = "#dc2626";
+                fb.textContent = err.message || "動工失敗";
+              }
+            } else {
+              fb.style.color = "#16a34a";
+              fb.textContent = `✓ 答對了（${passed}/${req} 題），再答對 ${req - passed} 題即可開工！`;
+              if (nextBtn) {
+                nextBtn.textContent = "下一題 →";
+                nextBtn.style.display = "inline-flex";
+              }
+            }
+          } else {
+            fb.style.color = "#dc2626";
+            fb.textContent = "✕ 答錯了（未扣除任何資源），看解析後換一題繼續！";
+            if (nextBtn) {
+              nextBtn.textContent = "🔄 換一題重試";
+              nextBtn.style.display = "inline-flex";
+            }
+          }
+        };
+      });
+    }
+
+    fetchMore();
+  }
+
   /* -------------------- 建設 / 升級 / 拆除 / 擴張 / 答題徵兵 API -------------------- */
-  async function handleBuildTile(q, r, type, btnEl) {
+  async function handleBuildTile(q, r, type) {
     const fCfg = getFacilityCfg(type);
     const needFood = Number(fCfg.food || 0);
     const needGold = Number(fCfg.gold || 0);
@@ -726,19 +853,20 @@
       alert(`資源不足！建造 ${fCfg.name} 需要 🌾${needFood} 糧食、🪙${needGold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
-    if (btnEl) btnEl.disabled = true;
-    try {
-      const res = await App.api("build_facility", { q, r, tile_key: App.tileKey(q, r), type });
-      App.sfx?.build?.();
-      applyKingdomUpdate(res);
-      App.openTileCard(q, r);
-    } catch (err) {
-      alert(err.message);
-      if (btnEl) btnEl.disabled = false;
-    }
+    runActionQuiz(
+      `📚 答題建造 ${fCfg.icon}${fCfg.name}`,
+      `答對 1 題開工建造（🌾${needFood} 🪙${needGold} · ⏱️2分）`,
+      1,
+      async () => {
+        const res = await App.api("build_facility", { q, r, tile_key: App.tileKey(q, r), type });
+        App.sfx?.build?.();
+        applyKingdomUpdate(res);
+        App.openTileCard(q, r);
+      }
+    );
   }
 
-  async function handleUpgradeTile(q, r, btnEl) {
+  async function handleUpgradeTile(q, r) {
     const tk = App.tileKey(q, r);
     const tile = (state.kingdom?.tiles || {})[tk];
     if (!tile || !tile.type || tile.type === "empty") return;
@@ -751,16 +879,19 @@
       alert(`資源不足！升級 ${fCfg.name} 至 Lv.${nextLv} 需要 🌾${upCost.food} 糧食、🪙${upCost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
-    if (btnEl) btnEl.disabled = true;
-    try {
-      const res = await App.api("upgrade_facility", { q, r, tile_key: tk });
-      App.sfx?.build?.();
-      applyKingdomUpdate(res);
-      App.openTileCard(q, r);
-    } catch (err) {
-      alert(err.message);
-      if (btnEl) btnEl.disabled = false;
-    }
+    const reqQ = nextLv === 2 ? 2 : 3;
+    const durMin = Math.round(App.getUpgradeDurationSec(type, nextLv) / 60);
+    runActionQuiz(
+      `📚 答題升級 ${fCfg.icon}${fCfg.name} → Lv.${nextLv}`,
+      `答對 ${reqQ} 題開工升級（🌾${upCost.food} 🪙${upCost.gold} · ⏱️${durMin}分）`,
+      reqQ,
+      async () => {
+        const res = await App.api("upgrade_facility", { q, r, tile_key: tk });
+        App.sfx?.build?.();
+        applyKingdomUpdate(res);
+        App.openTileCard(q, r);
+      }
+    );
   }
 
   async function handleDemolishTile(q, r) {
@@ -774,7 +905,7 @@
     }
   }
 
-  async function handleExpandTile(q, r, btnEl) {
+  async function handleExpandTile(q, r) {
     const tileCount = Object.keys(state.kingdom?.tiles || {}).length;
     const cost = App.getExpandCost(tileCount, false);
     const cur = App.getDisplayResources(state.kingdom);
@@ -782,16 +913,18 @@
       alert(`資源不足！擴張國土需要 🌾${cost.food} 糧食、🪙${cost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
-    if (btnEl) btnEl.disabled = true;
-    try {
-      const res = await App.api("expand_tile", { q, r, tile_key: App.tileKey(q, r), quiz_discount: false });
-      App.sfx?.build?.();
-      applyKingdomUpdate(res);
-      App.openTileCard(q, r);
-    } catch (err) {
-      alert(err.message);
-      if (btnEl) btnEl.disabled = false;
-    }
+    const expMin = Math.round((CONFIG.EXPAND_TIME_SEC || 180) / 60);
+    runActionQuiz(
+      "📚 答題擴張國土",
+      `答對 1 題開墾 (${q}, ${r})（🌾${cost.food} 🪙${cost.gold} · ⏱️${expMin}分）`,
+      1,
+      async () => {
+        const res = await App.api("expand_tile", { q, r, tile_key: App.tileKey(q, r), quiz_discount: false });
+        App.sfx?.build?.();
+        applyKingdomUpdate(res);
+        App.openTileCard(q, r);
+      }
+    );
   }
 
   App.openRecruitQuickModal = function () {

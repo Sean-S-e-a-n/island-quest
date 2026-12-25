@@ -150,6 +150,11 @@
 
     <!-- Top-right Map Controls -->
     <aside id="mapControls" class="map-controls" aria-label="地圖控制">
+      <div id="renderModeSwitch" class="mode-switch" role="group" aria-label="視角畫質切換" title="切換 2D / 2.5D / 3D 視角">
+        <button type="button" class="mode-btn" data-rmode="2d">2D</button>
+        <button type="button" class="mode-btn" data-rmode="2.5d">2.5D</button>
+        <button type="button" class="mode-btn active" data-rmode="3d">3D</button>
+      </div>
       <button id="goHome" type="button" class="hud-btn map-sq-btn" title="回到首都" aria-label="回到首都">👑</button>
       <button id="btnRefreshWorld" type="button" class="hud-btn map-sq-btn" title="刷新大地圖" aria-label="刷新大地圖">🔄</button>
       <button id="zoomIn" type="button" class="hud-btn map-sq-btn" title="放大" aria-label="放大">＋</button>

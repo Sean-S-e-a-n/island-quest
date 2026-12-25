@@ -81,7 +81,22 @@
       }
     });
 
-    // 右上地圖控制
+    // 右上地圖控制（含 2D / 2.5D / 3D 視角切換）
+    const syncModeBtns = () => {
+      const cur = App.getRenderMode ? App.getRenderMode() : "3d";
+      document.querySelectorAll("[data-rmode]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.rmode === cur);
+      });
+    };
+    document.querySelectorAll("[data-rmode]").forEach((btn) => {
+      btn.onclick = () => {
+        if (App.setRenderMode) App.setRenderMode(btn.dataset.rmode);
+        syncModeBtns();
+        App.sfx?.click?.();
+      };
+    });
+    syncModeBtns();
+
     bindClick("#goHome", () => { if (App.centerOnHome) App.centerOnHome(); });
     bindClick("#btnRefreshWorld", async () => {
       const btn = $("#btnRefreshWorld");
