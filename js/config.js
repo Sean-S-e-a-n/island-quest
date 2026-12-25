@@ -539,22 +539,64 @@ window.HexRealm = window.HexRealm || {};
     el.classList.toggle("online", !!online);
   };
 
+  let lastClickPt = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 };
+  let modalCloseTimer = null;
+  window.addEventListener("pointerdown", (e) => {
+    lastClickPt = { x: e.clientX, y: e.clientY };
+  }, { capture: true, passive: true });
+
   App.openModal = function (title, body, wide = false) {
     const dialog = App.$("#modalDialog");
     const content = App.$("#modalContent");
     const modal = App.$("#modal");
-    if (dialog) dialog.classList.toggle("wide", !!wide);
-    if (content) content.innerHTML = `<h2>${title}</h2>${body}`;
+    if (modalCloseTimer) {
+      clearTimeout(modalCloseTimer);
+      modalCloseTimer = null;
+    }
+    const isQuiz = String(body || "").includes("quiz-clean") || String(title || "").includes("答題");
+    const wasOpen = !!(modal && modal.classList.contains("show") && !modal.classList.contains("hidden"));
+
+    if (dialog) {
+      dialog.classList.toggle("wide", !!wide);
+      dialog.classList.toggle("quiz-mode", isQuiz);
+      if (!wasOpen) {
+        const dx = Math.max(-44, Math.min(44, (lastClickPt.x - window.innerWidth * 0.5) * 0.14));
+        const dy = Math.max(-36, Math.min(36, (lastClickPt.y - window.innerHeight * 0.5) * 0.14));
+        dialog.style.setProperty("--pop-x", `${dx.toFixed(1)}px`);
+        dialog.style.setProperty("--pop-y", `${(dy + 10).toFixed(1)}px`);
+      }
+    }
+    if (content) {
+      content.innerHTML = `<h2>${title}</h2>${body}`;
+      if (wasOpen) {
+        content.classList.remove("content-swap");
+        void content.offsetWidth;
+        content.classList.add("content-swap");
+      }
+    }
     if (modal) {
-      modal.classList.remove("hidden");
+      modal.classList.remove("closing", "hidden");
+      if (!wasOpen) {
+        modal.classList.remove("show");
+        void modal.offsetWidth;
+      }
       modal.classList.add("show");
     }
   };
 
   App.closeModal = function () {
     const modal = App.$("#modal");
-    if (modal) {
+    if (modal && modal.classList.contains("show")) {
       modal.classList.remove("show");
+      modal.classList.add("closing");
+      if (modalCloseTimer) clearTimeout(modalCloseTimer);
+      modalCloseTimer = setTimeout(() => {
+        modalCloseTimer = null;
+        modal.classList.remove("closing");
+        modal.classList.add("hidden");
+      }, 155);
+    } else if (modal) {
+      modal.classList.remove("show", "closing");
       modal.classList.add("hidden");
     }
     App.state.quiz = null;
