@@ -783,6 +783,132 @@ window.HexRealm = window.HexRealm || {};
     }
   }
 
+  /* -------------------- 士兵小隊繪製 (Polytopia 低多邊形風格) -------------------- */
+  const SQUAD_FORMATIONS = {
+    3: [
+      { x: 0, y: -5 },
+      { x: -9, y: 4 },
+      { x: 9, y: 4 }
+    ],
+    4: [
+      { x: -6, y: -5 },
+      { x: 6, y: -5 },
+      { x: -9, y: 5 },
+      { x: 9, y: 5 }
+    ],
+    5: [
+      { x: 0, y: -7 },
+      { x: -10, y: -1 },
+      { x: 10, y: -1 },
+      { x: -6, y: 7 },
+      { x: 6, y: 7 }
+    ]
+  };
+
+  function drawSoldierSquad(cx, cy, count, bannerColor, isEnemy, state, now) {
+    if (!count || count <= 0) return;
+
+    const squadSize = count >= 26 ? 5 : count >= 11 ? 4 : 3;
+    const formation = SQUAD_FORMATIONS[squadSize];
+    const dir = isEnemy ? -1 : 1;
+    const isCombat = state === "clashing" || state === "sieging";
+
+    ctx.save();
+    for (let i = 0; i < formation.length; i++) {
+      const off = formation[i];
+      let dx = 0;
+      let dy = 0;
+      if (state === "marching") {
+        dy = -Math.abs(Math.sin(now * 0.012 + i)) * 4;
+      } else if (isCombat) {
+        dx = Math.sin(now * 0.018 + i) * 4 * dir;
+      }
+
+      const wx = cx + off.x + dx;
+      const wy = cy + off.y + dy;
+      const groundY = cy + off.y + 5;
+
+      // 地面陰影橢圓
+      ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+      ctx.beginPath();
+      ctx.ellipse(wx, groundY, 4.4, 2.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 銀色長矛
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(wx + 2.5 * dir, wy + 3);
+      ctx.lineTo(wx + 6.5 * dir, wy - 10.5);
+      ctx.stroke();
+
+      // 矛尖
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(wx + 6.5 * dir, wy - 10.5, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 戰袍三角形（陣營色）
+      ctx.fillStyle = bannerColor;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy - 5.2);
+      ctx.lineTo(wx - 4.4, wy + 4.4);
+      ctx.lineTo(wx + 4.4, wy + 4.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // 銀色盾牌
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.ellipse(wx - 3.3 * dir, wy + 0.6, 2.3, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+
+      // 頭部（膚色）
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.arc(wx, wy - 7.2, 3.0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 頭盔上半圓
+      ctx.fillStyle = isEnemy ? "#64748b" : "#e2e8f0";
+      ctx.beginPath();
+      ctx.arc(wx, wy - 7.5, 3.1, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.7)";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+
+    // 兵力膠囊徽章
+    const label = (isEnemy ? "🛡️ " : "⚔️ ") + count;
+    ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+    const tw = ctx.measureText(label).width;
+    const pw = Math.max(32, tw + 10);
+    const ph = 15;
+    const badgeY = cy - 23;
+
+    drawRoundedRect(cx - pw * 0.5, badgeY - ph * 0.5, pw, ph, 7.5);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    ctx.fill();
+    ctx.strokeStyle = bannerColor;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, cx, badgeY + 0.5);
+    ctx.restore();
+  }
+
   /* -------------------- 特效系統 (requestAnimationFrame) -------------------- */
   function spawnSiegeEffect(type, fromQ, fromR, toQ, toR, text) {
     const from = hexToPixel(fromQ, fromR);
@@ -791,7 +917,8 @@ window.HexRealm = window.HexRealm || {};
       arrow: 420,
       strike: 620,
       float: 1150,
-      reinforce: 850
+      reinforce: 850,
+      clash: 500
     };
     effects.push({
       type,
@@ -877,6 +1004,62 @@ window.HexRealm = window.HexRealm || {};
           ctx.strokeText(ef.text, ef.to.x, ef.to.y - 14 - t * 34);
           ctx.fillStyle = "#6ee7b7";
           ctx.fillText(ef.text, ef.to.x, ef.to.y - 14 - t * 34);
+        }
+      } else if (ef.type === "clash") {
+        // 軍隊交鋒金白火花與快閃衝擊環（零 shadowBlur）
+        const mx = (ef.from.x + ef.to.x) * 0.5;
+        const my = (ef.from.y + ef.to.y) * 0.5;
+        const fade = 1 - t;
+
+        // 快閃衝擊環
+        const ringR = 5 + t * 24;
+        ctx.strokeStyle = `rgba(254, 240, 138, ${fade * 0.9})`;
+        ctx.lineWidth = 2.8 * fade;
+        ctx.beginPath();
+        ctx.arc(mx, my, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 交叉劍光閃爍（前半段）
+        if (t < 0.55) {
+          const cf = 1 - t / 0.55;
+          const len = 7 + t * 12;
+          ctx.lineCap = "round";
+          ctx.strokeStyle = `rgba(255, 255, 255, ${cf})`;
+          ctx.lineWidth = 2.4 * cf;
+          ctx.beginPath();
+          ctx.moveTo(mx - len, my - len);
+          ctx.lineTo(mx + len, my + len);
+          ctx.moveTo(mx + len, my - len);
+          ctx.lineTo(mx - len, my + len);
+          ctx.stroke();
+        }
+
+        // 6 道銳利放射火花
+        const rInner = 4 + t * 12;
+        const rOuter = 11 + t * 26;
+        ctx.lineCap = "round";
+        for (let k = 0; k < 6; k++) {
+          const ang = (k * Math.PI) / 3 + 0.35;
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+          const x0 = mx + ca * rInner;
+          const y0 = my + sa * rInner;
+          const x1 = mx + ca * rOuter;
+          const y1 = my + sa * rOuter;
+
+          ctx.strokeStyle = `rgba(250, 204, 21, ${fade})`;
+          ctx.lineWidth = 2.8 * fade;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(255, 255, 255, ${fade})`;
+          ctx.lineWidth = 1.3 * fade;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(mx + ca * (rInner + (rOuter - rInner) * 0.65), my + sa * (rInner + (rOuter - rInner) * 0.65));
+          ctx.stroke();
         }
       } else if (ef.type === "float") {
         const yOff = -16 - t * 42;
@@ -1152,8 +1335,8 @@ window.HexRealm = window.HexRealm || {};
       ctx.restore();
     }
 
-    // 3. 攻城血條、知識護盾環、脈動目標環與進攻士兵動畫
-    if (siege && siegeOverlays.length > 0) {
+    // 3. 攻城血條、知識護盾環、脈動目標環、行軍路線與雙方實體部隊
+    if (siege) {
       const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
       for (let i = 0; i < siegeOverlays.length; i++) {
         const ov = siegeOverlays[i];
@@ -1184,16 +1367,135 @@ window.HexRealm = window.HexRealm || {};
             : `rgba(239, 68, 68, ${0.65 + pulse * 0.35})`;
           ctx.lineWidth = 3.5;
           ctx.stroke();
-
-          // 揮舞進攻中的士兵圖示
-          const swing = Math.sin(now * 0.012) * 5;
-          ctx.font = "16px sans-serif";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText("⚔️", ov.x - 20 + swing, ov.y + 4);
-          ctx.fillText("⚔️", ov.x + 20 - swing, ov.y + 4);
           ctx.restore();
         }
+      }
+
+      const myKingdom = myId ? kingdoms[myId] : null;
+      const myBannerColor = (myKingdom && myKingdom.banner_color) || "#2563eb";
+      const defKingdom = siegeTargetOwner ? kingdoms[siegeTargetOwner] : null;
+      const defBannerColor = (defKingdom && defKingdom.banner_color) || "#ef4444";
+
+      const army = siege.army;
+      const enemy = siege.enemyArmy;
+      const hasEnemy = !!(enemy && enemy.soldiers > 0);
+
+      let ax = 0;
+      let ay = 0;
+      if (army) {
+        const tArmy = Math.min(1, Math.max(0, (now - (army.moveStart || 0)) / 850));
+        const aFrom = hexToPixel(
+          typeof army.fromQ === "number" ? army.fromQ : army.q,
+          typeof army.fromR === "number" ? army.fromR : army.r
+        );
+        const aTo = hexToPixel(army.q, army.r);
+        ax = aFrom.x + (aTo.x - aFrom.x) * tArmy;
+        ay = aFrom.y + (aTo.y - aFrom.y) * tArmy;
+
+        // 繪製戰術行軍虛線路徑與終點準星
+        if (Array.isArray(army.path) && army.path.length > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          let lastPos = null;
+          for (let p = 0; p < army.path.length; p++) {
+            const step = army.path[p];
+            lastPos = hexToPixel(step.q, step.r);
+            ctx.lineTo(lastPos.x, lastPos.y);
+          }
+
+          const dashOff = -((now * 0.025) % 12);
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.setLineDash([7, 5]);
+          ctx.lineDashOffset = dashOff;
+          ctx.strokeStyle = "rgba(245, 158, 11, 0.85)";
+          ctx.lineWidth = 4;
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          if (lastPos) {
+            ctx.setLineDash([]);
+            ctx.strokeStyle = "rgba(245, 158, 11, 0.95)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(lastPos.x, lastPos.y, 9, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(lastPos.x, lastPos.y, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(lastPos.x - 13, lastPos.y);
+            ctx.lineTo(lastPos.x - 6, lastPos.y);
+            ctx.moveTo(lastPos.x + 6, lastPos.y);
+            ctx.lineTo(lastPos.x + 13, lastPos.y);
+            ctx.moveTo(lastPos.x, lastPos.y - 13);
+            ctx.lineTo(lastPos.x, lastPos.y - 6);
+            ctx.moveTo(lastPos.x, lastPos.y + 6);
+            ctx.lineTo(lastPos.x, lastPos.y + 13);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      let ex = 0;
+      let ey = 0;
+      if (hasEnemy) {
+        const tEnemy = Math.min(1, Math.max(0, (now - (enemy.moveStart || 0)) / 850));
+        const eFrom = hexToPixel(
+          typeof enemy.fromQ === "number" ? enemy.fromQ : enemy.q,
+          typeof enemy.fromR === "number" ? enemy.fromR : enemy.r
+        );
+        const eTo = hexToPixel(enemy.q, enemy.r);
+        ex = eFrom.x + (eTo.x - eFrom.x) * tEnemy;
+        ey = eFrom.y + (eTo.y - eFrom.y) * tEnemy;
+      }
+
+      // 若雙方部隊同格或交鋒中，微調左右站位以便清晰並列
+      let drawAx = ax;
+      let drawEx = ex;
+      if (army && hasEnemy) {
+        const dx = ax - ex;
+        const dy = ay - ey;
+        const sharingOrClashing =
+          army.state === "clashing" ||
+          (army.q === enemy.q && army.r === enemy.r) ||
+          dx * dx + dy * dy < 625;
+        if (sharingOrClashing) {
+          drawAx -= 15;
+          drawEx += 15;
+        }
+      }
+
+      if (army) {
+        drawSoldierSquad(
+          drawAx,
+          ay,
+          Math.max(0, Math.round(siege.soldiersLeft || 0)),
+          myBannerColor,
+          false,
+          army.state,
+          now
+        );
+      }
+
+      if (hasEnemy) {
+        drawSoldierSquad(
+          drawEx,
+          ey,
+          Math.round(enemy.soldiers),
+          defBannerColor,
+          true,
+          army && army.state === "clashing" ? "clashing" : "marching",
+          now
+        );
       }
       // 不在 renderMap() 內重複排程，避免任何重入分裂；由 startSiege / spawnSiegeEffect 啟動單一迴圈
     }
