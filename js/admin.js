@@ -6,6 +6,8 @@
 (function (App) {
   const { $, esc, state } = App;
   let adminAccountsCache = [];
+  let selectedAccountIds = new Set();
+  let adminAccClassFilter = "all";
   let adminQuestionsCache = [];
   let adminQCategory = "all";
   let parsedImportData = null;
@@ -43,6 +45,8 @@
     try {
       const res = await App.api("admin_list_accounts");
       adminAccountsCache = res.accounts || [];
+      const validIds = new Set(adminAccountsCache.map((a) => a.id));
+      selectedAccountIds.forEach((id) => { if (!validIds.has(id) || id === state.playerId) selectedAccountIds.delete(id); });
       renderAdminAccounts();
     } catch (err) {
       $("#adminBody").innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
@@ -51,16 +55,30 @@
 
   function renderAdminAccounts(keyword = "") {
     const kw = keyword.trim().toLowerCase();
-    const filtered = adminAccountsCache.filter(
-      (a) =>
-        !kw ||
+    const classes = Array.from(new Set(adminAccountsCache.map((a) => (a.class_name || "").trim() || "未分班"))).sort();
+    if (adminAccClassFilter !== "all" && !classes.includes(adminAccClassFilter)) adminAccClassFilter = "all";
+
+    const filtered = adminAccountsCache.filter((a) => {
+      const cls = (a.class_name || "").trim() || "未分班";
+      if (adminAccClassFilter !== "all" && cls !== adminAccClassFilter) return false;
+      if (!kw) return true;
+      return (
         a.username.toLowerCase().includes(kw) ||
         (a.display_name || "").toLowerCase().includes(kw) ||
         (a.class_name || "").toLowerCase().includes(kw)
-    );
+      );
+    });
+
+    const selectableFiltered = filtered.filter((a) => a.id !== state.playerId);
+    const allFilteredSelected = selectableFiltered.length > 0 && selectableFiltered.every((a) => selectedAccountIds.has(a.id));
+
+    const classOpts = [`<option value="all" ${adminAccClassFilter === "all" ? "selected" : ""}>全部班級</option>`]
+      .concat(classes.map((c) => `<option value="${esc(c)}" ${adminAccClassFilter === c ? "selected" : ""}>${esc(c)}</option>`))
+      .join("");
 
     const rowsHtml = filtered.map((a) => {
       const isSelf = a.id === state.playerId;
+      const checked = !isSelf && selectedAccountIds.has(a.id);
       const pwdBadge = a.must_set_password
         ? `<span class="pill warn">⏳ 待首次設密碼</span>`
         : `<span class="pill ok">✅ 已設密碼</span>`;
@@ -72,6 +90,9 @@
       const territories = Number(a.territories ?? (k?.tiles ? Object.keys(k.tiles).length : 0));
       const trophies = Number(a.trophies ?? k?.trophies ?? 0);
       return `<tr>
+        <td style="text-align:center;width:36px">
+          <input type="checkbox" class="acc-chk" data-sel-acc="${a.id}" ${checked ? "checked" : ""} ${isSelf ? "disabled title='無法刪除自己的帳號'" : ""} style="width:16px;height:16px;cursor:${isSelf ? "not-allowed" : "pointer"}">
+        </td>
         <td><b>${esc(a.username)}</b>${isSelf ? " <small>(你)</small>" : ""}</td>
         <td>${esc(a.display_name || a.username)}<br><small style="color:#64748b">${esc(a.class_name || "未填班級")}</small></td>
         <td>${roleBadge}${statusBadge}</td>
@@ -88,28 +109,95 @@
       </tr>`;
     }).join("");
 
+    const selCount = selectedAccountIds.size;
+
     $("#adminBody").innerHTML = `
       <div class="admin-card">
        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
-        <h3 style="margin:0">使用者帳號清單（共 ${adminAccountsCache.length} 位）</h3>
+        <h3 style="margin:0">使用者帳號清單（共 ${adminAccountsCache.length} 位${filtered.length !== adminAccountsCache.length ? `，篩選 ${filtered.length} 位` : ""}）</h3>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-         <input id="accSearch" value="${esc(keyword)}" placeholder="搜尋帳號、姓名或班級…" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a;width:210px">
+         <select id="accClassFilter" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a">${classOpts}</select>
+         <input id="accSearch" value="${esc(keyword)}" placeholder="搜尋帳號、姓名或班級…" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a;width:185px">
+         <button class="danger sm-btn" id="btnBulkDeleteUsers" ${selCount === 0 ? "disabled" : ""}>🗑️ 批量刪除已選 (${selCount})</button>
          <button class="primary sm-btn" id="jumpAddUser">➕ 增加使用者</button>
          <button class="secondary sm-btn" id="jumpBulkUsers">📥 批量增加</button>
         </div>
        </div>
        <div class="table-wrap" style="max-height:420px">
         <table>
-         <thead><tr><th>帳號</th><th>姓名／班級</th><th>角色</th><th>密碼狀態</th><th>王國戰績</th><th>操作</th></tr></thead>
-         <tbody>${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:18px;color:#64748b">沒有符合的帳號</td></tr>`}</tbody>
+         <thead><tr>
+          <th style="text-align:center;width:36px"><input type="checkbox" id="accSelectAll" ${allFilteredSelected ? "checked" : ""} ${selectableFiltered.length === 0 ? "disabled" : ""} title="全選／取消全選目前清單" style="width:16px;height:16px;cursor:pointer"></th>
+          <th>帳號</th><th>姓名／班級</th><th>角色</th><th>密碼狀態</th><th>王國戰績</th><th>操作</th>
+         </tr></thead>
+         <tbody>${rowsHtml || `<tr><td colspan="7" style="text-align:center;padding:18px;color:#64748b">沒有符合的帳號</td></tr>`}</tbody>
         </table>
        </div>
       </div>
     `;
 
+    const syncBulkBtn = () => {
+      const btn = $("#btnBulkDeleteUsers");
+      if (btn) {
+        btn.textContent = `🗑️ 批量刪除已選 (${selectedAccountIds.size})`;
+        btn.disabled = selectedAccountIds.size === 0;
+      }
+      const master = $("#accSelectAll");
+      if (master) {
+        master.checked = selectableFiltered.length > 0 && selectableFiltered.every((a) => selectedAccountIds.has(a.id));
+      }
+    };
+
+    $("#accClassFilter").onchange = (e) => {
+      adminAccClassFilter = e.target.value;
+      renderAdminAccounts($("#accSearch").value);
+    };
     $("#accSearch").oninput = (e) => renderAdminAccounts(e.target.value);
     $("#jumpAddUser").onclick = () => App.openAdminPanel("add_user");
     $("#jumpBulkUsers").onclick = () => App.openAdminPanel("bulk_users");
+
+    $("#accSelectAll").onchange = (e) => {
+      const checked = e.target.checked;
+      selectableFiltered.forEach((a) => {
+        if (checked) selectedAccountIds.add(a.id);
+        else selectedAccountIds.delete(a.id);
+      });
+      document.querySelectorAll("[data-sel-acc]").forEach((cb) => {
+        if (!cb.disabled) cb.checked = checked;
+      });
+      syncBulkBtn();
+    };
+
+    document.querySelectorAll("[data-sel-acc]").forEach((cb) => {
+      cb.onchange = () => {
+        const id = cb.dataset.selAcc;
+        if (cb.checked) selectedAccountIds.add(id);
+        else selectedAccountIds.delete(id);
+        syncBulkBtn();
+      };
+    });
+
+    $("#btnBulkDeleteUsers").onclick = async () => {
+      const ids = Array.from(selectedAccountIds).filter((id) => id !== state.playerId);
+      if (ids.length === 0) return;
+      const names = adminAccountsCache
+        .filter((a) => ids.includes(a.id))
+        .map((a) => a.username);
+      const preview = names.slice(0, 8).join("、") + (names.length > 8 ? `…等共 ${names.length} 位` : "");
+      if (!confirm(`⚠️ 確定要永久刪除已勾選的 ${ids.length} 位使用者（含其王國與登入資料）嗎？\n\n帳號：${preview}\n\n此操作無法復原！`)) return;
+      const btn = $("#btnBulkDeleteUsers");
+      btn.disabled = true;
+      btn.textContent = "刪除中…";
+      try {
+        const res = await App.api("admin_bulk_delete_accounts", { account_ids: ids });
+        selectedAccountIds.clear();
+        alert(`✅ 已成功批量刪除 ${res.deleted_count} 位使用者！`);
+        await loadAdminAccounts();
+        if (App.loadWorldKingdoms) App.loadWorldKingdoms().catch(() => {});
+      } catch (err) {
+        alert(err.message);
+        syncBulkBtn();
+      }
+    };
 
     document.querySelectorAll("[data-act]").forEach((btn) => {
       btn.onclick = async () => {
@@ -133,6 +221,7 @@
           } else if (act === "del") {
             if (!confirm(`確定要永久刪除帳號「${user}」嗎？`)) return;
             await App.api("admin_delete_account", { account_id: id });
+            selectedAccountIds.delete(id);
             await loadAdminAccounts();
           }
         } catch (err) {
