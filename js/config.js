@@ -42,7 +42,12 @@ window.HexRealm = window.HexRealm || {};
     MAX_CUSTOM_GUILDS: 3,
     GUILD_CREATE_COST: 200,
     RECRUIT_FOOD: 12,
-    RECRUIT_GOLD: 8
+    RECRUIT_GOLD: 8,
+    QUIZ_SPEEDUP_SEC: 180,
+    BUILD_TIME_SEC: 120,
+    EXPAND_TIME_SEC: 180,
+    UPGRADE_TIME_SEC: { 2: 360, 3: 720 },
+    CAPITAL_UPGRADE_TIME_SEC: { 2: 540, 3: 900 }
   };
 
   App.FACILITIES = {
@@ -186,6 +191,84 @@ window.HexRealm = window.HexRealm || {};
       return { gold: Math.floor(g * 0.5), food: Math.floor(f * 0.5) };
     }
     return { gold: g, food: f };
+  };
+
+  App.formatDuration = (sec, shortMin = false) => {
+    const s = Math.max(0, Math.ceil(Number(sec) || 0));
+    if (shortMin && s >= 60 && s % 60 === 0) {
+      return `${Math.round(s / 60)} 分`;
+    }
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  };
+
+  App.getTileBusyRemaining = (tile) => {
+    if (!tile || !tile.busy_until) return 0;
+    const ms = Date.parse(tile.busy_until) - Date.now();
+    return ms > 0 ? Math.ceil(ms / 1000) : 0;
+  };
+
+  App.getUpgradeDurationSec = (type, nextLv) => {
+    const map = type === "capital"
+      ? App.CONFIG.CAPITAL_UPGRADE_TIME_SEC
+      : App.CONFIG.UPGRADE_TIME_SEC;
+    return Number((map && map[nextLv]) || 360);
+  };
+
+  App.getFacilityStatRows = (type, lv, terrain) => {
+    const curLv = Math.max(1, Math.min(3, Number(lv) || 1));
+    if (curLv >= 3) return [];
+    const nextLv = curLv + 1;
+    const f = App.FACILITIES[type];
+    if (!f) return [];
+    const hp = Array.isArray(f.hp) ? f.hp : [0, 100, 150, 220];
+
+    switch (type) {
+      case "capital":
+        return [
+          { label: "👥 人口上限", cur: `+${20 * curLv}`, next: `+${20 * nextLv}`, unit: "" },
+          { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" },
+          { label: "📦 倉儲", cur: `+${300 * curLv}`, next: `+${300 * nextLv}`, unit: "" }
+        ];
+      case "house":
+        return [
+          { label: "👥 人口上限", cur: `+${15 * curLv}`, next: `+${15 * nextLv}`, unit: "" },
+          { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
+        ];
+      case "farm": {
+        const rate = terrain === "wheat" ? 28 : 20;
+        return [
+          { label: "🌾 產糧/時", cur: `+${rate * curLv}`, next: `+${rate * nextLv}`, unit: "/h" },
+          { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
+        ];
+      }
+      case "mine": {
+        const rate = terrain === "gold_vein" ? 25 : 18;
+        return [
+          { label: "🪙 產金/時", cur: `+${rate * curLv}`, next: `+${rate * nextLv}`, unit: "/h" },
+          { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
+        ];
+      }
+      case "barracks":
+        return [
+          { label: "⚔️ 答題徵兵", cur: `+${3 * curLv}兵/題`, next: `+${3 * nextLv}兵/題`, unit: "" },
+          { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
+        ];
+      case "wall":
+        return [
+          { label: "🛡️ 城牆耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
+        ];
+      case "tower": {
+        const dmg = Array.isArray(f.dmg) ? f.dmg : [0, 3, 5, 7];
+        return [
+          { label: "🏹 箭塔傷害", cur: String(dmg[curLv]), next: String(dmg[nextLv]), unit: "傷" },
+          { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
+        ];
+      }
+      default:
+        return [];
+    }
   };
 
   App.computeKingdomStats = (kingdom) => {

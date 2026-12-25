@@ -156,10 +156,78 @@
     }
   };
 
+  let syncingBusyTiles = false;
+  let lastBusySyncAt = 0;
+
+  function getBusyActionLabel(tile) {
+    const action = tile?.busy_action || "";
+    if (action === "expand") return "🌱 開墾領土中";
+    if (action === "build") {
+      const targetType = tile.busy_type || tile.pending_type || tile.type;
+      const cfg = getFacilityCfg(targetType);
+      return `🔨 建造「${cfg.name}」中`;
+    }
+    if (action === "upgrade") {
+      const cfg = getFacilityCfg(tile.type);
+      const nextLv = Number(tile.busy_target_lv || tile.target_lv || (Number(tile.lv || 1) + 1));
+      return `⬆️ 升級「${cfg.name}」→ Lv.${nextLv}`;
+    }
+    if (!tile?.type || tile.type === "empty") return "🌱 開墾領土中";
+    return `🔨 施工「${getFacilityCfg(tile.type).name}」中`;
+  }
+
   App.tickResources = function () {
     if (!state.playerId || !state.kingdom) return;
     App.updateHUD();
     if (state.siege) updateSiegeBar();
+
+    const tiles = state.kingdom.tiles || {};
+    let hasActiveBusy = false;
+    let hasExpiredBusy = false;
+    const now = Date.now();
+
+    for (const tk in tiles) {
+      if (!Object.prototype.hasOwnProperty.call(tiles, tk)) continue;
+      const t = tiles[tk];
+      if (!t || !t.busy_until) continue;
+      const ms = Date.parse(t.busy_until) - now;
+      if (ms > 0) hasActiveBusy = true;
+      else hasExpiredBusy = true;
+    }
+
+    const countdownEl = $("#tileCountdown");
+    if (countdownEl && state.selected) {
+      const selKey = countdownEl.dataset.tileKey || App.tileKey(state.selected.q, state.selected.r);
+      const selTile = tiles[selKey];
+      const remSec = App.getTileBusyRemaining(selTile);
+      countdownEl.textContent = App.formatDuration(remSec);
+      const spBtn = $("#actSpeedupTile");
+      if (spBtn && remSec > 0) {
+        const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
+        spBtn.textContent = `⚡ 答題加速完工（需 ${qNeed} 題 · 每題省 3 分）`;
+      }
+    }
+
+    if (hasActiveBusy && App.renderMap && !state.siege) {
+      App.renderMap();
+    }
+
+    if (hasExpiredBusy && !syncingBusyTiles && (now - lastBusySyncAt > 3000)) {
+      syncingBusyTiles = true;
+      lastBusySyncAt = now;
+      App.api("sync_kingdom")
+        .then((res) => {
+          applyKingdomUpdate(res);
+          const card = $("#sectorCard");
+          if (state.selected && card && !card.classList.contains("hidden")) {
+            App.openTileCard(state.selected.q, state.selected.r);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          syncingBusyTiles = false;
+        });
+    }
   };
 
   App.handleClaimSync = async function () {
@@ -225,6 +293,7 @@
       const fCfg = getFacilityCfg(type);
       const hp = Number(tile.hp || getFacilityHp(type, lv));
       const stats = App.computeKingdomStats(state.kingdom);
+      const remSec = App.getTileBusyRemaining(tile);
 
       let prodText = "";
       if (type === "farm") {
@@ -243,19 +312,20 @@
         prodText = `高耐久防線`;
       }
 
+      const buildMin = Math.round((CONFIG.BUILD_TIME_SEC || 120) / 60);
       const BUILD_TAGS = {
         house: "人口 +15",
         farm: terrain === "wheat" ? "糧 +28/h" : "糧 +20/h",
         mine: terrain === "gold_vein" ? "金 +25/h" : "金 +18/h",
         barracks: "徵兵 +3/題",
-        wall: "耐久 180",
+        wall: `耐久 ${getFacilityHp("wall", 1)}`,
         tower: "射程 2格"
       };
 
       let bodyHtml = `
         <div class="sector-head">
           <h3>${fCfg.icon} ${esc(fCfg.name)}${type !== "empty" ? ` <small>Lv.${lv}</small>` : ""} <small>(${q}, ${r})</small></h3>
-          <span class="pill ok">我的領地</span>
+          <span class="pill ${remSec > 0 ? "warn" : "ok"}">${remSec > 0 ? "⏳ 施工中" : "我的領地"}</span>
         </div>
         <div class="sector-meta">
           <span class="pill student">${tCfg.icon} ${esc(tCfg.name)}</span>
@@ -264,7 +334,18 @@
         </div>
       `;
 
-      if (type === "empty") {
+      if (remSec > 0) {
+        const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
+        bodyHtml += `
+          <div class="busy-box">
+            <div class="busy-row">
+              <span class="busy-label">${esc(getBusyActionLabel(tile))}</span>
+              <b id="tileCountdown" class="busy-timer" data-tile-key="${esc(tk)}">${App.formatDuration(remSec)}</b>
+            </div>
+            <button type="button" class="primary busy-cta" id="actSpeedupTile">⚡ 答題加速完工（需 ${qNeed} 題 · 每題省 3 分）</button>
+          </div>
+        `;
+      } else if (type === "empty") {
         const cards = BUILDABLE_TYPES.map((bType) => {
           const b = getFacilityCfg(bType);
           const tag = BUILD_TAGS[bType] || "";
@@ -272,7 +353,7 @@
             <button type="button" class="facility-btn" data-build-type="${bType}">
               <div class="fac-top"><span>${b.icon}</span><b>${esc(b.name)}</b></div>
               ${tag ? `<div class="fac-tag">${esc(tag)}</div>` : ""}
-              <div class="fac-cost">🌾${b.food || 0} 🪙${b.gold || 0}</div>
+              <div class="fac-cost">🌾${b.food || 0} 🪙${b.gold || 0} · ⏱️${buildMin}分</div>
             </button>
           `;
         }).join("");
@@ -280,8 +361,33 @@
       } else {
         let actionsHtml = "";
         if (lv < (fCfg.maxLv || 3)) {
-          const upCost = App.getUpgradeCost(type, lv + 1);
-          actionsHtml += `<button type="button" class="primary" id="actUpgradeTile">⬆️ 答題升級 Lv.${lv + 1} · 🌾${upCost.food} 🪙${upCost.gold}</button>`;
+          const nextLv = lv + 1;
+          const upCost = App.getUpgradeCost(type, nextLv);
+          const durSec = App.getUpgradeDurationSec(type, nextLv);
+          const durMin = Math.round(durSec / 60);
+          const qEst = Math.max(1, Math.ceil(durSec / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
+          const statRows = App.getFacilityStatRows(type, lv, terrain);
+          const diffRowsHtml = statRows.map((row) => {
+            const unitSuffix = row.unit ? ` ${esc(row.unit)}` : "";
+            return `
+              <div class="diff-row">
+                <span class="diff-label">${esc(row.label)}</span>
+                <span class="diff-val"><span>${esc(row.cur)}${unitSuffix}</span> <span class="diff-arrow">→</span> <b class="diff-up">${esc(row.next)}${unitSuffix}</b></span>
+              </div>
+            `;
+          }).join("");
+
+          bodyHtml += `
+            <div class="upgrade-diff">
+              <div class="upgrade-diff-head">
+                <b>升級至 Lv.${nextLv}</b>
+                <span class="upgrade-diff-cost">🌾 ${upCost.food}  🪙 ${upCost.gold}</span>
+              </div>
+              <div class="upgrade-diff-time">⏱️ ${durMin} 分（或答 ${qEst} 題加速）</div>
+              <div class="upgrade-diff-rows">${diffRowsHtml}</div>
+            </div>
+          `;
+          actionsHtml += `<button type="button" class="primary" id="actUpgradeTile">⬆️ 開始升級 Lv.${nextLv}（${durMin} 分）</button>`;
         } else {
           actionsHtml += `<button type="button" class="secondary" disabled>✨ 已滿級 Lv.3</button>`;
         }
@@ -297,11 +403,13 @@
       $("#sectorCardBody").innerHTML = bodyHtml;
       $("#sectorCard").classList.remove("hidden");
 
+      const spBtn = $("#actSpeedupTile");
+      if (spBtn) spBtn.onclick = () => App.openSpeedupQuizModal(q, r, tile);
       document.querySelectorAll("[data-build-type]").forEach((btn) => {
-        btn.onclick = () => handleBuildTile(q, r, btn.dataset.buildType);
+        btn.onclick = () => handleBuildTile(q, r, btn.dataset.buildType, btn);
       });
       const upBtn = $("#actUpgradeTile");
-      if (upBtn) upBtn.onclick = () => handleUpgradeTile(q, r);
+      if (upBtn) upBtn.onclick = () => handleUpgradeTile(q, r, upBtn);
       const demBtn = $("#actDemolishTile");
       if (demBtn) demBtn.onclick = () => handleDemolishTile(q, r);
       const barRecBtn = $("#actBarracksQuizRecruit");
@@ -315,6 +423,7 @@
       const adjacent = !isWater && App.isAdjacentToMyKingdom(q, r);
       const tileCount = Object.keys(state.kingdom?.tiles || {}).length;
       const cost = App.getExpandCost(tileCount, false);
+      const expMin = Math.round((CONFIG.EXPAND_TIME_SEC || 180) / 60);
 
       let actionsHtml = "";
       if (isWater) {
@@ -322,7 +431,7 @@
       } else if (!adjacent) {
         actionsHtml = `<button type="button" class="secondary" disabled>🔒 需相鄰己方領地</button>`;
       } else {
-        actionsHtml = `<button type="button" class="primary" id="actExpandQuiz">📚 答題擴張 · 🌾${cost.food} 🪙${cost.gold}</button>`;
+        actionsHtml = `<button type="button" class="primary" id="actExpandQuiz">🌱 開始擴張（${expMin} 分 · 🌾${cost.food} 🪙${cost.gold}）</button>`;
       }
 
       $("#sectorCardBody").innerHTML = `
@@ -335,7 +444,7 @@
       $("#sectorCard").classList.remove("hidden");
 
       const quizBtn = $("#actExpandQuiz");
-      if (quizBtn) quizBtn.onclick = () => handleExpandTile(q, r);
+      if (quizBtn) quizBtn.onclick = () => handleExpandTile(q, r, quizBtn);
       return;
     }
 
@@ -383,8 +492,10 @@
     else App.openTileCard(cellOrQ, r);
   };
 
-  /* -------------------- 單題純淨動工關卡 (runActionQuiz) -------------------- */
-  async function runActionQuiz(actionTitle, actionSummary, onSuccess) {
+  /* -------------------- 答題加速完工 (openSpeedupQuizModal) -------------------- */
+  App.openSpeedupQuizModal = async function (q, r, initialTile) {
+    const tk = App.tileKey(q, r);
+    const getLiveTile = () => (state.kingdom?.tiles || {})[tk] || initialTile || {};
     let autoCloseTimer = null;
     const clearAutoClose = () => {
       if (autoCloseTimer) {
@@ -393,111 +504,171 @@
       }
     };
 
-    async function loadOneQuestion() {
+    const session = {
+      questions: [],
+      index: 0,
+      answered: false,
+      onClose: clearAutoClose
+    };
+    state.quiz = session;
+
+    async function loadBatch() {
       clearAutoClose();
-      App.openModal(actionTitle, `<div class="quiz-clean"><p class="info-text">正在抽取題目…</p></div>`);
-      state.quiz = { onClose: clearAutoClose };
+      const liveTile = getLiveTile();
+      const remSec = App.getTileBusyRemaining(liveTile);
+      if (remSec <= 0) {
+        App.closeModal();
+        App.openTileCard(q, r);
+        return;
+      }
+      const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
+      const fetchCount = Math.min(5, qNeed);
+      App.openModal("⚡ 答題加速完工", `<div class="quiz-clean"><p class="info-text">正在準備加速題目…</p></div>`);
+      state.quiz = session;
       try {
-        const res = await App.api("get_questions", { category: state.category || "all", count: 1 });
+        const res = await App.api("get_questions", { category: state.category || "all", count: fetchCount });
         if (Array.isArray(res.categories)) state.categories = res.categories;
-        const item = (res.questions || [])[0];
-        if (!item) throw new Error("目前題庫尚無題目，請切換分類或請管理員匯入題庫。");
-
-        const letters = "ＡＢＣＤＥＦ";
-        const optsHtml = (item.options || []).map((opt, idx) =>
-          `<button type="button" class="quiz-opt" data-aq-opt="${idx}">${letters[idx] || idx + 1}． ${esc(opt)}</button>`
-        ).join("");
-
-        App.openModal(actionTitle, `
-          <div class="quiz-clean">
-            <div class="quiz-meta">
-              <span>${esc(actionSummary)}</span>
-              <span>分類：<b>${esc(item.category || "一般")}</b></span>
-            </div>
-            <div class="quiz-question">${esc(item.question)}</div>
-            <div class="quiz-options">${optsHtml}</div>
-            <div id="aqFeedback" style="font-weight:800;margin-top:10px"></div>
-            <div id="aqExplain" class="quiz-explain" style="display:none"></div>
-            <div id="aqActions" style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"></div>
-          </div>
-        `);
-        state.quiz = { onClose: clearAutoClose };
-
-        let answered = false;
-        document.querySelectorAll("[data-aq-opt]").forEach((btn) => {
-          btn.onclick = async () => {
-            if (answered) return;
-            answered = true;
-            const pick = Number(btn.dataset.aqOpt);
-            const correct = Number(item.correct_index);
-            const good = pick === correct;
-
-            document.querySelectorAll("[data-aq-opt]").forEach((b, i) => {
-              b.disabled = true;
-              if (i === correct) b.classList.add("correct");
-              if (i === pick && !good) b.classList.add("wrong");
-            });
-
-            if (item.explanation) {
-              const exEl = $("#aqExplain");
-              if (exEl) {
-                exEl.textContent = `解析：${item.explanation}`;
-                exEl.style.display = "block";
-              }
-            }
-
-            const fb = $("#aqFeedback");
-            const act = $("#aqActions");
-
-            if (good) {
-              fb.style.color = "#16a34a";
-              fb.textContent = "✓ 答對了！正在執行施工…";
-              try {
-                await onSuccess();
-                fb.textContent = "✓ 答對了！施工完成！";
-                act.innerHTML = `<button type="button" class="primary" id="aqDone">完成</button>`;
-                const doneBtn = $("#aqDone");
-                if (doneBtn) {
-                  doneBtn.onclick = () => {
-                    clearAutoClose();
-                    App.closeModal();
-                  };
-                }
-                autoCloseTimer = setTimeout(() => {
-                  autoCloseTimer = null;
-                  App.closeModal();
-                }, 1200);
-              } catch (err) {
-                fb.style.color = "#dc2626";
-                fb.textContent = err.message || "執行失敗";
-                act.innerHTML = `<button type="button" class="secondary" id="aqClose">關閉</button>`;
-                const cBtn = $("#aqClose");
-                if (cBtn) cBtn.onclick = () => App.closeModal();
-              }
-            } else {
-              fb.style.color = "#dc2626";
-              fb.textContent = "✕ 答錯了（未扣除任何資源），請看解析後換一題再試！";
-              act.innerHTML = `
-                <button type="button" class="secondary" id="aqCancel">取消</button>
-                <button type="button" class="primary" id="aqRetry">🔄 換一題重試</button>
-              `;
-              const cancelBtn = $("#aqCancel");
-              if (cancelBtn) cancelBtn.onclick = () => App.closeModal();
-              const retryBtn = $("#aqRetry");
-              if (retryBtn) retryBtn.onclick = () => loadOneQuestion();
-            }
-          };
-        });
+        session.questions = res.questions || [];
+        session.index = 0;
+        session.answered = false;
+        if (!session.questions.length) {
+          App.openModal("⚡ 答題加速完工", `<p class="info-text">目前此分類尚無題目，請切換分類或請管理員匯入題庫。</p><button type="button" class="primary" onclick="HexRealm.closeModal()">關閉</button>`);
+          return;
+        }
+        renderQuestion();
       } catch (err) {
-        App.openModal("無法抽取題目", `<p class="info-text">${esc(err.message)}</p><button type="button" class="primary" onclick="HexRealm.closeModal()">關閉</button>`);
+        App.openModal("無法載入題目", `<p class="info-text">${esc(err.message)}</p><button type="button" class="primary" onclick="HexRealm.closeModal()">關閉</button>`);
       }
     }
 
-    await loadOneQuestion();
-  }
+    function renderQuestion() {
+      const liveTile = getLiveTile();
+      const remSec = App.getTileBusyRemaining(liveTile);
+      const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
+      const item = session.questions[session.index];
+      session.answered = false;
+
+      const letters = "ＡＢＣＤＥＦ";
+      const optsHtml = (item.options || []).map((opt, idx) =>
+        `<button type="button" class="quiz-opt" data-sp-opt="${idx}">${letters[idx] || idx + 1}． ${esc(opt)}</button>`
+      ).join("");
+
+      App.openModal("⚡ 答題加速完工", `
+        <div class="quiz-clean">
+          <div class="quiz-meta">
+            <span>${esc(getBusyActionLabel(liveTile))}</span>
+            <span id="spRemMeta">剩餘 <b>${App.formatDuration(remSec)}</b> · 需 <b>${qNeed}</b> 題</span>
+          </div>
+          <div style="font-size:13px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-weight:600">
+            每答對 1 題立即縮短 <b>3 分鐘</b> 施工時間（答錯零懲罰）
+          </div>
+          <div class="quiz-question">${esc(item.question)}</div>
+          <div class="quiz-options">${optsHtml}</div>
+          <div id="spFeedback" style="font-weight:800;margin-top:10px"></div>
+          <div id="spExplain" class="quiz-explain" style="display:none"></div>
+          <div id="spActions" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px">
+            <button type="button" class="secondary" id="spClose">稍後再答</button>
+            <button type="button" class="primary" id="spNext" style="display:none">下一題加速 →</button>
+          </div>
+        </div>
+      `);
+      state.quiz = session;
+
+      const closeBtn = $("#spClose");
+      if (closeBtn) closeBtn.onclick = () => { clearAutoClose(); App.closeModal(); };
+
+      const nextBtn = $("#spNext");
+      if (nextBtn) {
+        nextBtn.onclick = () => {
+          if (session.index + 1 < session.questions.length) {
+            session.index++;
+            renderQuestion();
+          } else {
+            loadBatch();
+          }
+        };
+      }
+
+      document.querySelectorAll("[data-sp-opt]").forEach((btn) => {
+        btn.onclick = async () => {
+          if (session.answered) return;
+          session.answered = true;
+          const pick = Number(btn.dataset.spOpt);
+          const correct = Number(item.correct_index);
+          const good = pick === correct;
+
+          document.querySelectorAll("[data-sp-opt]").forEach((b, i) => {
+            b.disabled = true;
+            if (i === correct) b.classList.add("correct");
+            if (i === pick && !good) b.classList.add("wrong");
+          });
+
+          if (item.explanation) {
+            const exEl = $("#spExplain");
+            if (exEl) {
+              exEl.textContent = `解析：${item.explanation}`;
+              exEl.style.display = "block";
+            }
+          }
+
+          const fb = $("#spFeedback");
+          if (good) {
+            fb.style.color = "#16a34a";
+            fb.textContent = "✓ 答對了！正在套用 -3 分鐘加速…";
+            try {
+              const res = await App.api("speedup_tile", { q, r, tile_key: tk, correct_count: 1 });
+              applyKingdomUpdate(res);
+              const updatedTile = getLiveTile();
+              const newRem = App.getTileBusyRemaining(updatedTile);
+              const done = Boolean(res.completed || newRem <= 0);
+
+              if (done) {
+                const metaEl = $("#spRemMeta");
+                if (metaEl) metaEl.innerHTML = `<b style="color:#16a34a">🎉 施工完成！</b>`;
+                fb.textContent = "🎉 施工完成！設施已立即啟用！";
+                if (closeBtn) closeBtn.style.display = "none";
+                if (nextBtn) {
+                  nextBtn.textContent = "完成";
+                  nextBtn.style.display = "inline-flex";
+                  nextBtn.onclick = () => {
+                    clearAutoClose();
+                    App.closeModal();
+                    App.openTileCard(q, r);
+                  };
+                }
+                App.openTileCard(q, r);
+                if (App.renderMap) App.renderMap();
+                autoCloseTimer = setTimeout(() => {
+                  autoCloseTimer = null;
+                  App.closeModal();
+                  App.openTileCard(q, r);
+                }, 1100);
+              } else {
+                const newQNeed = Math.max(1, Math.ceil(newRem / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
+                const metaEl = $("#spRemMeta");
+                if (metaEl) metaEl.innerHTML = `剩餘 <b>${App.formatDuration(newRem)}</b> · 需 <b>${newQNeed}</b> 題`;
+                fb.textContent = `⚡ 加速成功！剩餘時間 -3 分鐘（目前剩餘 ${App.formatDuration(newRem)}）`;
+                App.openTileCard(q, r);
+                if (nextBtn) nextBtn.style.display = "inline-flex";
+              }
+            } catch (err) {
+              fb.style.color = "#dc2626";
+              fb.textContent = err.message || "加速失敗";
+            }
+          } else {
+            fb.style.color = "#64748b";
+            fb.textContent = "未答對（零懲罰），看完解析後可繼續答下一題。";
+            if (nextBtn) nextBtn.style.display = "inline-flex";
+          }
+        };
+      });
+    }
+
+    await loadBatch();
+  };
 
   /* -------------------- 建設 / 升級 / 拆除 / 擴張 / 答題徵兵 API -------------------- */
-  function handleBuildTile(q, r, type) {
+  async function handleBuildTile(q, r, type, btnEl) {
     const fCfg = getFacilityCfg(type);
     const needFood = Number(fCfg.food || 0);
     const needGold = Number(fCfg.gold || 0);
@@ -506,18 +677,18 @@
       alert(`資源不足！建造 ${fCfg.name} 需要 🌾${needFood} 糧食、🪙${needGold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
-    runActionQuiz(
-      "📚 答題動工建造",
-      `建造 ${fCfg.icon} ${fCfg.name}（座標 ${q}, ${r}｜消耗 🌾${needFood} 🪙${needGold}）`,
-      async () => {
-        const res = await App.api("build_facility", { q, r, tile_key: App.tileKey(q, r), type });
-        applyKingdomUpdate(res);
-        App.openTileCard(q, r);
-      }
-    );
+    if (btnEl) btnEl.disabled = true;
+    try {
+      const res = await App.api("build_facility", { q, r, tile_key: App.tileKey(q, r), type });
+      applyKingdomUpdate(res);
+      App.openTileCard(q, r);
+    } catch (err) {
+      alert(err.message);
+      if (btnEl) btnEl.disabled = false;
+    }
   }
 
-  function handleUpgradeTile(q, r) {
+  async function handleUpgradeTile(q, r, btnEl) {
     const tk = App.tileKey(q, r);
     const tile = (state.kingdom?.tiles || {})[tk];
     if (!tile || !tile.type || tile.type === "empty") return;
@@ -530,15 +701,15 @@
       alert(`資源不足！升級 ${fCfg.name} 至 Lv.${nextLv} 需要 🌾${upCost.food} 糧食、🪙${upCost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
-    runActionQuiz(
-      "📚 答題升級設施",
-      `升級 ${fCfg.icon} ${fCfg.name} 至 Lv.${nextLv}（消耗 🌾${upCost.food} 🪙${upCost.gold}）`,
-      async () => {
-        const res = await App.api("upgrade_facility", { q, r, tile_key: tk });
-        applyKingdomUpdate(res);
-        App.openTileCard(q, r);
-      }
-    );
+    if (btnEl) btnEl.disabled = true;
+    try {
+      const res = await App.api("upgrade_facility", { q, r, tile_key: tk });
+      applyKingdomUpdate(res);
+      App.openTileCard(q, r);
+    } catch (err) {
+      alert(err.message);
+      if (btnEl) btnEl.disabled = false;
+    }
   }
 
   async function handleDemolishTile(q, r) {
@@ -552,7 +723,7 @@
     }
   }
 
-  function handleExpandTile(q, r) {
+  async function handleExpandTile(q, r, btnEl) {
     const tileCount = Object.keys(state.kingdom?.tiles || {}).length;
     const cost = App.getExpandCost(tileCount, false);
     const cur = App.getDisplayResources(state.kingdom);
@@ -560,15 +731,15 @@
       alert(`資源不足！擴張國土需要 🌾${cost.food} 糧食、🪙${cost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
-    runActionQuiz(
-      "📚 答題擴張國土",
-      `擴張無主領地 (${q}, ${r})（消耗 🌾${cost.food} 🪙${cost.gold}）`,
-      async () => {
-        const res = await App.api("expand_tile", { q, r, tile_key: App.tileKey(q, r), quiz_discount: false });
-        applyKingdomUpdate(res);
-        App.openTileCard(q, r);
-      }
-    );
+    if (btnEl) btnEl.disabled = true;
+    try {
+      const res = await App.api("expand_tile", { q, r, tile_key: App.tileKey(q, r), quiz_discount: false });
+      applyKingdomUpdate(res);
+      App.openTileCard(q, r);
+    } catch (err) {
+      alert(err.message);
+      if (btnEl) btnEl.disabled = false;
+    }
   }
 
   App.openRecruitQuickModal = function () {
@@ -837,13 +1008,23 @@
     const prog = $("#siegeProgressText");
     const boostBtn = $("#btnSiegeQuizBoost");
     const isClashing = !!(s.army && s.army.state === "clashing" && s.enemyArmy && s.enemyArmy.soldiers > 0);
+    const isSiegingTile = !!(s.activeTarget && typeof s.tileHp[s.activeTarget.key] === "number" && !s.broken.has(s.activeTarget.key));
     const isShielded = !!(s.activeTarget && s.shieldActive && s.shieldActive[s.activeTarget.key]);
-    if (boostBtn) boostBtn.classList.toggle("pulse-cta", isShielded || isClashing);
+    if (boostBtn) {
+      boostBtn.classList.toggle("pulse-cta", isShielded || isClashing);
+      if (isSiegingTile && !isClashing) {
+        const curHp = Math.max(0, Number(s.tileHp[s.activeTarget.key] || 0));
+        const qEst = Math.max(1, Math.ceil(curHp / 105));
+        boostBtn.textContent = `⚡ 答題破盾 (${qEst}題)`;
+      } else {
+        boostBtn.textContent = "⚡ 答題衝鋒";
+      }
+    }
 
     if (prog) {
       if (isClashing) {
         prog.textContent = `⚔️ 交戰 ${Math.max(0, Math.round(s.soldiersLeft))} vs ${Math.max(0, Math.round(s.enemyArmy.soldiers))}`;
-      } else if (s.activeTarget && typeof s.tileHp[s.activeTarget.key] === "number" && !s.broken.has(s.activeTarget.key)) {
+      } else if (isSiegingTile) {
         const key = s.activeTarget.key;
         if (isShielded) {
           prog.textContent = "🛡️ 護盾 30% · 請答題破盾";
@@ -938,8 +1119,8 @@
     const army = s.army;
     if (!army) return;
 
-    // Step A — 箭塔伏擊（以我軍當前實體位置 s.army.q, s.army.r 判定）
-    if (s.tickCount % 2 === 0) {
+    // Step A — 箭塔伏擊（每 4 秒射擊一次，以我軍當前實體位置判定）
+    if (s.tickCount % 4 === 0) {
       for (const [tk, meta] of Object.entries(s.tileMeta)) {
         if (s.broken.has(tk) || meta.type !== "tower") continue;
         const { q: fq, r: fr } = App.parseTileKey(tk);
@@ -964,7 +1145,7 @@
       }
     }
 
-    // Step B — 敵國守軍攔截與兩軍交戰
+    // Step B — 敵國守軍攔截與兩軍交戰（每 2 秒交鋒一次，戰鬥更富戰術節奏）
     if (s.enemyArmy && s.enemyArmy.soldiers > 0) {
       const enemy = s.enemyArmy;
       const distToEnemy = App.hexDistance(army.q, army.r, enemy.q, enemy.r);
@@ -972,35 +1153,37 @@
         army.state = "clashing";
         setSiegeTarget(s, null);
 
-        const myPower = Math.max(1, Math.round(s.soldiersLeft * 0.22 + 1));
-        const enemyPower = Math.max(1, Math.round(enemy.soldiers * 0.22 + 1));
-        const eLoss = Math.min(enemy.soldiers, myPower);
-        const mLoss = Math.min(s.soldiersLeft, enemyPower);
+        if (s.tickCount % 2 === 0) {
+          const myPower = Math.max(1, Math.round(s.soldiersLeft * 0.12 + 1));
+          const enemyPower = Math.max(1, Math.round(enemy.soldiers * 0.12 + 1));
+          const eLoss = Math.min(enemy.soldiers, myPower);
+          const mLoss = Math.min(s.soldiersLeft, enemyPower);
 
-        enemy.soldiers -= eLoss;
-        s.soldiersLeft -= mLoss;
-        s.soldiersLost += mLoss;
+          enemy.soldiers -= eLoss;
+          s.soldiersLeft -= mLoss;
+          s.soldiersLost += mLoss;
 
-        if (App.spawnSiegeEffect) {
-          App.spawnSiegeEffect("clash", army.q, army.r, enemy.q, enemy.r, "");
-          App.spawnSiegeEffect("float", enemy.q, enemy.r, enemy.q, enemy.r, "⚔️-" + eLoss);
-          App.spawnSiegeEffect("float", army.q, army.r, army.q, army.r, "💥-" + mLoss);
-        }
-
-        if (enemy.soldiers <= 0) {
-          enemy.soldiers = 0;
-          army.state = "marching";
           if (App.spawnSiegeEffect) {
-            App.spawnSiegeEffect("float", enemy.q, enemy.r, enemy.q, enemy.r, "⚔️ 敵軍潰敗！");
+            App.spawnSiegeEffect("clash", army.q, army.r, enemy.q, enemy.r, "");
+            App.spawnSiegeEffect("float", enemy.q, enemy.r, enemy.q, enemy.r, "⚔️-" + eLoss);
+            App.spawnSiegeEffect("float", army.q, army.r, army.q, army.r, "💥-" + mLoss);
           }
-        }
 
-        if (s.soldiersLeft <= 0) {
-          s.soldiersLeft = 0;
-          updateSiegeBar();
-          if (App.renderMap) App.renderMap();
-          App.finishSiegeEarly(false, "defeat");
-          return;
+          if (enemy.soldiers <= 0) {
+            enemy.soldiers = 0;
+            army.state = "marching";
+            if (App.spawnSiegeEffect) {
+              App.spawnSiegeEffect("float", enemy.q, enemy.r, enemy.q, enemy.r, "⚔️ 敵軍潰敗！");
+            }
+          }
+
+          if (s.soldiersLeft <= 0) {
+            s.soldiersLeft = 0;
+            updateSiegeBar();
+            if (App.renderMap) App.renderMap();
+            App.finishSiegeEarly(false, "defeat");
+            return;
+          }
         }
 
         updateSiegeBar();
@@ -1677,7 +1860,7 @@
   App.openGuideModal = function () {
     App.openModal("❔ 領主速覽", `
       <ul class="guide-list">
-        <li><span>📚</span><div><b>答題動工</b>：擴張、建造與升級皆須答對 1 題（答錯不扣資源）。</div></li>
+        <li><span>⏱️</span><div><b>建設與答題加速</b>：擴張、建造與升級會啟動施工倒數；答對 1 題立即縮短 <b>3 分鐘</b>（答錯零懲罰）。</div></li>
         <li><span>⚔️</span><div><b>答題徵兵</b>：每答對 1 題 +3 兵、+45 糧、+40 金；升級<b>兵營</b>可累加 +3 兵/題。</div></li>
         <li><span>🛡️</span><div><b>破盾攻城</b>：建築剩 30% 血啟動護盾，點<b>「⚡ 答題衝鋒」</b>破盾並空降增援。</div></li>
         <li><span>🤝</span><div><b>盟友護盾</b>：同自訂公會互不侵犯；戰敗後將獲得和平護盾保護。</div></li>

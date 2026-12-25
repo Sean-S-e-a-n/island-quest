@@ -1792,8 +1792,9 @@ window.HexRealm = window.HexRealm || {};
       }
     }
 
-    // 暫存需要最後繪製的頂層標記（首都標籤、攻城血條）
+    // 暫存需要最後繪製的頂層標記（首都標籤、施工倒數、攻城血條）
     const capitalLabels = [];
+    const busyLabels = [];
     const siegeOverlays = [];
     let selectedTowerPos = null;
 
@@ -1913,6 +1914,18 @@ window.HexRealm = window.HexRealm || {};
                 maxHp,
                 isTarget: siege.targetKey === key,
                 isShielded
+              });
+            }
+          }
+
+          // 己方施工倒數氣泡
+          if (isMine && !siege && tileData && App.getTileBusyRemaining) {
+            const remSec = App.getTileBusyRemaining(tileData);
+            if (remSec > 0) {
+              busyLabels.push({
+                x: pos.x,
+                y: pos.y - (tileData.type === "capital" ? 64 : 26),
+                text: `⏱ ${App.formatDuration(remSec)}`
               });
             }
           }
@@ -2184,6 +2197,31 @@ window.HexRealm = window.HexRealm || {};
         ctx.fillStyle = "#f8fafc";
         ctx.textAlign = "left";
         ctx.fillText(lb.name, px + 16.5, lb.y + 0.5);
+      }
+    }
+
+    // 4.5 己方施工倒數精巧琥珀膠囊
+    if (zoom >= 0.45 && busyLabels.length > 0) {
+      ctx.font = "bold 10.5px system-ui, -apple-system, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
+      for (let i = 0; i < busyLabels.length; i++) {
+        const bl = busyLabels[i];
+        const tw = ctx.measureText(bl.text).width;
+        const pw = tw + 14;
+        const ph = 18;
+        const px = bl.x - pw * 0.5;
+        const py = bl.y - ph * 0.5;
+
+        drawRoundedRect(px, py, pw, ph, 9);
+        ctx.fillStyle = "rgba(217, 119, 6, 0.94)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(254, 243, 199, 0.95)";
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(bl.text, bl.x, bl.y + 0.5);
       }
     }
 
