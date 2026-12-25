@@ -913,145 +913,43 @@ window.HexRealm = window.HexRealm || {};
   }
 
   function bake2DBuilding(g, cx, cy, type, col, colDark, colLight, lv) {
-    // 簡潔 2D 俯視建築幾何圖標
-    g.fillStyle = "rgba(15, 23, 42, 0.16)";
+    // 2D 清爽戰棋圓形徽章＋經典直覺圖標（預烘焙於離屏快取，零幀率負擔）
+    const ICONS_2D = {
+      capital: "👑",
+      wall: "🧱",
+      tower: "🏰",
+      house: "🏠",
+      farm: "🌾",
+      mine: "⛏️",
+      barracks: "⚔️"
+    };
+    const isCap = type === "capital";
+    const rad = isCap ? 19 : 16;
+
+    // 柔和底影
+    g.fillStyle = "rgba(15, 23, 42, 0.18)";
     g.beginPath();
-    g.ellipse(cx + 1.5, cy + 2.5, 19, 15, 0, 0, Math.PI * 2);
+    g.arc(cx, cy + 2.5, rad, 0, Math.PI * 2);
     g.fill();
 
-    switch (type) {
-      case "capital": {
-        drawRoundedRectOn(g, cx - 17, cy - 17, 34, 34, 6);
-        g.fillStyle = "#f1f5f9";
-        g.fill();
-        g.strokeStyle = "#64748b";
-        g.lineWidth = 1.6;
-        g.stroke();
-        // 4 角塔
-        const corners = [[-16, -16], [10, -16], [-16, 10], [10, 10]];
-        for (let i = 0; i < 4; i++) {
-          g.fillStyle = col;
-          g.fillRect(cx + corners[i][0], cy + corners[i][1], 7, 7);
-        }
-        // 中央王國尖頂
-        g.fillStyle = col;
-        g.beginPath();
-        g.moveTo(cx, cy - 11);
-        g.lineTo(cx + 11, cy);
-        g.lineTo(cx, cy + 11);
-        g.lineTo(cx - 11, cy);
-        g.closePath();
-        g.fill();
-        g.fillStyle = "#facc15";
-        g.beginPath();
-        g.arc(cx, cy, 3.2, 0, Math.PI * 2);
-        g.fill();
-        break;
-      }
-      case "wall": {
-        drawRoundedRectOn(g, cx - 20, cy - 7, 40, 14, 3);
-        g.fillStyle = "#e2e8f0";
-        g.fill();
-        g.strokeStyle = "#64748b";
-        g.lineWidth = 1.6;
-        g.stroke();
-        g.fillStyle = "#ffffff";
-        for (let i = 0; i < 4; i++) {
-          g.fillRect(cx - 16 + i * 9, cy - 4, 5, 8);
-        }
-        break;
-      }
-      case "tower": {
-        g.fillStyle = "#e2e8f0";
-        g.beginPath();
-        g.arc(cx, cy, 13, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = "#64748b";
-        g.lineWidth = 1.6;
-        g.stroke();
-        g.fillStyle = col;
-        g.beginPath();
-        g.arc(cx, cy, 8.5, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = "#ffffff";
-        g.beginPath();
-        g.arc(cx, cy, 2.2, 0, Math.PI * 2);
-        g.fill();
-        break;
-      }
-      case "house": {
-        const huts = [[-9, -6, 13, 10, "#f97316"], [3, 2, 14, 11, "#ef4444"]];
-        for (let i = 0; i < huts.length; i++) {
-          const [hx, hy, hw, hh, roof] = huts[i];
-          g.fillStyle = roof;
-          g.fillRect(cx + hx, cy + hy, hw, hh);
-          g.strokeStyle = "#7c2d12";
-          g.lineWidth = 1.2;
-          g.strokeRect(cx + hx, cy + hy, hw, hh);
-          g.beginPath();
-          g.moveTo(cx + hx, cy + hy + hh * 0.5);
-          g.lineTo(cx + hx + hw, cy + hy + hh * 0.5);
-          g.stroke();
-        }
-        break;
-      }
-      case "farm": {
-        drawRoundedRectOn(g, cx - 17, cy - 12, 22, 24, 3);
-        g.fillStyle = "#facc15";
-        g.fill();
-        g.strokeStyle = "#b45309";
-        g.lineWidth = 1.2;
-        g.stroke();
-        g.fillStyle = "#dc2626";
-        g.beginPath();
-        g.arc(cx + 10, cy, 7, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = "#fef9c3";
-        g.lineWidth = 2;
-        g.beginPath();
-        g.moveTo(cx + 3, cy - 7); g.lineTo(cx + 17, cy + 7);
-        g.moveTo(cx + 17, cy - 7); g.lineTo(cx + 3, cy + 7);
-        g.stroke();
-        break;
-      }
-      case "mine": {
-        g.fillStyle = "#64748b";
-        g.beginPath();
-        g.moveTo(cx - 16, cy + 8);
-        g.lineTo(cx - 4, cy - 13);
-        g.lineTo(cx + 16, cy + 8);
-        g.closePath();
-        g.fill();
-        g.fillStyle = "#facc15";
-        g.beginPath();
-        g.arc(cx + 4, cy + 2, 5.5, 0, Math.PI * 2);
-        g.fill();
-        break;
-      }
-      case "barracks": {
-        g.fillStyle = col;
-        g.beginPath();
-        g.moveTo(cx, cy - 14);
-        g.lineTo(cx + 16, cy);
-        g.lineTo(cx, cy + 14);
-        g.lineTo(cx - 16, cy);
-        g.closePath();
-        g.fill();
-        g.strokeStyle = "#ffffff";
-        g.lineWidth = 1.6;
-        g.stroke();
-        g.beginPath();
-        g.moveTo(cx - 8, cy); g.lineTo(cx + 8, cy);
-        g.moveTo(cx, cy - 8); g.lineTo(cx, cy + 8);
-        g.stroke();
-        break;
-      }
-      default: {
-        g.fillStyle = col;
-        g.fillRect(cx - 8, cy - 8, 16, 16);
-      }
-    }
-    drawLevelPillOn(g, cx, cy, lv);
+    // 潔白徽章底盤 + 王國色外框
+    g.fillStyle = isCap ? "#fefce8" : "#ffffff";
+    g.beginPath();
+    g.arc(cx, cy, rad, 0, Math.PI * 2);
+    g.fill();
+
+    g.strokeStyle = isCap ? "#f59e0b" : col;
+    g.lineWidth = isCap ? 3.2 : 2.5;
+    g.stroke();
+
+    // 中央清晰圖標
+    const icon = ICONS_2D[type] || (App.FACILITIES?.[type]?.icon) || "⬡";
+    g.font = `${isCap ? 21 : 18}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(icon, cx, cy + 1);
+
+    drawLevelPillOn(g, cx, cy + (isCap ? 5 : 3), lv);
   }
 
   function bake25DBuilding(g, cx, cy, type, col, colDark, colLight, lv) {
