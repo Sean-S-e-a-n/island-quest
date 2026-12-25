@@ -81,9 +81,9 @@
       }
     });
 
-    // 右上地圖控制（含 2D / 2.5D / 3D 視角切換）
+    // 右上地圖控制（含 2D / 2.5D 視角切換）
     const syncModeBtns = () => {
-      const cur = App.getRenderMode ? App.getRenderMode() : "3d";
+      const cur = App.getRenderMode ? App.getRenderMode() : "2.5d";
       document.querySelectorAll("[data-rmode]").forEach((b) => {
         b.classList.toggle("active", b.dataset.rmode === cur);
       });

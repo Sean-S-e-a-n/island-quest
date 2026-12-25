@@ -1,52 +1,42 @@
 "use strict";
 
 /* ============================================================
-   js/map.js — Polytopia × Dorfromantik 低多邊形 3D 立體微縮地圖引擎
+   js/map.js — True 2.5D Isometric 3D + Offscreen Sprite Cache Engine
    《六角王國｜HEX REALM》
 ============================================================ */
 window.HexRealm = window.HexRealm || {};
 
 (function (App) {
   const SQRT3 = Math.sqrt(3);
+  const ISO_X = 0.8660254037844386; // cos(30°)
+  const ISO_Y = 0.5;                // sin(30°)
+
   const RENDER_MODE_KEY = "hex_realm_render_mode";
   const MODE_CFG = {
     "2d": {
       tiltY: 1.0,
       extrudeY: 0,
-      extrudeX: 0,
-      uprightScale: 1.0,
-      castShadow: false,
-      clouds: false,
-      cliffStrata: false
+      extrudeX: 0
     },
     "2.5d": {
-      tiltY: 0.85,
-      extrudeY: 9.5,
-      extrudeX: 1.8,
-      uprightScale: 1.15,
-      castShadow: true,
-      clouds: false,
-      cliffStrata: false
-    },
-    "3d": {
-      tiltY: 0.62,
-      extrudeY: 22,
-      extrudeX: 3.2,
-      uprightScale: 1.55,
-      castShadow: true,
-      clouds: true,
-      cliffStrata: true
+      tiltY: 0.86,
+      extrudeY: 11,
+      extrudeX: 2.0
     }
   };
 
   function loadRenderMode() {
     try {
       const saved = localStorage.getItem(RENDER_MODE_KEY);
-      if (saved && Object.prototype.hasOwnProperty.call(MODE_CFG, saved)) {
-        return saved;
+      if (saved === "2d") return "2d";
+      if (saved === "2.5d" || saved === "3d") {
+        if (saved === "3d") {
+          try { localStorage.setItem(RENDER_MODE_KEY, "2.5d"); } catch (_) {}
+        }
+        return "2.5d";
       }
     } catch (_) {}
-    return "3d";
+    return "2.5d";
   }
 
   let renderMode = loadRenderMode();
@@ -56,16 +46,22 @@ window.HexRealm = window.HexRealm || {};
   }
 
   function getModeCfg() {
-    return MODE_CFG[renderMode] || MODE_CFG["3d"];
+    return MODE_CFG[renderMode] || MODE_CFG["2.5d"];
   }
 
   function setRenderMode(mode) {
-    if (!Object.prototype.hasOwnProperty.call(MODE_CFG, mode)) return renderMode;
-    renderMode = mode;
+    const normalized = mode === "3d" ? "2.5d" : mode;
+    if (!Object.prototype.hasOwnProperty.call(MODE_CFG, normalized)) return renderMode;
+    if (renderMode !== normalized) {
+      renderMode = normalized;
+      terrainSpriteCache.clear();
+      buildingSpriteCache.clear();
+      brokenSpriteCache.clear();
+    }
     try {
-      localStorage.setItem(RENDER_MODE_KEY, mode);
+      localStorage.setItem(RENDER_MODE_KEY, renderMode);
     } catch (_) {}
-    renderMap();
+    requestRender();
     return renderMode;
   }
 
@@ -77,59 +73,88 @@ window.HexRealm = window.HexRealm || {};
     HEX_CORNERS.push({ x: Math.cos(ang), y: Math.sin(ang) });
   }
 
-  // 和諧日光低多邊形色板（3 側面立體明暗）
+  // 日光低多邊形色板
   const TERRAIN_PALETTE = {
     grass: {
       top: "#7ae582",
-      topAlt: "#68d873",
-      sideRightDeep: "#15803d",
-      sideRight: "#22a559",
-      sideLeft: "#48c774",
-      stroke: "rgba(21, 128, 61, 0.16)"
+      topAlt: "#6bd975",
+      lipLeft: "#48c774",
+      lipRight: "#22a559",
+      lipDeep: "#15803d",
+      rockLeft: "#94a3b8",
+      rockRight: "#64748b",
+      rockDeep: "#475569",
+      stroke: "rgba(21, 128, 61, 0.18)"
     },
     forest: {
       top: "#34c77b",
-      topAlt: "#2cb970",
-      sideRightDeep: "#065f46",
-      sideRight: "#0c855d",
-      sideLeft: "#1fa873",
-      stroke: "rgba(6, 95, 70, 0.18)"
+      topAlt: "#2cb870",
+      lipLeft: "#1fa873",
+      lipRight: "#0c855d",
+      lipDeep: "#065f46",
+      rockLeft: "#78889b",
+      rockRight: "#526377",
+      rockDeep: "#3b4a5c",
+      stroke: "rgba(6, 95, 70, 0.20)"
     },
     wheat: {
       top: "#fde047",
       topAlt: "#facc15",
-      sideRightDeep: "#a16207",
-      sideRight: "#ca8a04",
-      sideLeft: "#eab308",
-      stroke: "rgba(161, 98, 7, 0.18)"
+      lipLeft: "#eab308",
+      lipRight: "#ca8a04",
+      lipDeep: "#a16207",
+      rockLeft: "#d97706",
+      rockRight: "#b45309",
+      rockDeep: "#92400e",
+      stroke: "rgba(161, 98, 7, 0.20)"
     },
     gold_vein: {
       top: "#cbd5e1",
-      topAlt: "#dbe3ec",
-      sideRightDeep: "#475569",
-      sideRight: "#64748b",
-      sideLeft: "#94a3b8",
-      stroke: "rgba(51, 65, 85, 0.2)"
+      topAlt: "#d8e1eb",
+      lipLeft: "#94a3b8",
+      lipRight: "#64748b",
+      lipDeep: "#475569",
+      rockLeft: "#7c8ca1",
+      rockRight: "#526175",
+      rockDeep: "#334155",
+      stroke: "rgba(51, 65, 85, 0.22)"
     },
     water: {
       top: "#38bdf8",
       topAlt: "#2cb3f0",
       shallow: "#67e8f9",
-      shallowAlt: "#56e0f5",
-      stroke: "rgba(2, 132, 199, 0.15)"
+      stroke: "rgba(2, 132, 199, 0.16)"
     }
   };
 
+  // 離屏 Sprite 尺寸設定（2× 超採樣銳利解析度）
+  const SPRITE_SCALE = 2;
+  const TERRAIN_W = 128;
+  const TERRAIN_H = 148;
+  const TERRAIN_AX = 64;
+  const TERRAIN_AY = 72;
+
+  const BLD_W = 128;
+  const BLD_H = 140;
+  const BLD_AX = 64;
+  const BLD_AY = 86;
+
   let canvas = null;
   let ctx = null;
-  let rafId = 0;
+  let renderRafId = 0;
+  let dirty = false;
+  let animRafId = 0;
   let animLoopRunning = false;
   let lastAnimDraw = 0;
   let effects = [];
-  let terrainCache = new Map();
-  let coastMaskCache = new Map();
-  let rgbaCache = new Map();
-  let shadeCache = new Map();
+
+  const terrainCache = new Map();
+  const coastMaskCache = new Map();
+  const rgbaCache = new Map();
+  const shadeCache = new Map();
+  const terrainSpriteCache = new Map();
+  const buildingSpriteCache = new Map();
+  const brokenSpriteCache = new Map();
 
   App.view = {
     x: 0,
@@ -139,6 +164,19 @@ window.HexRealm = window.HexRealm || {};
     h: 600,
     dpr: 1
   };
+
+  /* -------------------- RAF 合併渲染排程 -------------------- */
+  function requestRender() {
+    dirty = true;
+    if (renderRafId) return;
+    renderRafId = requestAnimationFrame(() => {
+      renderRafId = 0;
+      if (dirty) {
+        dirty = false;
+        renderMap();
+      }
+    });
+  }
 
   /* -------------------- 座標轉換 -------------------- */
   function hexToPixel(q, r) {
@@ -247,7 +285,7 @@ window.HexRealm = window.HexRealm || {};
     if (!canvas) return;
     const parent = canvas.parentElement || document.body;
     const rect = parent.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     App.view.w = Math.max(1, Math.floor(rect.width));
     App.view.h = Math.max(1, Math.floor(rect.height));
     App.view.dpr = dpr;
@@ -266,7 +304,7 @@ window.HexRealm = window.HexRealm || {};
     if (typeof zoom === "number") {
       App.view.zoom = Math.max(App.CONFIG.ZOOM_MIN, Math.min(App.CONFIG.ZOOM_MAX, zoom));
     }
-    renderMap();
+    requestRender();
   }
 
   function centerOnKingdom(kingdomOrId, zoom) {
@@ -288,250 +326,400 @@ window.HexRealm = window.HexRealm || {};
     }
   }
 
-  /* -------------------- 幾何繪製輔助 -------------------- */
-  function traceHex(cx, cy, radius) {
-    ctx.beginPath();
+  /* -------------------- 幾何與通用繪製輔助 -------------------- */
+  function createOffscreen(w, h) {
+    const c = document.createElement("canvas");
+    c.width = w * SPRITE_SCALE;
+    c.height = h * SPRITE_SCALE;
+    const g = c.getContext("2d");
+    g.scale(SPRITE_SCALE, SPRITE_SCALE);
+    return { c, g };
+  }
+
+  function traceHexOn(g, cx, cy, radius) {
+    g.beginPath();
     for (let i = 0; i < 6; i++) {
       const vx = cx + HEX_CORNERS[i].x * radius;
       const vy = cy + HEX_CORNERS[i].y * radius;
-      if (i === 0) ctx.moveTo(vx, vy);
-      else ctx.lineTo(vx, vy);
+      if (i === 0) g.moveTo(vx, vy);
+      else g.lineTo(vx, vy);
     }
-    ctx.closePath();
+    g.closePath();
+  }
+
+  function traceHex(cx, cy, radius) {
+    traceHexOn(ctx, cx, cy, radius);
+  }
+
+  function drawRoundedRectOn(g, x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    g.beginPath();
+    g.moveTo(x + rr, y);
+    g.lineTo(x + w - rr, y);
+    g.quadraticCurveTo(x + w, y, x + w, y + rr);
+    g.lineTo(x + w, y + h - rr);
+    g.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    g.lineTo(x + rr, y + h);
+    g.quadraticCurveTo(x, y + h, x, y + h - rr);
+    g.lineTo(x, y + rr);
+    g.quadraticCurveTo(x, y, x + rr, y);
+    g.closePath();
   }
 
   function drawRoundedRect(x, y, w, h, r) {
-    const rr = Math.min(r, w * 0.5, h * 0.5);
-    ctx.beginPath();
-    ctx.moveTo(x + rr, y);
-    ctx.lineTo(x + w - rr, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
-    ctx.lineTo(x + w, y + h - rr);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
-    ctx.lineTo(x + rr, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
-    ctx.lineTo(x, y + rr);
-    ctx.quadraticCurveTo(x, y, x + rr, y);
-    ctx.closePath();
+    drawRoundedRectOn(ctx, x, y, w, h, r);
   }
 
-  function drawSparkleStar(x, y, size) {
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.moveTo(x, y - size);
-    ctx.lineTo(x + size * 0.28, y - size * 0.28);
-    ctx.lineTo(x + size, y);
-    ctx.lineTo(x + size * 0.28, y + size * 0.28);
-    ctx.lineTo(x, y + size);
-    ctx.lineTo(x - size * 0.28, y + size * 0.28);
-    ctx.lineTo(x - size, y);
-    ctx.lineTo(x - size * 0.28, y - size * 0.28);
-    ctx.closePath();
-    ctx.fill();
+  function drawSparkleStarOn(g, x, y, size) {
+    g.fillStyle = "#ffffff";
+    g.beginPath();
+    g.moveTo(x, y - size);
+    g.lineTo(x + size * 0.28, y - size * 0.28);
+    g.lineTo(x + size, y);
+    g.lineTo(x + size * 0.28, y + size * 0.28);
+    g.lineTo(x, y + size);
+    g.lineTo(x - size * 0.28, y + size * 0.28);
+    g.lineTo(x - size, y);
+    g.lineTo(x - size * 0.28, y - size * 0.28);
+    g.closePath();
+    g.fill();
   }
 
-  function drawCastShadow(cx, cy, rx, ry, cfg) {
-    if (!cfg || !cfg.castShadow) return;
-    const is3d = !!cfg.cliffStrata;
-    const stretch = is3d ? (cfg.uprightScale * 0.78) : 0.85;
-    const ox = (is3d ? 10 : 5) * stretch * 0.85;
-    const oy = (is3d ? 7 : 4) * stretch * 0.85;
-    ctx.save();
-    ctx.translate(cx + ox, cy + oy);
-    ctx.rotate(0.26);
-    ctx.fillStyle = is3d ? "rgba(15, 23, 42, 0.18)" : "rgba(15, 23, 42, 0.12)";
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx * stretch, ry * stretch, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  /* ============================================================
+     True 2.5D Isometric 3D Primitives (用於烘焙離屏建築模型)
+     ix = (x - y) * 0.866, iy = (x + y) * 0.5 - z
+  ============================================================ */
+  function isoPt(cx, cy, x, y, z) {
+    return {
+      x: cx + (x - y) * ISO_X,
+      y: cy + (x + y) * ISO_Y - z
+    };
   }
 
-  /* -------------------- 3D 低多邊形漂浮雲層與雲影 -------------------- */
-  const CLOUD_SEEDS = [
-    { xRatio: 0.12, yRatio: 0.16, scale: 1.15, speed: 6.5 },
-    { xRatio: 0.48, yRatio: 0.28, scale: 0.92, speed: 5.0 },
-    { xRatio: 0.82, yRatio: 0.14, scale: 1.25, speed: 7.4 },
-    { xRatio: 0.26, yRatio: 0.66, scale: 1.05, speed: 5.8 },
-    { xRatio: 0.72, yRatio: 0.78, scale: 1.18, speed: 6.2 }
-  ];
-
-  function drawLowPolyCloudPuff(cx, cy, r, fillTop, fillBottom) {
-    ctx.beginPath();
-    ctx.moveTo(cx - r, cy + r * 0.12);
-    ctx.lineTo(cx - r * 0.52, cy - r * 0.58);
-    ctx.lineTo(cx + r * 0.32, cy - r * 0.66);
-    ctx.lineTo(cx + r, cy - r * 0.05);
-    ctx.lineTo(cx + r * 0.65, cy + r * 0.42);
-    ctx.lineTo(cx - r * 0.68, cy + r * 0.42);
-    ctx.closePath();
-    ctx.fillStyle = fillTop;
-    ctx.fill();
-
-    if (fillBottom) {
-      ctx.beginPath();
-      ctx.moveTo(cx - r, cy + r * 0.12);
-      ctx.lineTo(cx + r, cy - r * 0.05);
-      ctx.lineTo(cx + r * 0.65, cy + r * 0.42);
-      ctx.lineTo(cx - r * 0.68, cy + r * 0.42);
-      ctx.closePath();
-      ctx.fillStyle = fillBottom;
-      ctx.fill();
+  function fillPoly(g, pts, fill, stroke, lineWidth) {
+    g.beginPath();
+    g.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+    g.closePath();
+    if (fill) {
+      g.fillStyle = fill;
+      g.fill();
+    }
+    if (stroke) {
+      g.strokeStyle = stroke;
+      g.lineWidth = lineWidth || 0.8;
+      g.lineJoin = "round";
+      g.stroke();
     }
   }
 
-  function drawDriftingClouds(minX, maxX, minY, maxY, now, cfg) {
-    if (!cfg || !cfg.clouds) return;
-    const spanX = Math.max(900, (maxX - minX) + 320);
-    const spanY = Math.max(700, (maxY - minY) + 240);
-    const baseLeft = Math.floor(minX / spanX) * spanX - 160;
-    const baseTop = minY - 60;
-    const tSec = now * 0.001;
+  function isoBox(g, cx, cy, wx, wy, h, colTop, colLeft, colRight, baseZ) {
+    const bz = baseZ || 0;
+    const tz = bz + h;
+    const hx = wx * 0.5;
+    const hy = wy * 0.5;
 
-    ctx.save();
-    for (let i = 0; i < CLOUD_SEEDS.length; i++) {
-      const c = CLOUD_SEEDS[i];
-      const rawX = (c.xRatio * spanX + tSec * c.speed) % spanX;
-      const wx = baseLeft + (rawX < 0 ? rawX + spanX : rawX);
-      const wy = baseTop + c.yRatio * spanY;
-      const sc = c.scale;
+    const nTop = isoPt(cx, cy, -hx, -hy, tz);
+    const eTop = isoPt(cx, cy,  hx, -hy, tz);
+    const sTop = isoPt(cx, cy,  hx,  hy, tz);
+    const wTop = isoPt(cx, cy, -hx,  hy, tz);
 
-      // 地面柔和雲影（平貼傾斜海面與地形）
-      ctx.save();
-      ctx.translate(wx + 48, wy + 52);
-      ctx.scale(sc, sc * 0.9);
-      drawLowPolyCloudPuff(-28, 6, 30, "rgba(15, 23, 42, 0.065)", null);
-      drawLowPolyCloudPuff(6, -6, 38, "rgba(15, 23, 42, 0.065)", null);
-      drawLowPolyCloudPuff(36, 8, 26, "rgba(15, 23, 42, 0.065)", null);
-      ctx.restore();
+    const eBot = isoPt(cx, cy,  hx, -hy, bz);
+    const sBot = isoPt(cx, cy,  hx,  hy, bz);
+    const wBot = isoPt(cx, cy, -hx,  hy, bz);
 
-      // 半透明幾何浮雲本體
-      ctx.save();
-      ctx.translate(wx, wy);
-      ctx.scale(sc, sc / cfg.tiltY * 0.72);
-      drawLowPolyCloudPuff(-28, 6, 30, "rgba(255, 255, 255, 0.42)", "rgba(226, 232, 240, 0.28)");
-      drawLowPolyCloudPuff(4, -8, 40, "rgba(255, 255, 255, 0.46)", "rgba(226, 232, 240, 0.28)");
-      drawLowPolyCloudPuff(36, 8, 27, "rgba(255, 255, 255, 0.40)", "rgba(226, 232, 240, 0.25)");
-      ctx.restore();
-    }
-    ctx.restore();
+    // 左向陽面 (W -> S)
+    fillPoly(g, [wTop, sTop, sBot, wBot], colLeft, "rgba(15, 23, 42, 0.14)", 0.75);
+    // 右背光面 (S -> E)
+    fillPoly(g, [sTop, eTop, eBot, sBot], colRight, "rgba(15, 23, 42, 0.18)", 0.75);
+    // 頂部菱形面
+    fillPoly(g, [nTop, eTop, sTop, wTop], colTop, "rgba(255, 255, 255, 0.35)", 0.8);
+
+    // 銳利前稜高光
+    g.strokeStyle = "rgba(255, 255, 255, 0.32)";
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.moveTo(wTop.x, wTop.y);
+    g.lineTo(sTop.x, sTop.y);
+    g.lineTo(eTop.x, eTop.y);
+    g.moveTo(sTop.x, sTop.y);
+    g.lineTo(sBot.x, sBot.y);
+    g.stroke();
   }
 
-  /* -------------------- 蔚藍海洋背景與柔和幾何浪紋 -------------------- */
-  function drawOceanBackground(minX, maxX, minY, maxY, now, cfg) {
-    const grad = ctx.createLinearGradient(0, minY - 40, 0, maxY + 40);
-    if (cfg && cfg.clouds) {
-      // 3D 日光天際線至淺海大氣漸層
-      grad.addColorStop(0, "#38bdf8");
-      grad.addColorStop(0.28, "#60d5fa");
-      grad.addColorStop(0.68, "#7dd3fc");
-      grad.addColorStop(1, "#bae6fd");
-    } else {
-      grad.addColorStop(0, "#7dd3fc");
-      grad.addColorStop(1, "#bae6fd");
-    }
-    ctx.fillStyle = grad;
-    ctx.fillRect(minX - 60, minY - 60, (maxX - minX) + 120, (maxY - minY) + 120);
+  function isoPyramid(g, cx, cy, wx, wy, baseZ, h, colLeft, colRight) {
+    const hx = wx * 0.5;
+    const hy = wy * 0.5;
+    const apex = isoPt(cx, cy, 0, 0, baseZ + h);
+    const e = isoPt(cx, cy,  hx, -hy, baseZ);
+    const s = isoPt(cx, cy,  hx,  hy, baseZ);
+    const w = isoPt(cx, cy, -hx,  hy, baseZ);
 
-    // 柔和弧形幾何波紋（依世界座標固定，輕微漂移）
-    const stepX = 118;
-    const stepY = 78;
-    const startX = Math.floor(minX / stepX) * stepX;
-    const startY = Math.floor(minY / stepY) * stepY;
-    const drift = Math.sin(now * 0.0012) * 5;
+    // 左向陽斜面
+    fillPoly(g, [apex, w, s], colLeft, "rgba(15, 23, 42, 0.15)", 0.75);
+    // 右背光斜面
+    fillPoly(g, [apex, s, e], colRight, "rgba(15, 23, 42, 0.20)", 0.75);
 
-    ctx.strokeStyle = "rgba(224, 242, 254, 0.45)";
-    ctx.lineWidth = 1.8;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    for (let y = startY; y <= maxY + stepY; y += stepY) {
-      const rowOffset = (Math.round(y / stepY) & 1) ? stepX * 0.5 : 0;
-      for (let x = startX; x <= maxX + stepX; x += stepX) {
-        const wx = x + rowOffset + drift;
-        ctx.moveTo(wx - 15, y);
-        ctx.quadraticCurveTo(wx - 7.5, y - 4.5, wx, y);
-        ctx.quadraticCurveTo(wx + 7.5, y - 4.5, wx + 15, y);
-      }
-    }
-    ctx.stroke();
+    // 中脊高光
+    g.strokeStyle = "rgba(255, 255, 255, 0.38)";
+    g.lineWidth = 0.85;
+    g.beginPath();
+    g.moveTo(apex.x, apex.y);
+    g.lineTo(s.x, s.y);
+    g.stroke();
   }
 
-  /* -------------------- 3D 低多邊形六角格塊 -------------------- */
-  function drawWaterTile(cx, cy, s, h, coastMask, now, cfg) {
-    const r = s - 0.5;
-    const pal = TERRAIN_PALETTE.water;
-    const wy = cy + (cfg && cfg.extrudeY > 0 ? Math.min(6, cfg.extrudeY * 0.36) : 0);
+  function isoGableRoof(g, cx, cy, wx, wy, baseZ, h, colFront, colSlope) {
+    const hx = wx * 0.5;
+    const hy = wy * 0.5;
+    const rBack = isoPt(cx, cy, -hx, 0, baseZ + h);
+    const rFront = isoPt(cx, cy, hx, 0, baseZ + h);
+    const e = isoPt(cx, cy,  hx, -hy, baseZ);
+    const s = isoPt(cx, cy,  hx,  hy, baseZ);
+    const w = isoPt(cx, cy, -hx,  hy, baseZ);
 
-    traceHex(cx, wy, r);
-    if (coastMask) {
-      ctx.fillStyle = (h & 1) ? pal.shallow : pal.shallowAlt;
-    } else {
-      ctx.fillStyle = (h & 1) ? pal.top : pal.topAlt;
+    // 左前向陽坡面
+    fillPoly(g, [rBack, rFront, s, w], colSlope, "rgba(15, 23, 42, 0.16)", 0.8);
+    // 右前山牆三角面
+    fillPoly(g, [rFront, e, s], colFront, "rgba(15, 23, 42, 0.18)", 0.8);
+
+    // 屋脊與簷口高光
+    g.strokeStyle = "rgba(255, 255, 255, 0.4)";
+    g.lineWidth = 0.9;
+    g.beginPath();
+    g.moveTo(rBack.x, rBack.y);
+    g.lineTo(rFront.x, rFront.y);
+    g.stroke();
+  }
+
+  function drawIsoShadow(g, cx, cy, rx, ry) {
+    g.save();
+    g.translate(cx + 3, cy + 2);
+    g.fillStyle = "rgba(15, 23, 42, 0.22)";
+    g.beginPath();
+    g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  /* ============================================================
+     1. 離屏地形 Sprite 烘焙與快取（3 variants × 5 terrains = 15 張）
+  ============================================================ */
+  function drawPineTreeSprite(g, x, y, sc, invTilt) {
+    g.save();
+    g.translate(x, y);
+    g.scale(1, invTilt);
+
+    // 柔和地面陰影
+    g.fillStyle = "rgba(6, 78, 59, 0.26)";
+    g.beginPath();
+    g.ellipse(1.5 * sc, 4.2 * sc, 7.2 * sc, 2.8 * sc, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // 樹幹
+    g.fillStyle = "#92400e";
+    g.fillRect(-1.7 * sc, 0.2 * sc, 1.7 * sc, 4.4 * sc);
+    g.fillStyle = "#5c2608";
+    g.fillRect(0, 0.2 * sc, 1.7 * sc, 4.4 * sc);
+
+    // 三層 3D 等距松樹冠（左亮右暗）
+    const tiers = [
+      { topY: -6.5, baseY: 1.6, halfW: 8.2, left: "#10b981", right: "#047857" },
+      { topY: -12.0, baseY: -3.2, halfW: 6.5, left: "#16c784", right: "#059669" },
+      { topY: -17.2, baseY: -8.2, halfW: 4.8, left: "#34d399", right: "#0d9466" }
+    ];
+    for (let i = 0; i < tiers.length; i++) {
+      const t = tiers[i];
+      g.fillStyle = t.left;
+      g.beginPath();
+      g.moveTo(0, t.topY * sc);
+      g.lineTo(-t.halfW * sc, t.baseY * sc);
+      g.lineTo(0, (t.baseY + 1.1) * sc);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = t.right;
+      g.beginPath();
+      g.moveTo(0, t.topY * sc);
+      g.lineTo(t.halfW * sc, t.baseY * sc);
+      g.lineTo(0, (t.baseY + 1.1) * sc);
+      g.closePath();
+      g.fill();
     }
-    ctx.fill();
+    g.restore();
+  }
 
-    ctx.strokeStyle = coastMask ? "rgba(14, 165, 233, 0.16)" : pal.stroke;
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
-
-    // 鄰接陸地邊緣的淺水浪花白邊
-    if (coastMask) {
-      const rBand = r - 2.3;
-      const rRim = r - 0.9;
-      ctx.lineCap = "round";
-      for (let d = 0; d < 6; d++) {
-        if (!(coastMask & (1 << d))) continue;
-        const c1 = HEX_CORNERS[d];
-        const c2 = HEX_CORNERS[(d + 1) % 6];
-
-        // 柔和白沫寬帶
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
-        ctx.lineWidth = 4.6;
-        ctx.beginPath();
-        ctx.moveTo(cx + c1.x * rBand, wy + c1.y * rBand);
-        ctx.lineTo(cx + c2.x * rBand, wy + c2.y * rBand);
-        ctx.stroke();
-
-        // 銳利海岸線浪花高光
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(cx + c1.x * rRim, wy + c1.y * rRim);
-        ctx.lineTo(cx + c2.x * rRim, wy + c2.y * rRim);
-        ctx.stroke();
-      }
-    } else if ((h % 3) === 0) {
-      // 深水弧形光紋
-      ctx.strokeStyle = "rgba(224, 242, 254, 0.52)";
-      ctx.lineWidth = 1.5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(cx - 10, wy - 1);
-      ctx.quadraticCurveTo(cx - 5, wy - 4.5, cx, wy - 1);
-      ctx.quadraticCurveTo(cx + 5, wy - 4.5, cx + 10, wy - 1);
-      ctx.stroke();
+  function drawWheatSheavesSprite(g, cx, cy, variant, invTilt) {
+    // 整齊田畦犁溝
+    g.strokeStyle = "rgba(180, 83, 9, 0.24)";
+    g.lineWidth = 1.6;
+    g.lineCap = "round";
+    for (let row = -8; row <= 8; row += 5.5) {
+      const len = 14 - Math.abs(row) * 0.55;
+      g.beginPath();
+      g.moveTo(cx - len, cy + row - 2);
+      g.lineTo(cx + len, cy + row + 3);
+      g.stroke();
     }
 
-    // 3D 日光水面微閃星芒
-    if (cfg && cfg.clouds && (h % 7) === 0) {
-      const shimmer = 0.45 + 0.55 * Math.sin(now * 0.0024 + (h & 31));
-      if (shimmer > 0.55) {
-        const gx = cx + ((h & 7) - 3.5) * 4;
-        const gy = wy + (((h >> 3) & 7) - 3.5) * 3;
-        ctx.save();
-        ctx.globalAlpha = (shimmer - 0.5) * 1.4;
-        drawSparkleStar(gx, gy, 3.2);
-        ctx.restore();
-      }
+    // 金黃麥束
+    const offsets = [
+      [[-11, -3], [0, -7], [10, -3], [-8, 6], [4, 5]],
+      [[-10, -5], [2, -6], [11, -1], [-5, 5], [7, 7]],
+      [[-12, -1], [-1, -8], [9, -5], [-7, 7], [5, 4]]
+    ][variant % 3];
+
+    for (let i = 0; i < offsets.length; i++) {
+      const ox = cx + offsets[i][0];
+      const oy = cy + offsets[i][1];
+      g.save();
+      g.translate(ox, oy + 3);
+      g.scale(1, invTilt);
+
+      // 三株成束金黃麥稈
+      g.strokeStyle = "#b45309";
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(0, 0); g.lineTo(-2.5, -7.5);
+      g.moveTo(0, 0); g.lineTo(0.2, -9.2);
+      g.moveTo(0, 0); g.lineTo(2.6, -7.2);
+      g.stroke();
+
+      g.fillStyle = "#f59e0b";
+      g.beginPath();
+      g.ellipse(-2.6, -8.2, 1.3, 2.3, -0.25, 0, Math.PI * 2);
+      g.ellipse(0.2, -9.8, 1.4, 2.5, 0, 0, Math.PI * 2);
+      g.ellipse(2.7, -7.8, 1.3, 2.3, 0.25, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = "#fef08a";
+      g.beginPath();
+      g.arc(0, -10.2, 0.9, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
     }
   }
 
-  function drawLandPrism(cx, cy, s, terrain, h, hasFacility, now, cfg) {
-    const r = s - 0.7;
+  function drawGoldCrystalSprite(g, cx, cy, variant, invTilt) {
+    const flip = variant === 1 ? -1 : 1;
+    g.save();
+    g.translate(cx, cy + 2);
+    g.scale(flip, invTilt);
+
+    // 陰影
+    g.fillStyle = "rgba(30, 41, 59, 0.24)";
+    g.beginPath();
+    g.ellipse(1, 7, 15.5, 5.8, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // 3D 刻面岩石底座
+    isoPyramid(g, 0, 5, 24, 18, 0, 10, "#94a3b8", "#475569");
+
+    // 左側小金晶
+    fillPoly(g, [{ x: -11, y: -5 }, { x: -14, y: 5 }, { x: -9, y: 6.5 }], "#fef08a");
+    fillPoly(g, [{ x: -11, y: -5 }, { x: -6, y: 4.5 }, { x: -9, y: 6.5 }], "#f59e0b");
+
+    // 中央主 3D 金晶柱
+    fillPoly(g, [{ x: 0, y: -15 }, { x: -6.5, y: 2.5 }, { x: -1, y: 7.5 }], "#fef08a");
+    fillPoly(g, [{ x: 0, y: -15 }, { x: -1, y: 7.5 }, { x: 4.5, y: 6.5 }], "#fbbf24");
+    fillPoly(g, [{ x: 0, y: -15 }, { x: 7.5, y: 2.5 }, { x: 4.5, y: 6.5 }], "#d97706");
+
+    // 右側小金晶
+    fillPoly(g, [{ x: 11, y: -4.5 }, { x: 7, y: 5.5 }, { x: 11, y: 6.5 }], "#fde047");
+    fillPoly(g, [{ x: 11, y: -4.5 }, { x: 15, y: 4.5 }, { x: 11, y: 6.5 }], "#b45309");
+
+    drawSparkleStarOn(g, -2, -14, 3.5);
+    drawSparkleStarOn(g, 11, -5.5, 2.3);
+    g.restore();
+  }
+
+  function drawGrassBiomeSprite(g, cx, cy, variant) {
+    const tufts = [
+      [[-10, -4], [8, 5]],
+      [[-6, 6], [10, -5]],
+      [[0, -6], [-11, 4]]
+    ][variant % 3];
+
+    g.strokeStyle = "#22a559";
+    g.lineWidth = 1.2;
+    g.lineCap = "round";
+    g.beginPath();
+    for (let i = 0; i < tufts.length; i++) {
+      const tx = cx + tufts[i][0];
+      const ty = cy + tufts[i][1];
+      g.moveTo(tx, ty + 2);
+      g.lineTo(tx - 2.2, ty - 2);
+      g.moveTo(tx, ty + 2);
+      g.lineTo(tx + 2.0, ty - 1.6);
+    }
+    g.stroke();
+
+    // 精緻小野花
+    const flowerCols = ["#f9a8d4", "#fef08a", "#ffffff"];
+    g.fillStyle = flowerCols[variant % 3];
+    g.beginPath();
+    g.arc(cx - 8 + variant * 4, cy + 6 - variant * 2, 1.8, 0, Math.PI * 2);
+    g.fill();
+
+    if (variant !== 1) {
+      g.fillStyle = flowerCols[(variant + 1) % 3];
+      g.beginPath();
+      g.arc(cx + 9 - variant * 2, cy - 5 + variant * 3, 1.6, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  function bakeTerrainSprite(mode, terrain, variant, bare) {
+    const { c, g } = createOffscreen(TERRAIN_W, TERRAIN_H);
+    const s = App.CONFIG.HEX_SIZE;
+    const cfg = MODE_CFG[mode] || MODE_CFG["2.5d"];
+    const invTilt = 1 / cfg.tiltY;
+    const cx = TERRAIN_AX;
+    const cy = TERRAIN_AY;
     const pal = TERRAIN_PALETTE[terrain] || TERRAIN_PALETTE.grass;
-    const ex = cfg ? cfg.extrudeX : 0;
-    const ey = cfg ? cfg.extrudeY : 0;
 
-    // 計算 6 個頂點
+    if (terrain === "water") {
+      const r = s - 0.4;
+      const wy = cy + (cfg.extrudeY > 0 ? 4 : 0);
+      traceHexOn(g, cx, wy, r);
+      g.fillStyle = variant === 1 ? pal.topAlt : pal.top;
+      g.fill();
+
+      // 光澤海面反光
+      if (mode === "2.5d") {
+        g.beginPath();
+        g.moveTo(cx + HEX_CORNERS[3].x * r, wy + HEX_CORNERS[3].y * r);
+        g.lineTo(cx + HEX_CORNERS[4].x * r, wy + HEX_CORNERS[4].y * r);
+        g.lineTo(cx + HEX_CORNERS[5].x * r, wy + HEX_CORNERS[5].y * r);
+        g.lineTo(cx + HEX_CORNERS[0].x * r, wy + HEX_CORNERS[0].y * r);
+        g.closePath();
+        g.fillStyle = "rgba(255, 255, 255, 0.08)";
+        g.fill();
+      }
+
+      traceHexOn(g, cx, wy, r);
+      g.strokeStyle = pal.stroke;
+      g.lineWidth = 0.9;
+      g.stroke();
+
+      if (variant === 0) {
+        g.strokeStyle = "rgba(224, 242, 254, 0.52)";
+        g.lineWidth = 1.4;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(cx - 10, wy - 1);
+        g.quadraticCurveTo(cx - 5, wy - 4.2, cx, wy - 1);
+        g.quadraticCurveTo(cx + 5, wy - 4.2, cx + 10, wy - 1);
+        g.stroke();
+      } else if (variant === 2 && mode === "2.5d") {
+        drawSparkleStarOn(g, cx + 6, wy - 5, 2.4);
+      }
+      return c;
+    }
+
+    const r = s - 0.65;
+    const ex = cfg.extrudeX;
+    const ey = cfg.extrudeY;
     const v = [];
     for (let i = 0; i < 6; i++) {
       v.push({
@@ -540,1174 +728,808 @@ window.HexRealm = window.HexRealm || {};
       });
     }
 
-    // 立體岩壁（2D 模式 extrudeY === 0 時完全跳過）
+    // 2.5D 立體 3 側面稜柱（草皮垂邊 + 岩石斜角岩壁）
     if (ey > 0) {
-      if (cfg.cliffStrata) {
-        // 3D 雙層雕刻岩壁：上 28% 垂懸草坡／地貌邊緣 + 下 72% 岩石／砂岩岩層
-        const lipX = ex * 0.28;
-        const lipY = ey * 0.28;
-        const isSandstone = terrain === "wheat";
-        const rockDeep = isSandstone ? "#92400e" : "#475569";
-        const rockMid = isSandstone ? "#b45309" : "#64748b";
-        const rockLight = isSandstone ? "#d97706" : "#94a3b8";
+      const lipX = ex * 0.36;
+      const lipY = ey * 0.36;
 
-        // 下層 72% 岩石岩層
-        // 1. 右側深暗岩面 (v0 -> v1)
-        ctx.beginPath();
-        ctx.moveTo(v[0].x + lipX, v[0].y + lipY);
-        ctx.lineTo(v[1].x + lipX, v[1].y + lipY);
-        ctx.lineTo(v[1].x + ex, v[1].y + ey);
-        ctx.lineTo(v[0].x + ex, v[0].y + ey);
-        ctx.closePath();
-        ctx.fillStyle = rockDeep;
-        ctx.fill();
+      // 下層岩石斜角岩壁
+      fillPoly(g, [
+        { x: v[0].x + lipX, y: v[0].y + lipY },
+        { x: v[1].x + lipX, y: v[1].y + lipY },
+        { x: v[1].x + ex, y: v[1].y + ey },
+        { x: v[0].x + ex, y: v[0].y + ey }
+      ], pal.rockDeep);
 
-        // 2. 右下暗岩面 (v1 -> v2)
-        ctx.beginPath();
-        ctx.moveTo(v[1].x + lipX, v[1].y + lipY);
-        ctx.lineTo(v[2].x + lipX, v[2].y + lipY);
-        ctx.lineTo(v[2].x + ex, v[2].y + ey);
-        ctx.lineTo(v[1].x + ex, v[1].y + ey);
-        ctx.closePath();
-        ctx.fillStyle = rockMid;
-        ctx.fill();
+      fillPoly(g, [
+        { x: v[1].x + lipX, y: v[1].y + lipY },
+        { x: v[2].x + lipX, y: v[2].y + lipY },
+        { x: v[2].x + ex, y: v[2].y + ey },
+        { x: v[1].x + ex, y: v[1].y + ey }
+      ], pal.rockRight);
 
-        // 3. 左下暖中明岩面 (v2 -> v3)
-        ctx.beginPath();
-        ctx.moveTo(v[2].x + lipX, v[2].y + lipY);
-        ctx.lineTo(v[3].x + lipX, v[3].y + lipY);
-        ctx.lineTo(v[3].x + ex, v[3].y + ey);
-        ctx.lineTo(v[2].x + ex, v[2].y + ey);
-        ctx.closePath();
-        ctx.fillStyle = rockLight;
-        ctx.fill();
+      fillPoly(g, [
+        { x: v[2].x + lipX, y: v[2].y + lipY },
+        { x: v[3].x + lipX, y: v[3].y + lipY },
+        { x: v[3].x + ex, y: v[3].y + ey },
+        { x: v[2].x + ex, y: v[2].y + ey }
+      ], pal.rockLeft);
 
-        // 岩層中段紋理折痕
-        const midX = ex * 0.64;
-        const midY = ey * 0.64;
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.14)";
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.moveTo(v[0].x + midX, v[0].y + midY);
-        ctx.lineTo(v[1].x + midX, v[1].y + midY);
-        ctx.lineTo(v[2].x + midX, v[2].y + midY);
-        ctx.lineTo(v[3].x + midX, v[3].y + midY);
-        ctx.stroke();
+      // 上層草皮垂懸邊緣
+      fillPoly(g, [v[0], v[1], { x: v[1].x + lipX, y: v[1].y + lipY }, { x: v[0].x + lipX, y: v[0].y + lipY }], pal.lipDeep);
+      fillPoly(g, [v[1], v[2], { x: v[2].x + lipX, y: v[2].y + lipY }, { x: v[1].x + lipX, y: v[1].y + lipY }], pal.lipRight);
+      fillPoly(g, [v[2], v[3], { x: v[3].x + lipX, y: v[3].y + lipY }, { x: v[2].x + lipX, y: v[2].y + lipY }], pal.lipLeft);
 
-        // 上層 28% 地貌草皮／土層垂邊
-        ctx.beginPath();
-        ctx.moveTo(v[0].x, v[0].y);
-        ctx.lineTo(v[1].x, v[1].y);
-        ctx.lineTo(v[1].x + lipX, v[1].y + lipY);
-        ctx.lineTo(v[0].x + lipX, v[0].y + lipY);
-        ctx.closePath();
-        ctx.fillStyle = pal.sideRightDeep;
-        ctx.fill();
+      // 岩壁垂邊陰影線與底緣 AO
+      g.strokeStyle = "rgba(15, 23, 42, 0.22)";
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.moveTo(v[0].x + lipX, v[0].y + lipY);
+      g.lineTo(v[1].x + lipX, v[1].y + lipY);
+      g.lineTo(v[2].x + lipX, v[2].y + lipY);
+      g.lineTo(v[3].x + lipX, v[3].y + lipY);
+      g.stroke();
 
-        ctx.beginPath();
-        ctx.moveTo(v[1].x, v[1].y);
-        ctx.lineTo(v[2].x, v[2].y);
-        ctx.lineTo(v[2].x + lipX, v[2].y + lipY);
-        ctx.lineTo(v[1].x + lipX, v[1].y + lipY);
-        ctx.closePath();
-        ctx.fillStyle = pal.sideRight;
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.moveTo(v[2].x, v[2].y);
-        ctx.lineTo(v[3].x, v[3].y);
-        ctx.lineTo(v[3].x + lipX, v[3].y + lipY);
-        ctx.lineTo(v[2].x + lipX, v[2].y + lipY);
-        ctx.closePath();
-        ctx.fillStyle = pal.sideLeft;
-        ctx.fill();
-
-        // 草坡垂邊下緣陰影線
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.22)";
-        ctx.lineWidth = 1.0;
-        ctx.beginPath();
-        ctx.moveTo(v[0].x + lipX, v[0].y + lipY);
-        ctx.lineTo(v[1].x + lipX, v[1].y + lipY);
-        ctx.lineTo(v[2].x + lipX, v[2].y + lipY);
-        ctx.lineTo(v[3].x + lipX, v[3].y + lipY);
-        ctx.stroke();
-
-        // 岩壁底緣水面接觸環境光遮蔽（AO）暗線
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.34)";
-        ctx.lineWidth = 2.0;
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        ctx.moveTo(v[0].x + ex, v[0].y + ey);
-        ctx.lineTo(v[1].x + ex, v[1].y + ey);
-        ctx.lineTo(v[2].x + ex, v[2].y + ey);
-        ctx.lineTo(v[3].x + ex, v[3].y + ey);
-        ctx.stroke();
-      } else {
-        // 2.5D 經典單層 3 側面立體斜角岩壁
-        ctx.beginPath();
-        ctx.moveTo(v[0].x, v[0].y);
-        ctx.lineTo(v[1].x, v[1].y);
-        ctx.lineTo(v[1].x + ex, v[1].y + ey);
-        ctx.lineTo(v[0].x + ex, v[0].y + ey);
-        ctx.closePath();
-        ctx.fillStyle = pal.sideRightDeep;
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.moveTo(v[1].x, v[1].y);
-        ctx.lineTo(v[2].x, v[2].y);
-        ctx.lineTo(v[2].x + ex, v[2].y + ey);
-        ctx.lineTo(v[1].x + ex, v[1].y + ey);
-        ctx.closePath();
-        ctx.fillStyle = pal.sideRight;
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.moveTo(v[2].x, v[2].y);
-        ctx.lineTo(v[3].x, v[3].y);
-        ctx.lineTo(v[3].x + ex, v[3].y + ey);
-        ctx.lineTo(v[2].x + ex, v[2].y + ey);
-        ctx.closePath();
-        ctx.fillStyle = pal.sideLeft;
-        ctx.fill();
-      }
-
-      // 側面轉角細緻折線
-      ctx.strokeStyle = "rgba(15, 23, 42, 0.16)";
-      ctx.lineWidth = 0.85;
-      ctx.beginPath();
-      ctx.moveTo(v[1].x, v[1].y);
-      ctx.lineTo(v[1].x + ex, v[1].y + ey);
-      ctx.moveTo(v[2].x, v[2].y);
-      ctx.lineTo(v[2].x + ex, v[2].y + ey);
-      ctx.stroke();
+      g.strokeStyle = "rgba(15, 23, 42, 0.30)";
+      g.lineWidth = 1.6;
+      g.lineJoin = "round";
+      g.beginPath();
+      g.moveTo(v[0].x + ex, v[0].y + ey);
+      g.lineTo(v[1].x + ex, v[1].y + ey);
+      g.lineTo(v[2].x + ex, v[2].y + ey);
+      g.lineTo(v[3].x + ex, v[3].y + ey);
+      g.stroke();
     }
 
     // 頂面主色
-    ctx.beginPath();
-    ctx.moveTo(v[0].x, v[0].y);
-    for (let i = 1; i < 6; i++) ctx.lineTo(v[i].x, v[i].y);
-    ctx.closePath();
-    ctx.fillStyle = (h % 5 === 0) ? pal.topAlt : pal.top;
-    ctx.fill();
+    fillPoly(g, v, variant === 2 ? pal.topAlt : pal.top);
 
-    // 左上方向性日光微暖漸層面（2.5D/3D）
     if (ey > 0) {
-      ctx.beginPath();
-      ctx.moveTo(v[3].x, v[3].y);
-      ctx.lineTo(v[4].x, v[4].y);
-      ctx.lineTo(v[5].x, v[5].y);
-      ctx.lineTo(v[0].x, v[0].y);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(255, 255, 240, 0.09)";
-      ctx.fill();
-
-      // 左上明亮斜角高光邊緣
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.48)";
-      ctx.lineWidth = 1.4;
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(v[3].x, v[3].y);
-      ctx.lineTo(v[4].x, v[4].y);
-      ctx.lineTo(v[5].x, v[5].y);
-      ctx.lineTo(v[0].x, v[0].y);
-      ctx.stroke();
+      // 左上向陽高光面與銳利頂緣
+      fillPoly(g, [v[3], v[4], v[5], v[0]], "rgba(255, 255, 240, 0.09)");
+      g.strokeStyle = "rgba(255, 255, 255, 0.50)";
+      g.lineWidth = 1.3;
+      g.lineJoin = "round";
+      g.beginPath();
+      g.moveTo(v[3].x, v[3].y);
+      g.lineTo(v[4].x, v[4].y);
+      g.lineTo(v[5].x, v[5].y);
+      g.lineTo(v[0].x, v[0].y);
+      g.stroke();
     }
 
-    // 細緻外框
-    ctx.strokeStyle = ey > 0 ? pal.stroke : "rgba(15, 23, 42, 0.14)";
-    ctx.lineWidth = ey > 0 ? 0.9 : 1.05;
-    ctx.beginPath();
-    ctx.moveTo(v[0].x, v[0].y);
-    for (let i = 1; i < 6; i++) ctx.lineTo(v[i].x, v[i].y);
-    ctx.closePath();
-    ctx.stroke();
+    // 外框
+    g.strokeStyle = ey > 0 ? pal.stroke : "rgba(15, 23, 42, 0.14)";
+    g.lineWidth = ey > 0 ? 0.9 : 1.05;
+    traceHexOn(g, cx, cy, r);
+    g.stroke();
 
-    // 地貌低多邊形微縮裝飾（無建築時完整呈現）
-    if (hasFacility) return;
+    // 地貌裝飾（有建築時省略，保持建築乾淨）
+    if (bare) return c;
 
+    if (mode === "2d") {
+      // 2D 極簡俯視地貌標記
+      if (terrain === "forest") {
+        const trees = [[-10, -4, 7.5], [10, -2, 7.0], [0, 7, 8.2]];
+        for (let i = 0; i < trees.length; i++) {
+          g.fillStyle = "#047857";
+          g.beginPath();
+          g.arc(cx + trees[i][0] + 1, cy + trees[i][1] + 1, trees[i][2], 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = "#10b981";
+          g.beginPath();
+          g.arc(cx + trees[i][0], cy + trees[i][1], trees[i][2] * 0.86, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else if (terrain === "wheat") {
+        g.strokeStyle = "rgba(180, 83, 9, 0.35)";
+        g.lineWidth = 2.0;
+        g.lineCap = "round";
+        for (let row = -9; row <= 9; row += 6) {
+          g.beginPath();
+          g.moveTo(cx - 13, cy + row);
+          g.lineTo(cx + 13, cy + row + 2);
+          g.stroke();
+        }
+      } else if (terrain === "gold_vein") {
+        g.fillStyle = "#f59e0b";
+        g.beginPath();
+        g.moveTo(cx, cy - 11);
+        g.lineTo(cx + 9, cy);
+        g.lineTo(cx, cy + 11);
+        g.lineTo(cx - 9, cy);
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#fef08a";
+        g.beginPath();
+        g.moveTo(cx, cy - 7);
+        g.lineTo(cx + 5, cy);
+        g.lineTo(cx, cy + 7);
+        g.lineTo(cx - 5, cy);
+        g.closePath();
+        g.fill();
+      } else if (terrain === "grass") {
+        drawGrassBiomeSprite(g, cx, cy, variant);
+      }
+      return c;
+    }
+
+    // 2.5D 立體地貌細節
     if (terrain === "forest") {
-      drawPineTree(cx - 11, cy - 2, 0.88, cfg);
-      drawPineTree(cx + 10, cy - 1, 0.82, cfg);
-      drawPineTree(cx, cy + 7, 1.02, cfg);
+      if (variant === 0) {
+        drawPineTreeSprite(g, cx - 11, cy - 2, 0.86, invTilt);
+        drawPineTreeSprite(g, cx + 10, cy - 1, 0.80, invTilt);
+        drawPineTreeSprite(g, cx, cy + 7, 1.0, invTilt);
+      } else if (variant === 1) {
+        drawPineTreeSprite(g, cx - 9, cy - 5, 0.82, invTilt);
+        drawPineTreeSprite(g, cx + 11, cy + 1, 0.90, invTilt);
+        drawPineTreeSprite(g, cx - 4, cy + 8, 0.94, invTilt);
+      } else {
+        drawPineTreeSprite(g, cx + 2, cy - 6, 0.88, invTilt);
+        drawPineTreeSprite(g, cx - 12, cy + 3, 0.86, invTilt);
+        drawPineTreeSprite(g, cx + 10, cy + 6, 0.96, invTilt);
+      }
     } else if (terrain === "wheat") {
-      drawWheatField(cx, cy, h, now, cfg);
+      drawWheatSheavesSprite(g, cx, cy, variant, invTilt);
     } else if (terrain === "gold_vein") {
-      drawGoldCrystals(cx, cy, cfg);
+      drawGoldCrystalSprite(g, cx, cy, variant, invTilt);
     } else if (terrain === "grass") {
-      drawGrassDetails(cx, cy, h);
+      drawGrassBiomeSprite(g, cx, cy, variant);
     }
+
+    return c;
   }
 
-  function drawGrassDetails(cx, cy, h) {
-    // 細緻小草叢 V 葉
-    ctx.strokeStyle = "#22a559";
-    ctx.lineWidth = 1.2;
-    ctx.lineCap = "round";
-    const ox = ((h & 7) - 3.5) * 2.2;
-    const oy = (((h >> 3) & 7) - 3.5) * 1.8;
-
-    ctx.beginPath();
-    ctx.moveTo(cx + ox - 5, cy + oy + 2);
-    ctx.lineTo(cx + ox - 7, cy + oy - 2);
-    ctx.moveTo(cx + ox - 5, cy + oy + 2);
-    ctx.lineTo(cx + ox - 3, cy + oy - 1.5);
-    ctx.stroke();
-
-    if ((h % 3) === 0) {
-      // 粉彩野花點綴（粉紅 / 奶油黃 / 純白）
-      const colors = ["#f9a8d4", "#fef08a", "#ffffff"];
-      ctx.fillStyle = colors[h % 3];
-      ctx.beginPath();
-      ctx.arc(cx - 8 + (h % 5), cy + 5 - (h % 4), 1.8, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = colors[(h + 1) % 3];
-      ctx.beginPath();
-      ctx.arc(cx + 9 - (h % 4), cy - 4 + (h % 5), 1.6, 0, Math.PI * 2);
-      ctx.fill();
+  function getTerrainSprite(mode, terrain, variant, bare) {
+    const v = bare ? 0 : (variant % 3);
+    const key = `${mode}_${terrain}_${v}_${bare ? 1 : 0}`;
+    let spr = terrainSpriteCache.get(key);
+    if (!spr) {
+      spr = bakeTerrainSprite(mode, terrain, v, bare);
+      terrainSpriteCache.set(key, spr);
     }
+    return spr;
   }
 
-  function drawPineTree(x, y, sc, cfg) {
-    // 傾斜地表方向性投射陰影（在直立變換之前）
-    drawCastShadow(x, y + 3.5 * sc, 7.2 * sc, 3.6 * sc, cfg);
+  /* ============================================================
+     2. 離屏 True 2.5D Isometric 3D 建築 Sprite 烘焙與快取
+  ============================================================ */
+  function drawLevelPillOn(g, cx, cy, lv) {
+    const stars = "★".repeat(Math.min(3, Math.max(1, lv)));
+    const pillW = 10 + Math.min(3, Math.max(1, lv)) * 7.5;
+    const pillY = cy + 16;
+    drawRoundedRectOn(g, cx - pillW * 0.5, pillY, pillW, 11.5, 5.75);
+    g.fillStyle = "rgba(15, 23, 42, 0.80)";
+    g.fill();
+    g.strokeStyle = "rgba(253, 224, 71, 0.42)";
+    g.lineWidth = 0.8;
+    g.stroke();
 
-    ctx.save();
-    ctx.translate(x, y);
-    if (cfg && cfg.tiltY !== 1) {
-      ctx.scale(1, 1 / cfg.tiltY);
-    }
-
-    // 地面投影橢圓
-    ctx.fillStyle = "rgba(6, 78, 59, 0.26)";
-    ctx.beginPath();
-    ctx.ellipse(1.5 * sc, 4.8 * sc, 7.2 * sc, 2.8 * sc, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 樹幹（左亮右暗）
-    ctx.fillStyle = "#92400e";
-    ctx.fillRect(-1.8 * sc, 0.5 * sc, 1.8 * sc, 4.6 * sc);
-    ctx.fillStyle = "#5c2608";
-    ctx.fillRect(0, 0.5 * sc, 1.8 * sc, 4.6 * sc);
-
-    // 三層堆疊低多邊形松樹冠（左向陽亮面 / 右背光暗面）
-    const tiers = [
-      { topY: -6.5, baseY: 1.8, halfW: 8.2, left: "#10b981", right: "#047857" },
-      { topY: -12.0, baseY: -3.0, halfW: 6.6, left: "#16c784", right: "#059669" },
-      { topY: -17.0, baseY: -8.2, halfW: 4.8, left: "#34d399", right: "#0d9466" }
-    ];
-
-    for (let i = 0; i < tiers.length; i++) {
-      const t = tiers[i];
-      ctx.fillStyle = t.left;
-      ctx.beginPath();
-      ctx.moveTo(0, t.topY * sc);
-      ctx.lineTo(-t.halfW * sc, t.baseY * sc);
-      ctx.lineTo(0, (t.baseY + 0.8) * sc);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = t.right;
-      ctx.beginPath();
-      ctx.moveTo(0, t.topY * sc);
-      ctx.lineTo(t.halfW * sc, t.baseY * sc);
-      ctx.lineTo(0, (t.baseY + 0.8) * sc);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
+    g.font = "bold 8.5px sans-serif";
+    g.fillStyle = "#fde047";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(stars, cx, pillY + 6.1);
   }
 
-  function drawWheatField(cx, cy, h, now, cfg) {
-    // 整齊斜向犁溝線條（平貼地表）
-    ctx.strokeStyle = "rgba(180, 83, 9, 0.22)";
-    ctx.lineWidth = 1.6;
-    ctx.lineCap = "round";
-    for (let row = -8; row <= 8; row += 5.5) {
-      const len = 14 - Math.abs(row) * 0.55;
-      ctx.beginPath();
-      ctx.moveTo(cx - len, cy + row - 2);
-      ctx.lineTo(cx + len, cy + row + 3);
-      ctx.stroke();
-    }
+  function bake2DBuilding(g, cx, cy, type, col, colDark, colLight, lv) {
+    // 簡潔 2D 俯視建築幾何圖標
+    g.fillStyle = "rgba(15, 23, 42, 0.16)";
+    g.beginPath();
+    g.ellipse(cx + 1.5, cy + 2.5, 19, 15, 0, 0, Math.PI * 2);
+    g.fill();
 
-    // 搖曳金黃麥穗（在 3D 模式下直立挺拔）
-    const sway = Math.sin(now * 0.0022 + (h & 15)) * 1.4;
-    const invTilt = (cfg && cfg.tiltY) ? (1 / cfg.tiltY) : 1;
-    const stalks = [
-      [-11, -4], [-3, -8], [7, -5],
-      [-9, 6], [1, 2], [10, 6]
-    ];
-    for (let i = 0; i < stalks.length; i++) {
-      const ox = cx + stalks[i][0];
-      const oy = cy + stalks[i][1];
-      ctx.save();
-      ctx.translate(ox, oy + 4);
-      if (invTilt !== 1) ctx.scale(1, invTilt);
-
-      ctx.strokeStyle = "#b45309";
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(sway * 0.5, -4, sway, -8);
-      ctx.stroke();
-
-      // 麥穗頭
-      ctx.fillStyle = "#f59e0b";
-      ctx.beginPath();
-      ctx.ellipse(sway, -8.5, 1.5, 2.6, 0.25, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  function drawGoldCrystals(cx, cy, cfg) {
-    // 傾斜地表方向性投射陰影
-    drawCastShadow(cx, cy + 5, 13.5, 6.2, cfg);
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    if (cfg && cfg.tiltY !== 1) {
-      ctx.scale(1, 1 / cfg.tiltY);
-    }
-
-    // 地面陰影
-    ctx.fillStyle = "rgba(30, 41, 59, 0.22)";
-    ctx.beginPath();
-    ctx.ellipse(1, 8, 16, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 刻面岩石丘
-    ctx.fillStyle = "#94a3b8";
-    ctx.beginPath();
-    ctx.moveTo(-15, 8);
-    ctx.lineTo(-5, -3);
-    ctx.lineTo(3, 8);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#64748b";
-    ctx.beginPath();
-    ctx.moveTo(-5, -3);
-    ctx.lineTo(15, 8);
-    ctx.lineTo(2, 8);
-    ctx.closePath();
-    ctx.fill();
-
-    // 左側小金晶
-    ctx.fillStyle = "#fef08a";
-    ctx.beginPath();
-    ctx.moveTo(-11, -5);
-    ctx.lineTo(-14, 6);
-    ctx.lineTo(-9, 7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#f59e0b";
-    ctx.beginPath();
-    ctx.moveTo(-11, -5);
-    ctx.lineTo(-6, 5);
-    ctx.lineTo(-9, 7);
-    ctx.closePath();
-    ctx.fill();
-
-    // 中央主金晶柱（多刻面）
-    ctx.fillStyle = "#fef08a";
-    ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.lineTo(-6.5, 3);
-    ctx.lineTo(-1, 8);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#fbbf24";
-    ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.lineTo(-1, 8);
-    ctx.lineTo(4.5, 7);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#d97706";
-    ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.lineTo(7.5, 3);
-    ctx.lineTo(4.5, 7);
-    ctx.closePath();
-    ctx.fill();
-
-    // 右側小金晶
-    ctx.fillStyle = "#fde047";
-    ctx.beginPath();
-    ctx.moveTo(11, -4);
-    ctx.lineTo(7, 6);
-    ctx.lineTo(11, 7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#b45309";
-    ctx.beginPath();
-    ctx.moveTo(11, -4);
-    ctx.lineTo(15, 5);
-    ctx.lineTo(11, 7);
-    ctx.closePath();
-    ctx.fill();
-
-    // 銳利 4 芒星高光
-    drawSparkleStar(-2, -13, 3.6);
-    drawSparkleStar(11, -5, 2.5);
-    ctx.restore();
-  }
-
-  /* -------------------- 手工低多邊形向量王國建築（全 7 種零 Emoji） -------------------- */
-  function drawFacility(cx, cy, tileData, bannerColor, now, cfg) {
-    const type = tileData.type;
-    const lv = Math.max(1, Number(tileData.lv) || 1);
-    const col = bannerColor || "#2563eb";
-    const colDark = shadeHex(col, 0.72);
-    const colLight = shadeHex(col, 1.15);
-
-    // 在傾斜六角地表投射方向性日光陰影（先於直立變換）
-    if (cfg && cfg.castShadow) {
-      const shadowSizes = {
-        capital: [20, 10],
-        wall: [19, 8],
-        tower: [13, 9],
-        house: [16, 8],
-        farm: [14, 7],
-        mine: [18, 9],
-        barracks: [17, 8.5]
-      };
-      const sz = shadowSizes[type] || [14, 7];
-      drawCastShadow(cx, cy + 8, sz[0], sz[1], cfg);
-    }
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    if (cfg && cfg.tiltY !== 1) {
-      ctx.scale(1, 1 / cfg.tiltY);
-    }
-    cx = 0;
-    cy = 0;
     switch (type) {
       case "capital": {
-        // 地面接觸陰影
-        ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
-        ctx.beginPath();
-        ctx.ellipse(cx + 1, cy + 12.5, 21, 7.5, 0, 0, Math.PI * 2);
-        ctx.fill();
+        drawRoundedRectOn(g, cx - 17, cy - 17, 34, 34, 6);
+        g.fillStyle = "#f1f5f9";
+        g.fill();
+        g.strokeStyle = "#64748b";
+        g.lineWidth = 1.6;
+        g.stroke();
+        // 4 角塔
+        const corners = [[-16, -16], [10, -16], [-16, 10], [10, 10]];
+        for (let i = 0; i < 4; i++) {
+          g.fillStyle = col;
+          g.fillRect(cx + corners[i][0], cy + corners[i][1], 7, 7);
+        }
+        // 中央王國尖頂
+        g.fillStyle = col;
+        g.beginPath();
+        g.moveTo(cx, cy - 11);
+        g.lineTo(cx + 11, cy);
+        g.lineTo(cx, cy + 11);
+        g.lineTo(cx - 11, cy);
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#facc15";
+        g.beginPath();
+        g.arc(cx, cy, 3.2, 0, Math.PI * 2);
+        g.fill();
+        break;
+      }
+      case "wall": {
+        drawRoundedRectOn(g, cx - 20, cy - 7, 40, 14, 3);
+        g.fillStyle = "#e2e8f0";
+        g.fill();
+        g.strokeStyle = "#64748b";
+        g.lineWidth = 1.6;
+        g.stroke();
+        g.fillStyle = "#ffffff";
+        for (let i = 0; i < 4; i++) {
+          g.fillRect(cx - 16 + i * 9, cy - 4, 5, 8);
+        }
+        break;
+      }
+      case "tower": {
+        g.fillStyle = "#e2e8f0";
+        g.beginPath();
+        g.arc(cx, cy, 13, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = "#64748b";
+        g.lineWidth = 1.6;
+        g.stroke();
+        g.fillStyle = col;
+        g.beginPath();
+        g.arc(cx, cy, 8.5, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#ffffff";
+        g.beginPath();
+        g.arc(cx, cy, 2.2, 0, Math.PI * 2);
+        g.fill();
+        break;
+      }
+      case "house": {
+        const huts = [[-9, -6, 13, 10, "#f97316"], [3, 2, 14, 11, "#ef4444"]];
+        for (let i = 0; i < huts.length; i++) {
+          const [hx, hy, hw, hh, roof] = huts[i];
+          g.fillStyle = roof;
+          g.fillRect(cx + hx, cy + hy, hw, hh);
+          g.strokeStyle = "#7c2d12";
+          g.lineWidth = 1.2;
+          g.strokeRect(cx + hx, cy + hy, hw, hh);
+          g.beginPath();
+          g.moveTo(cx + hx, cy + hy + hh * 0.5);
+          g.lineTo(cx + hx + hw, cy + hy + hh * 0.5);
+          g.stroke();
+        }
+        break;
+      }
+      case "farm": {
+        drawRoundedRectOn(g, cx - 17, cy - 12, 22, 24, 3);
+        g.fillStyle = "#facc15";
+        g.fill();
+        g.strokeStyle = "#b45309";
+        g.lineWidth = 1.2;
+        g.stroke();
+        g.fillStyle = "#dc2626";
+        g.beginPath();
+        g.arc(cx + 10, cy, 7, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = "#fef9c3";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(cx + 3, cy - 7); g.lineTo(cx + 17, cy + 7);
+        g.moveTo(cx + 17, cy - 7); g.lineTo(cx + 3, cy + 7);
+        g.stroke();
+        break;
+      }
+      case "mine": {
+        g.fillStyle = "#64748b";
+        g.beginPath();
+        g.moveTo(cx - 16, cy + 8);
+        g.lineTo(cx - 4, cy - 13);
+        g.lineTo(cx + 16, cy + 8);
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#facc15";
+        g.beginPath();
+        g.arc(cx + 4, cy + 2, 5.5, 0, Math.PI * 2);
+        g.fill();
+        break;
+      }
+      case "barracks": {
+        g.fillStyle = col;
+        g.beginPath();
+        g.moveTo(cx, cy - 14);
+        g.lineTo(cx + 16, cy);
+        g.lineTo(cx, cy + 14);
+        g.lineTo(cx - 16, cy);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = "#ffffff";
+        g.lineWidth = 1.6;
+        g.stroke();
+        g.beginPath();
+        g.moveTo(cx - 8, cy); g.lineTo(cx + 8, cy);
+        g.moveTo(cx, cy - 8); g.lineTo(cx, cy + 8);
+        g.stroke();
+        break;
+      }
+      default: {
+        g.fillStyle = col;
+        g.fillRect(cx - 8, cy - 8, 16, 16);
+      }
+    }
+    drawLevelPillOn(g, cx, cy, lv);
+  }
 
-        // 寬石底座（左向陽 / 右背光）
-        ctx.fillStyle = "#f1f5f9";
-        ctx.fillRect(cx - 19, cy + 6, 20, 6);
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillRect(cx + 1, cy + 6, 18, 6);
-        ctx.fillStyle = "#94a3b8";
-        ctx.fillRect(cx - 19, cy + 11, 38, 1.6);
+  function bake25DBuilding(g, cx, cy, type, col, colDark, colLight, lv) {
+    switch (type) {
+      case "capital": {
+        // 寬大地表陰影
+        drawIsoShadow(g, cx, cy + 4, 29, 14);
 
-        // 主城堡白石城牆
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(cx - 14, cy - 7, 15, 14);
-        ctx.fillStyle = "#dbe3ec";
-        ctx.fillRect(cx + 1, cy - 7, 13, 14);
+        // 1. 寬大白石基底台座
+        isoBox(g, cx, cy, 36, 36, 5, "#f1f5f9", "#cbd5e1", "#94a3b8", 0);
 
-        // 左右角塔
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(cx - 20, cy - 13, 5, 21);
-        ctx.fillStyle = "#e2e8f0";
-        ctx.fillRect(cx - 15, cy - 13, 4, 21);
+        // 2. 後方角塔 (N: -13, -13)
+        const tN = isoPt(cx, cy, -13, -13, 5);
+        isoBox(g, tN.x, tN.y, 9, 9, 17, "#f8fafc", "#e2e8f0", "#94a3b8", 0);
+        isoPyramid(g, tN.x, tN.y, 11, 11, 17, 9, col, colDark);
 
-        ctx.fillStyle = "#e2e8f0";
-        ctx.fillRect(cx + 11, cy - 13, 4.5, 21);
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillRect(cx + 15.5, cy - 13, 4.5, 21);
+        // 3. 左角塔 (W: -13, +13) 與 右角塔 (E: +13, -13)
+        const tW = isoPt(cx, cy, -13, 13, 5);
+        isoBox(g, tW.x, tW.y, 9, 9, 15, "#ffffff", "#e2e8f0", "#94a3b8", 0);
+        isoPyramid(g, tW.x, tW.y, 11, 11, 15, 8.5, col, colDark);
 
-        // 角塔城垛
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(cx - 20.5, cy - 16, 3.5, 3);
-        ctx.fillRect(cx - 14.5, cy - 16, 3.5, 3);
-        ctx.fillStyle = "#e2e8f0";
-        ctx.fillRect(cx + 11, cy - 16, 3.5, 3);
-        ctx.fillRect(cx + 17, cy - 16, 3.5, 3);
+        const tE = isoPt(cx, cy, 13, -13, 5);
+        isoBox(g, tE.x, tE.y, 9, 9, 15, "#f8fafc", "#cbd5e1", "#8b9bb0", 0);
+        isoPyramid(g, tE.x, tE.y, 11, 11, 15, 8.5, col, colDark);
 
-        // 牆身細石縫與箭孔
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(cx - 16.5, cy - 7, 2, 4.5);
-        ctx.fillRect(cx + 14.5, cy - 7, 2, 4.5);
+        // 4. 中央高聳白石主堡
+        isoBox(g, cx, cy, 20, 20, 23, "#ffffff", "#f1f5f9", "#cbd5e1", 5);
 
-        // 中央主樓塔身
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(cx - 9, cy - 16, 9, 10);
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillRect(cx, cy - 16, 9, 10);
+        // 主堡正面（左前向陽面）深色拱形城門
+        const gateL = isoPt(cx, cy, -3.5, 10.1, 5);
+        const gateR = isoPt(cx, cy,  3.5, 10.1, 5);
+        const gateTL = isoPt(cx, cy, -3.5, 10.1, 13.5);
+        const gateTR = isoPt(cx, cy,  3.5, 10.1, 13.5);
+        const gateApex = isoPt(cx, cy, 0, 10.1, 16.5);
+        fillPoly(g, [gateL, gateTL, gateApex, gateTR, gateR], "#3b1d0a", "#94a3b8", 1.1);
 
-        // 中央尖錐王國色屋頂（左亮右暗）
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 28);
-        ctx.lineTo(cx - 11, cy - 15);
-        ctx.lineTo(cx, cy - 15);
-        ctx.closePath();
-        ctx.fill();
+        // 主堡小箭孔窗（右前陰影面）
+        const win1 = isoPt(cx, cy, 10.1, -2, 16);
+        const win2 = isoPt(cx, cy, 10.1,  3, 16);
+        g.fillStyle = "#1e293b";
+        g.fillRect(win1.x - 1, win1.y - 3, 2, 5);
+        g.fillRect(win2.x - 1, win2.y - 3, 2, 5);
 
-        ctx.fillStyle = colDark;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 28);
-        ctx.lineTo(cx + 11, cy - 15);
-        ctx.lineTo(cx, cy - 15);
-        ctx.closePath();
-        ctx.fill();
+        // 5. 前角低矮衛塔 (S: +13, +13，不遮擋主堡城門)
+        const tS = isoPt(cx, cy, 13, 13, 5);
+        isoBox(g, tS.x, tS.y, 8.5, 8.5, 11, "#ffffff", "#e2e8f0", "#94a3b8", 0);
+        isoPyramid(g, tS.x, tS.y, 10.5, 10.5, 11, 7.5, col, colDark);
 
-        // 拱形木鐵城門
-        ctx.fillStyle = "#94a3b8";
-        ctx.beginPath();
-        ctx.arc(cx, cy + 11, 6.2, Math.PI, 0);
-        ctx.fill();
-        ctx.fillStyle = "#451a03";
-        ctx.beginPath();
-        ctx.arc(cx, cy + 11, 4.8, Math.PI, 0);
-        ctx.fill();
-        ctx.strokeStyle = "#1e293b";
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy + 6.5);
-        ctx.lineTo(cx, cy + 11);
-        ctx.moveTo(cx - 4.2, cy + 9);
-        ctx.lineTo(cx + 4.2, cy + 9);
-        ctx.stroke();
+        // 6. 中央王國色高聳尖塔屋頂
+        isoPyramid(g, cx, cy, 23, 23, 28, 19, col, colDark);
 
-        // 向量金色王冠尖飾（無 Emoji）
-        ctx.fillStyle = "#facc15";
-        ctx.beginPath();
-        ctx.moveTo(cx - 3.5, cy - 16.5);
-        ctx.lineTo(cx - 4.2, cy - 20.5);
-        ctx.lineTo(cx - 1.5, cy - 18.5);
-        ctx.lineTo(cx, cy - 21.5);
-        ctx.lineTo(cx + 1.5, cy - 18.5);
-        ctx.lineTo(cx + 4.2, cy - 20.5);
-        ctx.lineTo(cx + 3.5, cy - 16.5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = "#a16207";
-        ctx.lineWidth = 0.7;
-        ctx.stroke();
+        // 7. 金色尖飾球與皇家燕尾旗
+        const spireTop = isoPt(cx, cy, 0, 0, 47);
+        g.strokeStyle = "#475569";
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.moveTo(spireTop.x, spireTop.y);
+        g.lineTo(spireTop.x, spireTop.y - 12);
+        g.stroke();
 
-        // 飄揚燕尾王旗
-        const wave = Math.sin(now * 0.005) * 2.2;
-        ctx.strokeStyle = "#475569";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 28);
-        ctx.lineTo(cx, cy - 39);
-        ctx.stroke();
+        g.fillStyle = "#facc15";
+        g.beginPath();
+        g.arc(spireTop.x, spireTop.y - 1, 2.5, 0, Math.PI * 2);
+        g.fill();
 
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 39);
-        ctx.lineTo(cx + 13, cy - 36.5 + wave);
-        ctx.lineTo(cx + 9.5, cy - 34 + wave * 0.6);
-        ctx.lineTo(cx + 13, cy - 31.5 + wave);
-        ctx.lineTo(cx, cy - 32);
-        ctx.closePath();
-        ctx.fill();
+        g.fillStyle = col;
+        g.beginPath();
+        g.moveTo(spireTop.x, spireTop.y - 12);
+        g.lineTo(spireTop.x + 12, spireTop.y - 9.5);
+        g.lineTo(spireTop.x + 8.5, spireTop.y - 7);
+        g.lineTo(spireTop.x + 12, spireTop.y - 4.5);
+        g.lineTo(spireTop.x, spireTop.y - 5);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = "#fde047";
+        g.lineWidth = 0.8;
+        g.stroke();
         break;
       }
 
       case "wall": {
-        // 地面接觸陰影
-        ctx.fillStyle = "rgba(15, 23, 42, 0.2)";
-        ctx.beginPath();
-        ctx.ellipse(cx + 1, cy + 10.5, 22, 5.5, 0, 0, Math.PI * 2);
-        ctx.fill();
+        drawIsoShadow(g, cx, cy + 4, 25, 10);
 
-        // 左右傾斜石扶壁
-        ctx.fillStyle = "#e2e8f0";
-        ctx.beginPath();
-        ctx.moveTo(cx - 21, cy + 10);
-        ctx.lineTo(cx - 17, cy - 4);
-        ctx.lineTo(cx - 14, cy - 4);
-        ctx.lineTo(cx - 14, cy + 10);
-        ctx.closePath();
-        ctx.fill();
+        // 厚實等距 3D 石砌城牆主體
+        isoBox(g, cx, cy, 38, 14, 15, "#f8fafc", "#e2e8f0", "#94a3b8", 0);
 
-        ctx.fillStyle = "#94a3b8";
-        ctx.beginPath();
-        ctx.moveTo(cx + 14, cy - 4);
-        ctx.lineTo(cx + 17, cy - 4);
-        ctx.lineTo(cx + 21, cy + 10);
-        ctx.lineTo(cx + 14, cy + 10);
-        ctx.closePath();
-        ctx.fill();
-
-        // 主白石城牆（左亮右暗）
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillRect(cx - 17, cy - 6, 21, 16);
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillRect(cx + 4, cy - 6, 13, 16);
-
-        // 頂部走道高光
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(cx - 17, cy - 7.5, 34, 2);
-
-        // 4 座立體城垛
-        for (let i = 0; i < 4; i++) {
-          const mx = cx - 17 + i * 9.5;
-          ctx.fillStyle = i < 2 ? "#ffffff" : "#f1f5f9";
-          ctx.fillRect(mx, cy - 12, 5.5, 5);
-          ctx.fillStyle = "#94a3b8";
-          ctx.fillRect(mx + 4.2, cy - 12, 1.5, 5);
+        // 牆身石磚層線（左前向陽面）
+        g.strokeStyle = "rgba(71, 85, 105, 0.35)";
+        g.lineWidth = 0.85;
+        for (let z = 5; z <= 10; z += 5) {
+          const p1 = isoPt(cx, cy, -19, 7.1, z);
+          const p2 = isoPt(cx, cy,  19, 7.1, z);
+          g.beginPath();
+          g.moveTo(p1.x, p1.y);
+          g.lineTo(p2.x, p2.y);
+          g.stroke();
+        }
+        // 垂直石縫
+        for (let x = -11; x <= 11; x += 11) {
+          const a = isoPt(cx, cy, x, 7.1, 5);
+          const b = isoPt(cx, cy, x, 7.1, 10);
+          g.beginPath();
+          g.moveTo(a.x, a.y);
+          g.lineTo(b.x, b.y);
+          g.stroke();
         }
 
-        // 精緻石磚灰縫
-        ctx.strokeStyle = "rgba(100, 116, 139, 0.42)";
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.moveTo(cx - 17, cy - 1);
-        ctx.lineTo(cx + 17, cy - 1);
-        ctx.moveTo(cx - 17, cy + 4.5);
-        ctx.lineTo(cx + 17, cy + 4.5);
-        ctx.moveTo(cx - 8, cy - 6);
-        ctx.lineTo(cx - 8, cy - 1);
-        ctx.moveTo(cx + 6, cy - 6);
-        ctx.lineTo(cx + 6, cy - 1);
-        ctx.moveTo(cx - 2, cy - 1);
-        ctx.lineTo(cx - 2, cy + 4.5);
-        ctx.moveTo(cx + 10, cy - 1);
-        ctx.lineTo(cx + 10, cy + 4.5);
-        ctx.stroke();
+        // 4 座立體 3D 城垛方塊（由後往前繪製）
+        const merlonXs = [-14.5, -5, 4.5, 14];
+        for (let i = 0; i < merlonXs.length; i++) {
+          const mp = isoPt(cx, cy, merlonXs[i], 3.5, 15);
+          isoBox(g, mp.x, mp.y, 6.2, 5.5, 4.8, "#ffffff", "#e2e8f0", "#94a3b8", 0);
+        }
         break;
       }
 
       case "tower": {
-        // 地面接觸陰影
-        ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
-        ctx.beginPath();
-        ctx.ellipse(cx + 1, cy + 11.5, 13.5, 5.5, 0, 0, Math.PI * 2);
-        ctx.fill();
+        drawIsoShadow(g, cx, cy + 4, 18, 9);
 
-        // 錐形白石塔身（左亮右暗）
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.moveTo(cx - 10, cy + 11);
-        ctx.lineTo(cx - 7, cy - 12);
-        ctx.lineTo(cx, cy - 12);
-        ctx.lineTo(cx, cy + 11);
-        ctx.closePath();
-        ctx.fill();
+        // 石造基座
+        isoBox(g, cx, cy, 20, 20, 4, "#e2e8f0", "#cbd5e1", "#94a3b8", 0);
 
-        ctx.fillStyle = "#cbd5e1";
-        ctx.beginPath();
-        ctx.moveTo(cx, cy + 11);
-        ctx.lineTo(cx, cy - 12);
-        ctx.lineTo(cx + 7, cy - 12);
-        ctx.lineTo(cx + 10, cy + 11);
-        ctx.closePath();
-        ctx.fill();
+        // 修長高聳白石塔身
+        isoBox(g, cx, cy, 14, 14, 24, "#f8fafc", "#f1f5f9", "#cbd5e1", 4);
 
-        // 底部石座
-        ctx.fillStyle = "#94a3b8";
-        ctx.fillRect(cx - 10.5, cy + 9, 21, 2.5);
+        // 雙面深色射擊箭孔
+        const sL = isoPt(cx, cy, 0, 7.2, 17);
+        const sR = isoPt(cx, cy, 7.2, 0, 17);
+        g.fillStyle = "#0f172a";
+        g.fillRect(sL.x - 1.2, sL.y - 3.5, 2.4, 7);
+        g.fillRect(sR.x - 1.2, sR.y - 3.5, 2.4, 7);
 
-        // 外挑雉堞平台（托架）
-        ctx.fillStyle = "#94a3b8";
-        for (let bx = -9; bx <= 7; bx += 4) {
-          ctx.fillRect(cx + bx, cy - 13, 2, 2.5);
-        }
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(cx - 10.5, cy - 17.5, 10.5, 5);
-        ctx.fillStyle = "#dbe3ec";
-        ctx.fillRect(cx, cy - 17.5, 10.5, 5);
+        // 外挑寬大 3D 雉堞平台
+        isoBox(g, cx, cy, 19.5, 19.5, 6, "#ffffff", "#e2e8f0", "#94a3b8", 28);
 
         // 錐形王國色尖頂
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 28);
-        ctx.lineTo(cx - 9.5, cy - 17.5);
-        ctx.lineTo(cx, cy - 17.5);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = colDark;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 28);
-        ctx.lineTo(cx + 9.5, cy - 17.5);
-        ctx.lineTo(cx, cy - 17.5);
-        ctx.closePath();
-        ctx.fill();
+        isoPyramid(g, cx, cy, 21, 21, 34, 17, col, colDark);
 
         // 塔頂小旗
-        const twave = Math.sin(now * 0.0055) * 1.5;
-        ctx.strokeStyle = "#475569";
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 28);
-        ctx.lineTo(cx, cy - 35);
-        ctx.stroke();
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 35);
-        ctx.lineTo(cx + 8, cy - 32.8 + twave);
-        ctx.lineTo(cx, cy - 30.5);
-        ctx.closePath();
-        ctx.fill();
-
-        // 深色射擊孔
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(cx - 1.5, cy - 9, 3, 6.5);
-        ctx.fillRect(cx - 1.2, cy + 1, 2.4, 4.5);
+        const top = isoPt(cx, cy, 0, 0, 51);
+        g.strokeStyle = "#475569";
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(top.x, top.y);
+        g.lineTo(top.x, top.y - 8);
+        g.stroke();
+        g.fillStyle = col;
+        g.beginPath();
+        g.moveTo(top.x, top.y - 8);
+        g.lineTo(top.x + 8, top.y - 5.8);
+        g.lineTo(top.x, top.y - 3.5);
+        g.closePath();
+        g.fill();
         break;
       }
 
       case "house": {
-        // 溫馨 3 棟半木結構村莊小屋群
-        const drawCottage = (ox, oy, sc, roofL, roofR, hasChimney) => {
-          // 陰影
-          ctx.fillStyle = "rgba(15, 23, 42, 0.2)";
-          ctx.beginPath();
-          ctx.ellipse(ox + 1 * sc, oy + 7.5 * sc, 9.5 * sc, 3.6 * sc, 0, 0, Math.PI * 2);
-          ctx.fill();
+        drawIsoShadow(g, cx, cy + 4, 24, 12);
 
-          // 牆面（左亮奶油白 / 右暖陰影）
-          ctx.fillStyle = "#fef9ee";
-          ctx.fillRect(ox - 7.5 * sc, oy - 3 * sc, 7.5 * sc, 10 * sc);
-          ctx.fillStyle = "#e7dcc8";
-          ctx.fillRect(ox, oy - 3 * sc, 7.5 * sc, 10 * sc);
+        const drawIsoCottage = (ox, oy, wx, wy, h, roofH, roofFront, roofSlope, withChimney) => {
+          const base = isoPt(cx, cy, ox, oy, 0);
+          // 暖白灰泥牆身
+          isoBox(g, base.x, base.y, wx, wy, h, "#fef9ee", "#fef3dc", "#dfd1b8", 0);
 
-          // 木樑邊框
-          ctx.strokeStyle = "#92400e";
-          ctx.lineWidth = Math.max(0.8, 1 * sc);
-          ctx.strokeRect(ox - 7.5 * sc, oy - 3 * sc, 15 * sc, 10 * sc);
-
-          // 迷你煙囪
-          if (hasChimney) {
-            ctx.fillStyle = "#9a3412";
-            ctx.fillRect(ox + 3.5 * sc, oy - 12 * sc, 3 * sc, 6 * sc);
-            ctx.fillStyle = "#7c2d12";
-            ctx.fillRect(ox + 3 * sc, oy - 12.6 * sc, 4 * sc, 1.3 * sc);
+          // 3D 磚砌煙囪（若啟用，置於屋頂前段）
+          if (withChimney) {
+            const ch = isoPt(base.x, base.y, -wx * 0.2, -wy * 0.15, h + roofH * 0.45);
+            isoBox(g, ch.x, ch.y, 3.6, 3.6, 7.5, "#b91c1c", "#9a3412", "#7c2d12", 0);
           }
 
-          // 斜頂陶瓦屋頂（左向陽 / 右暗面）
-          ctx.fillStyle = roofL;
-          ctx.beginPath();
-          ctx.moveTo(ox, oy - 12.5 * sc);
-          ctx.lineTo(ox - 9.8 * sc, oy - 2.2 * sc);
-          ctx.lineTo(ox, oy - 2.2 * sc);
-          ctx.closePath();
-          ctx.fill();
+          // 3D 雙坡陶瓦斜屋頂
+          isoGableRoof(g, base.x, base.y, wx + 2.4, wy + 2.4, h, roofH, roofFront, roofSlope);
 
-          ctx.fillStyle = roofR;
-          ctx.beginPath();
-          ctx.moveTo(ox, oy - 12.5 * sc);
-          ctx.lineTo(ox + 9.8 * sc, oy - 2.2 * sc);
-          ctx.lineTo(ox, oy - 2.2 * sc);
-          ctx.closePath();
-          ctx.fill();
+          // 暖黃發光小窗（左前向陽牆）
+          const win = isoPt(base.x, base.y, -wx * 0.12, wy * 0.51, h * 0.52);
+          g.fillStyle = "#fde047";
+          g.fillRect(win.x - 2, win.y - 2, 3.6, 3.6);
+          g.strokeStyle = "#92400e";
+          g.lineWidth = 0.7;
+          g.strokeRect(win.x - 2, win.y - 2, 3.6, 3.6);
 
-          // 暖黃微光小窗 + 木門
-          ctx.fillStyle = "#fde047";
-          ctx.fillRect(ox - 5.2 * sc, oy - 0.5 * sc, 3 * sc, 3 * sc);
-          ctx.fillStyle = "#78350f";
-          ctx.fillRect(ox + 1.8 * sc, oy + 1.5 * sc, 3.2 * sc, 5.5 * sc);
+          // 深木小門（右前山牆下）
+          const door = isoPt(base.x, base.y, wx * 0.51, 0, 0);
+          g.fillStyle = "#78350f";
+          g.fillRect(door.x - 1.8, door.y - 5.2, 3.4, 5.2);
         };
 
-        drawCottage(cx - 2, cy - 6, 0.72, "#fb923c", "#ea580c", false);
-        drawCottage(cx - 10, cy + 4, 0.82, "#f97316", "#c2410c", false);
-        drawCottage(cx + 8, cy + 5, 0.96, "#ef4444", "#b91c1c", true);
+        // 兩棟錯落溫馨 3D 鄉村小屋（先畫後棟再畫前棟）
+        drawIsoCottage(-8, -7, 14, 12, 10, 7.5, "#c2410c", "#fb923c", false);
+        drawIsoCottage(7, 6, 16, 13, 11.5, 8.5, "#b91c1c", "#f97316", true);
         break;
       }
 
       case "farm": {
-        // 金黃整齊犁溝田畦
-        ctx.strokeStyle = "#d97706";
-        ctx.lineWidth = 2.1;
-        ctx.lineCap = "round";
-        for (let row = -5; row <= 8; row += 4.5) {
-          ctx.beginPath();
-          ctx.moveTo(cx - 17, cy + row);
-          ctx.lineTo(cx + 1, cy + row + 3);
-          ctx.stroke();
+        drawIsoShadow(g, cx, cy + 4, 25, 12);
+
+        // 1. 金黃等距梯田農地底座
+        const fBase = isoPt(cx, cy, -5, 5, 0);
+        isoBox(g, fBase.x, fBase.y, 24, 20, 2.6, "#fde047", "#eab308", "#ca8a04", 0);
+
+        // 農田整齊犁溝線
+        g.strokeStyle = "rgba(180, 83, 9, 0.35)";
+        g.lineWidth = 1.2;
+        for (let k = -7; k <= 7; k += 4.5) {
+          const p1 = isoPt(fBase.x, fBase.y, -10, k, 2.7);
+          const p2 = isoPt(fBase.x, fBase.y,  10, k, 2.7);
+          g.beginPath();
+          g.moveTo(p1.x, p1.y);
+          g.lineTo(p2.x, p2.y);
+          g.stroke();
         }
 
-        // 迷你木柵欄
-        ctx.strokeStyle = "#92400e";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(cx - 16, cy - 7);
-        ctx.lineTo(cx - 4, cy - 9.5);
-        ctx.stroke();
-        for (let fx = -15; fx <= -5; fx += 5) {
-          ctx.fillStyle = "#78350f";
-          ctx.fillRect(cx + fx, cy - 10, 1.5, 4.5);
-        }
+        // 2. 金黃立體乾草垛方塊（前左側）
+        const h1 = isoPt(cx, cy, -10, 12, 2.6);
+        const h2 = isoPt(cx, cy, -3, 14, 2.6);
+        isoBox(g, h1.x, h1.y, 6, 5, 4.5, "#fef08a", "#facc15", "#ca8a04", 0);
+        isoBox(g, h2.x, h2.y, 5.5, 4.5, 4, "#fef08a", "#eab308", "#a16207", 0);
 
-        // 兩堆金黃乾草垛
-        const drawHaystack = (hx, hy, hr) => {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
-          ctx.beginPath();
-          ctx.ellipse(hx, hy + 1, hr + 1, 2.2, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#facc15";
-          ctx.beginPath();
-          ctx.arc(hx, hy, hr, Math.PI, 0);
-          ctx.fill();
-          ctx.fillStyle = "#ca8a04";
-          ctx.beginPath();
-          ctx.arc(hx, hy, hr, -Math.PI * 0.5, 0);
-          ctx.lineTo(hx, hy);
-          ctx.closePath();
-          ctx.fill();
-        };
-        drawHaystack(cx - 11, cy + 9, 4.2);
-        drawHaystack(cx - 3, cy + 10.5, 3.4);
+        // 3. 右後方 3D 白牆紅頂風車塔
+        const wm = isoPt(cx, cy, 9, -7, 0);
+        isoBox(g, wm.x, wm.y, 13, 13, 21, "#ffffff", "#f1f5f9", "#cbd5e1", 0);
+        isoPyramid(g, wm.x, wm.y, 15, 15, 21, 9.5, "#ef4444", "#b91c1c");
 
-        // 白牆紅頂微縮風車
-        const wx = cx + 10;
-        const wy = cy - 1;
-        ctx.fillStyle = "rgba(15, 23, 42, 0.2)";
-        ctx.beginPath();
-        ctx.ellipse(wx + 0.5, wy + 11, 7.5, 3.2, 0, 0, Math.PI * 2);
-        ctx.fill();
+        // 風車木門
+        const wDoor = isoPt(wm.x, wm.y, 0, 6.6, 0);
+        g.fillStyle = "#78350f";
+        g.fillRect(wDoor.x - 1.8, wDoor.y - 5, 3.6, 5);
 
-        // 塔身（左亮右暗）
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.moveTo(wx - 5.8, wy + 10.5);
-        ctx.lineTo(wx - 3.5, wy - 7);
-        ctx.lineTo(wx, wy - 7);
-        ctx.lineTo(wx, wy + 10.5);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = "#dbe3ec";
-        ctx.beginPath();
-        ctx.moveTo(wx, wy + 10.5);
-        ctx.lineTo(wx, wy - 7);
-        ctx.lineTo(wx + 3.5, wy - 7);
-        ctx.lineTo(wx + 5.8, wy + 10.5);
-        ctx.closePath();
-        ctx.fill();
-
-        // 陶紅圓頂
-        ctx.fillStyle = "#dc2626";
-        ctx.beginPath();
-        ctx.arc(wx, wy - 7, 4, Math.PI, 0);
-        ctx.fill();
-        ctx.fillStyle = "#78350f";
-        ctx.fillRect(wx - 1.5, wy + 5.5, 3, 5);
-
-        // 4 片木格風車帆葉旋轉
-        ctx.save();
-        ctx.translate(wx, wy - 5.5);
-        ctx.rotate((now * 0.0016) % (Math.PI * 2));
+        // 4 片木格風車帆葉（固定於左前向陽面，銳利清晰）
+        const hub = isoPt(wm.x, wm.y, 0, 7.2, 16.5);
+        g.save();
+        g.translate(hub.x, hub.y);
+        g.rotate(0.38);
         for (let b = 0; b < 4; b++) {
-          ctx.rotate(Math.PI * 0.5);
-          ctx.fillStyle = "rgba(254, 249, 195, 0.9)";
-          ctx.fillRect(1.5, 0.5, 9.5, 2.8);
-          ctx.strokeStyle = "#78350f";
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(11, 0);
-          ctx.stroke();
-          ctx.strokeStyle = "rgba(120, 53, 15, 0.55)";
-          ctx.lineWidth = 0.7;
-          ctx.strokeRect(2, 0.5, 9, 2.8);
+          g.rotate(Math.PI * 0.5);
+          g.fillStyle = "rgba(254, 249, 195, 0.94)";
+          g.fillRect(1.5, 0.5, 11.5, 3.4);
+          g.strokeStyle = "#78350f";
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(13, 0);
+          g.stroke();
+          g.strokeStyle = "rgba(120, 53, 15, 0.55)";
+          g.lineWidth = 0.7;
+          g.strokeRect(1.8, 0.5, 11.2, 3.4);
         }
-        ctx.fillStyle = "#78350f";
-        ctx.beginPath();
-        ctx.arc(0, 0, 1.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        g.fillStyle = "#78350f";
+        g.beginPath();
+        g.arc(0, 0, 2.0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
         break;
       }
 
       case "mine": {
-        // 地面陰影
-        ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
-        ctx.beginPath();
-        ctx.ellipse(cx + 1, cy + 11, 19, 6.2, 0, 0, Math.PI * 2);
-        ctx.fill();
+        drawIsoShadow(g, cx, cy + 4, 25, 12);
 
-        // 後層次岩峰
-        ctx.fillStyle = "#cbd5e1";
-        ctx.beginPath();
-        ctx.moveTo(cx - 2, cy + 9);
-        ctx.lineTo(cx + 7, cy - 11);
-        ctx.lineTo(cx + 17, cy + 9);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#64748b";
-        ctx.beginPath();
-        ctx.moveTo(cx + 7, cy - 11);
-        ctx.lineTo(cx + 17, cy + 9);
-        ctx.lineTo(cx + 8, cy + 9);
-        ctx.closePath();
-        ctx.fill();
+        // 1. 多層階梯狀 3D 岩山（後高前低）
+        const peakB = isoPt(cx, cy, -5, -7, 0);
+        isoBox(g, peakB.x, peakB.y, 20, 18, 13, "#94a3b8", "#7c8ca1", "#475569", 0);
+        isoPyramid(g, peakB.x, peakB.y, 21, 19, 13, 14, "#cbd5e1", "#64748b");
 
-        // 主低多邊形岩峰
-        ctx.fillStyle = "#94a3b8";
-        ctx.beginPath();
-        ctx.moveTo(cx - 18, cy + 10);
-        ctx.lineTo(cx - 4, cy - 14);
-        ctx.lineTo(cx + 9, cy + 10);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#475569";
-        ctx.beginPath();
-        ctx.moveTo(cx - 4, cy - 14);
-        ctx.lineTo(cx + 9, cy + 10);
-        ctx.lineTo(cx - 1, cy + 10);
-        ctx.closePath();
-        ctx.fill();
+        const ledgeR = isoPt(cx, cy, 9, -4, 0);
+        isoBox(g, ledgeR.x, ledgeR.y, 13, 13, 9, "#cbd5e1", "#94a3b8", "#475569", 0);
+        isoPyramid(g, ledgeR.x, ledgeR.y, 13, 13, 9, 9, "#94a3b8", "#334155");
 
-        // 坑道深色洞口 + 木質支架
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath();
-        ctx.arc(cx - 4, cy + 10, 5.8, Math.PI, 0);
-        ctx.fill();
-        ctx.strokeStyle = "#92400e";
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        ctx.moveTo(cx - 10, cy + 10);
-        ctx.lineTo(cx - 10, cy + 2);
-        ctx.lineTo(cx + 2, cy + 2);
-        ctx.lineTo(cx + 2, cy + 10);
-        ctx.stroke();
+        // 2. 深色木構坑道入口（嵌於主岩壁左前面）
+        const pBL = isoPt(peakB.x, peakB.y, -4.5, 9.2, 0);
+        const pBR = isoPt(peakB.x, peakB.y,  4.5, 9.2, 0);
+        const pTL = isoPt(peakB.x, peakB.y, -4.5, 9.2, 9.5);
+        const pTR = isoPt(peakB.x, peakB.y,  4.5, 9.2, 9.5);
+        fillPoly(g, [pBL, pTL, pTR, pBR], "#0f172a");
+        g.strokeStyle = "#92400e";
+        g.lineWidth = 2.2;
+        g.lineJoin = "round";
+        g.beginPath();
+        g.moveTo(pBL.x, pBL.y);
+        g.lineTo(pTL.x, pTL.y);
+        g.lineTo(pTR.x, pTR.y);
+        g.lineTo(pBR.x, pBR.y);
+        g.stroke();
 
-        // 迷你鐵軌
-        ctx.strokeStyle = "#cbd5e1";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(cx - 6, cy + 10);
-        ctx.lineTo(cx + 12, cy + 12.5);
-        ctx.moveTo(cx - 2, cy + 9);
-        ctx.lineTo(cx + 15, cy + 11.2);
-        ctx.stroke();
+        // 3. 岩壁鑲嵌閃耀 3D 金晶簇
+        const cr = isoPt(cx, cy, 8, 2, 7);
+        isoPyramid(g, cr.x, cr.y, 7, 7, 0, 10, "#fef08a", "#d97706");
+        isoPyramid(g, cr.x + 5, cr.y + 2, 5, 5, 0, 7, "#fde047", "#b45309");
+        drawSparkleStarOn(g, cr.x, cr.y - 10, 2.8);
 
-        // 滿載閃亮金塊的木礦車
-        ctx.fillStyle = "#fde047";
-        ctx.beginPath();
-        ctx.moveTo(cx + 5, cy + 5.5);
-        ctx.lineTo(cx + 8.5, cy + 1);
-        ctx.lineTo(cx + 12, cy + 5.5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#f59e0b";
-        ctx.beginPath();
-        ctx.moveTo(cx + 9, cy + 5.5);
-        ctx.lineTo(cx + 12.5, cy + 2);
-        ctx.lineTo(cx + 15, cy + 5.5);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = "#78350f";
-        ctx.beginPath();
-        ctx.moveTo(cx + 4.5, cy + 5.5);
-        ctx.lineTo(cx + 15.5, cy + 5.5);
-        ctx.lineTo(cx + 14.2, cy + 10);
-        ctx.lineTo(cx + 5.8, cy + 10);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#1e293b";
-        ctx.beginPath();
-        ctx.arc(cx + 7.2, cy + 10.6, 1.5, 0, Math.PI * 2);
-        ctx.arc(cx + 12.8, cy + 10.6, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        drawSparkleStar(cx + 9, cy + 1, 2.2);
+        // 4. 前方 3D 滿載金礦的木礦車
+        const cart = isoPt(cx, cy, 4, 12, 0);
+        isoBox(g, cart.x, cart.y, 10, 7, 5, "#92400e", "#78350f", "#451a03", 1.5);
+        isoPyramid(g, cart.x, cart.y, 8, 5.5, 6.5, 5, "#fef08a", "#f59e0b");
+        g.fillStyle = "#1e293b";
+        g.beginPath();
+        g.arc(cart.x - 3.2, cart.y + 2.2, 1.5, 0, Math.PI * 2);
+        g.arc(cart.x + 2.8, cart.y + 4.4, 1.5, 0, Math.PI * 2);
+        g.fill();
         break;
       }
 
       case "barracks": {
-        // 地面接觸陰影
-        ctx.fillStyle = "rgba(15, 23, 42, 0.2)";
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + 10.5, 19, 6.2, 0, 0, Math.PI * 2);
-        ctx.fill();
+        drawIsoShadow(g, cx, cy + 4, 24, 12);
 
-        // 條紋戰地主帳（白帆布與王國色相間）
-        // 左側向陽白底
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.moveTo(cx - 2, cy - 14);
-        ctx.lineTo(cx - 17, cy + 9);
-        ctx.lineTo(cx - 2, cy + 9);
-        ctx.closePath();
-        ctx.fill();
+        // 1. 3D 條紋戰地主帳基底
+        isoBox(g, cx - 2, cy, 24, 20, 11, "#ffffff", "#f8fafc", "#cbd5e1", 0);
 
-        // 右側背光微暗白底
-        ctx.fillStyle = "#e2e8f0";
-        ctx.beginPath();
-        ctx.moveTo(cx - 2, cy - 14);
-        ctx.lineTo(cx + 13, cy + 9);
-        ctx.lineTo(cx - 2, cy + 9);
-        ctx.closePath();
-        ctx.fill();
+        // 左前牆王國色直條紋
+        const st1 = isoPt(cx - 2, cy, -9, 10.1, 0);
+        const st2 = isoPt(cx - 2, cy, -5, 10.1, 0);
+        const st3 = isoPt(cx - 2, cy, -5, 10.1, 11);
+        const st4 = isoPt(cx - 2, cy, -9, 10.1, 11);
+        fillPoly(g, [st1, st2, st3, st4], col);
 
-        // 王國色條紋（左亮 / 右暗）
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(cx - 2, cy - 14);
-        ctx.lineTo(cx - 11.5, cy + 9);
-        ctx.lineTo(cx - 5.5, cy + 9);
-        ctx.closePath();
-        ctx.fill();
+        const st5 = isoPt(cx - 2, cy, 5, 10.1, 0);
+        const st6 = isoPt(cx - 2, cy, 9, 10.1, 0);
+        const st7 = isoPt(cx - 2, cy, 9, 10.1, 11);
+        const st8 = isoPt(cx - 2, cy, 5, 10.1, 11);
+        fillPoly(g, [st5, st6, st7, st8], col);
 
-        ctx.fillStyle = colDark;
-        ctx.beginPath();
-        ctx.moveTo(cx - 2, cy - 14);
-        ctx.lineTo(cx + 1.5, cy + 9);
-        ctx.lineTo(cx + 7.5, cy + 9);
-        ctx.closePath();
-        ctx.fill();
+        // 深色三角帳門入口
+        const dL = isoPt(cx - 2, cy, -3.5, 10.2, 0);
+        const dR = isoPt(cx - 2, cy,  3.5, 10.2, 0);
+        const dT = isoPt(cx - 2, cy,  0,   10.2, 9.5);
+        fillPoly(g, [dL, dT, dR], "#1e293b");
 
-        // 帳篷屋簷壓條
-        ctx.strokeStyle = colLight;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(cx - 17, cy + 9);
-        ctx.lineTo(cx - 2, cy - 14);
-        ctx.lineTo(cx + 13, cy + 9);
-        ctx.stroke();
+        // 2. 高聳王國色 3D 尖頂帳篷屋頂
+        isoPyramid(g, cx - 2, cy, 27, 23, 11, 16, col, colDark);
 
-        // 深色帳門入口
-        ctx.fillStyle = "#1e293b";
-        ctx.beginPath();
-        ctx.moveTo(cx - 2, cy - 2);
-        ctx.lineTo(cx - 6, cy + 9);
-        ctx.lineTo(cx + 2, cy + 9);
-        ctx.closePath();
-        ctx.fill();
+        // 帳頂白條紋裝飾
+        const apex = isoPt(cx - 2, cy, 0, 0, 27);
+        const mL1 = isoPt(cx - 2, cy, -5, 11.5, 11);
+        const mL2 = isoPt(cx - 2, cy,  1, 11.5, 11);
+        fillPoly(g, [apex, mL1, mL2], "rgba(255, 255, 255, 0.78)");
 
-        // 帳頂旗桿與飄揚三角旗（無 Emoji）
-        const bwave = Math.sin(now * 0.0055) * 1.8;
-        ctx.strokeStyle = "#78350f";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(cx - 2, cy - 14);
-        ctx.lineTo(cx - 2, cy - 23);
-        ctx.stroke();
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(cx - 2, cy - 23);
-        ctx.lineTo(cx + 8, cy - 20.5 + bwave);
-        ctx.lineTo(cx - 2, cy - 18);
-        ctx.closePath();
-        ctx.fill();
+        // 帳頂戰旗
+        g.strokeStyle = "#78350f";
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(apex.x, apex.y);
+        g.lineTo(apex.x, apex.y - 9);
+        g.stroke();
+        g.fillStyle = col;
+        g.beginPath();
+        g.moveTo(apex.x, apex.y - 9);
+        g.lineTo(apex.x + 9, apex.y - 6.5);
+        g.lineTo(apex.x, apex.y - 4);
+        g.closePath();
+        g.fill();
 
-        // 帳外右側交叉銀矛與盾牌架
-        ctx.strokeStyle = "#cbd5e1";
-        ctx.lineWidth = 1.4;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(cx + 12, cy + 9.5);
-        ctx.lineTo(cx + 18, cy - 3);
-        ctx.moveTo(cx + 18, cy + 9.5);
-        ctx.lineTo(cx + 12, cy - 3);
-        ctx.stroke();
+        // 3. 帳外右側長矛與盾牌武器架
+        const rack = isoPt(cx, cy, 14, 7, 0);
+        g.strokeStyle = "#cbd5e1";
+        g.lineWidth = 1.4;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(rack.x - 3, rack.y + 1);
+        g.lineTo(rack.x + 3, rack.y - 12);
+        g.moveTo(rack.x + 3, rack.y + 1);
+        g.lineTo(rack.x - 3, rack.y - 12);
+        g.stroke();
 
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(cx + 15, cy + 1.5);
-        ctx.lineTo(cx + 18.2, cy + 3);
-        ctx.lineTo(cx + 17.5, cy + 7.2);
-        ctx.lineTo(cx + 15, cy + 9.2);
-        ctx.lineTo(cx + 12.5, cy + 7.2);
-        ctx.lineTo(cx + 11.8, cy + 3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = "#f8fafc";
-        ctx.lineWidth = 0.9;
-        ctx.stroke();
+        g.fillStyle = col;
+        g.beginPath();
+        g.moveTo(rack.x, rack.y - 7);
+        g.lineTo(rack.x + 3.4, rack.y - 5.4);
+        g.lineTo(rack.x + 2.8, rack.y - 1.2);
+        g.lineTo(rack.x, rack.y + 1);
+        g.lineTo(rack.x - 2.8, rack.y - 1.2);
+        g.lineTo(rack.x - 3.4, rack.y - 5.4);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = "#f8fafc";
+        g.lineWidth = 0.9;
+        g.stroke();
         break;
       }
 
       default: {
-        // 簡潔低多邊形石碑回退
-        ctx.fillStyle = "#e2e8f0";
-        ctx.fillRect(cx - 6, cy - 8, 12, 16);
-        ctx.fillStyle = col;
-        ctx.fillRect(cx - 6, cy - 10, 12, 3);
+        isoBox(g, cx, cy, 14, 14, 16, "#f1f5f9", "#cbd5e1", "#94a3b8", 0);
+        isoPyramid(g, cx, cy, 16, 16, 16, 8, col, colDark);
         break;
       }
     }
 
-    // 精巧等級星徽膠囊（建築正下方）
-    const stars = "★".repeat(Math.min(3, lv));
-    const pillW = 10 + Math.min(3, lv) * 7.5;
-    const pillY = cy + 13.5;
-    drawRoundedRect(cx - pillW * 0.5, pillY, pillW, 11.5, 5.75);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(253, 224, 71, 0.35)";
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
-
-    ctx.font = "bold 8.5px sans-serif";
-    ctx.fillStyle = "#fde047";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(stars, cx, pillY + 6.2);
-
-    ctx.restore();
+    drawLevelPillOn(g, cx, cy, lv);
   }
 
-  /* -------------------- 攻城血條與斷垣殘壁 -------------------- */
-  function drawBrokenTile(cx, cy, cfg) {
-    drawCastShadow(cx, cy + 5, 13, 5.5, cfg);
-    ctx.save();
-    ctx.translate(cx, cy);
-    if (cfg && cfg.tiltY !== 1) {
-      ctx.scale(1, 1 / cfg.tiltY);
+  function getBuildingSprite(mode, type, bannerColor, lv) {
+    const cleanLv = Math.max(1, Math.min(3, Number(lv) || 1));
+    const col = bannerColor || "#2563eb";
+    const key = `${mode}_${type}_${col}_${cleanLv}`;
+    let spr = buildingSpriteCache.get(key);
+    if (!spr) {
+      const { c, g } = createOffscreen(BLD_W, BLD_H);
+      const colDark = shadeHex(col, 0.72);
+      const colLight = shadeHex(col, 1.15);
+      if (mode === "2d") {
+        bake2DBuilding(g, BLD_AX, BLD_AY, type, col, colDark, colLight, cleanLv);
+      } else {
+        bake25DBuilding(g, BLD_AX, BLD_AY, type, col, colDark, colLight, cleanLv);
+      }
+      buildingSpriteCache.set(key, c);
+      spr = c;
     }
-
-    ctx.fillStyle = "rgba(15, 23, 42, 0.18)";
-    ctx.beginPath();
-    ctx.ellipse(0, 7.5, 15, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 廢墟碎石堆
-    ctx.fillStyle = "#94a3b8";
-    ctx.beginPath();
-    ctx.moveTo(-12, 7);
-    ctx.lineTo(-6, -3);
-    ctx.lineTo(2, 7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#64748b";
-    ctx.beginPath();
-    ctx.moveTo(1, 7);
-    ctx.lineTo(8, -1);
-    ctx.lineTo(14, 7);
-    ctx.closePath();
-    ctx.fill();
-
-    // 向量佔領紅旗
-    ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-1, 5);
-    ctx.lineTo(-1, -14);
-    ctx.stroke();
-    ctx.fillStyle = "#ef4444";
-    ctx.beginPath();
-    ctx.moveTo(-1, -14);
-    ctx.lineTo(10, -10.5);
-    ctx.lineTo(-1, -7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    return spr;
   }
 
-  function drawHpBar(cx, cy, hp, maxHp, isShielded = false, cfg = null) {
+  function getBrokenSprite(mode) {
+    let spr = brokenSpriteCache.get(mode);
+    if (!spr) {
+      const { c, g } = createOffscreen(BLD_W, BLD_H);
+      const cx = BLD_AX;
+      const cy = BLD_AY;
+      drawIsoShadow(g, cx, cy + 3, 17, 7);
+
+      // 3D 廢墟碎石堆
+      isoBox(g, cx - 5, cy + 2, 10, 8, 5, "#cbd5e1", "#94a3b8", "#64748b", 0);
+      isoPyramid(g, cx + 6, cy + 3, 11, 9, 0, 8, "#94a3b8", "#475569");
+
+      // 佔領紅旗
+      g.strokeStyle = "#475569";
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(cx - 1, cy + 1);
+      g.lineTo(cx - 1, cy - 18);
+      g.stroke();
+      g.fillStyle = "#ef4444";
+      g.beginPath();
+      g.moveTo(cx - 1, cy - 18);
+      g.lineTo(cx + 11, cy - 14.5);
+      g.lineTo(cx - 1, cy - 11);
+      g.closePath();
+      g.fill();
+
+      brokenSpriteCache.set(mode, c);
+      spr = c;
+    }
+    return spr;
+  }
+
+  /* -------------------- 海洋背景與海岸白沫 -------------------- */
+  function drawOceanBackground(minX, maxX, minY, maxY) {
+    const grad = ctx.createLinearGradient(0, minY - 40, 0, maxY + 40);
+    grad.addColorStop(0, "#60cdf8");
+    grad.addColorStop(0.55, "#7dd3fc");
+    grad.addColorStop(1, "#bae6fd");
+    ctx.fillStyle = grad;
+    ctx.fillRect(minX - 60, minY - 60, (maxX - minX) + 120, (maxY - minY) + 120);
+  }
+
+  function drawCoastFoam(cx, cy, s, coastMask, cfg) {
+    const r = s - 0.5;
+    const wy = cy + (cfg.extrudeY > 0 ? 4 : 0);
+    const rRim = r - 1.1;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let d = 0; d < 6; d++) {
+      if (!(coastMask & (1 << d))) continue;
+      const c1 = HEX_CORNERS[d];
+      const c2 = HEX_CORNERS[(d + 1) % 6];
+      ctx.moveTo(cx + c1.x * rRim, wy + c1.y * rRim);
+      ctx.lineTo(cx + c2.x * rRim, wy + c2.y * rRim);
+    }
+    ctx.stroke();
+  }
+
+  /* -------------------- 攻城血條與低多邊形士兵小隊 -------------------- */
+  function drawHpBar(cx, cy, hp, maxHp, isShielded, cfg) {
     ctx.save();
     ctx.translate(cx, cy);
-    if (cfg && cfg.tiltY !== 1) {
-      ctx.scale(1, 1 / cfg.tiltY);
-    }
+    if (cfg && cfg.tiltY !== 1) ctx.scale(1, 1 / cfg.tiltY);
     const w = 38;
     const h = 6;
     const x = -w * 0.5;
-    const y = -28;
+    const y = -30;
     const ratio = Math.max(0, Math.min(1, maxHp > 0 ? hp / maxHp : 0));
 
     ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
@@ -1724,7 +1546,6 @@ window.HexRealm = window.HexRealm || {};
     ctx.restore();
   }
 
-  /* -------------------- 精緻低多邊形士兵小隊繪製 -------------------- */
   const SQUAD_FORMATIONS = {
     3: [
       { x: 0, y: -5 },
@@ -1770,70 +1591,54 @@ window.HexRealm = window.HexRealm || {};
       const gx = cx + off.x + dx;
       const gy = cy + off.y;
 
-      // 傾斜地表接觸陰影
-      if (cfg && cfg.castShadow) {
-        drawCastShadow(gx, gy + 4, 4.4, 2.2, cfg);
-      }
-
       ctx.save();
       ctx.translate(gx, gy);
       if (invTilt !== 1) ctx.scale(1, invTilt);
 
-      const wx = 0;
       const wy = dy;
-      const groundY = 5.2;
 
       // 地面接觸陰影
-      ctx.fillStyle = "rgba(15, 23, 42, 0.3)";
+      ctx.fillStyle = "rgba(15, 23, 42, 0.30)";
       ctx.beginPath();
-      ctx.ellipse(wx, groundY, 4.5, 2.0, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 5.2, 4.5, 2.0, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 斜舉銀色長矛 + 矛尖
+      // 斜舉銀色長矛
       ctx.strokeStyle = "#cbd5e1";
       ctx.lineWidth = 1.5;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(wx + 2.2 * dir, wy + 3.2);
-      ctx.lineTo(wx + 6.8 * dir, wy - 11.2);
+      ctx.moveTo(2.2 * dir, wy + 3.2);
+      ctx.lineTo(6.8 * dir, wy - 11.2);
       ctx.stroke();
 
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.moveTo(wx + 7.5 * dir, wy - 13);
-      ctx.lineTo(wx + 5.5 * dir, wy - 9.8);
-      ctx.lineTo(wx + 7.8 * dir, wy - 9.2);
+      ctx.moveTo(7.5 * dir, wy - 13);
+      ctx.lineTo(5.5 * dir, wy - 9.8);
+      ctx.lineTo(7.8 * dir, wy - 9.2);
       ctx.closePath();
       ctx.fill();
 
-      // 騎士披風與雙色戰袍
+      // 雙色戰袍
       ctx.fillStyle = bannerColor;
       ctx.beginPath();
-      ctx.moveTo(wx, wy - 5.4);
-      ctx.lineTo(wx - 4.5, wy + 4.4);
-      ctx.lineTo(wx, wy + 4.4);
+      ctx.moveTo(0, wy - 5.4);
+      ctx.lineTo(-4.5, wy + 4.4);
+      ctx.lineTo(0, wy + 4.4);
       ctx.closePath();
       ctx.fill();
 
       ctx.fillStyle = colDark;
       ctx.beginPath();
-      ctx.moveTo(wx, wy - 5.4);
-      ctx.lineTo(wx + 4.5, wy + 4.4);
-      ctx.lineTo(wx, wy + 4.4);
+      ctx.moveTo(0, wy - 5.4);
+      ctx.lineTo(4.5, wy + 4.4);
+      ctx.lineTo(0, wy + 4.4);
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = "rgba(15, 23, 42, 0.65)";
-      ctx.lineWidth = 0.85;
-      ctx.beginPath();
-      ctx.moveTo(wx, wy - 5.4);
-      ctx.lineTo(wx - 4.5, wy + 4.4);
-      ctx.lineTo(wx + 4.5, wy + 4.4);
-      ctx.closePath();
-      ctx.stroke();
-
-      // 鳶形騎士盾（銀框 + 王國色盾徽）
-      const sx = wx - 3.6 * dir;
+      // 騎士盾
+      const sx = -3.6 * dir;
       const sy = wy + 0.6;
       ctx.fillStyle = bannerColor;
       ctx.beginPath();
@@ -1849,34 +1654,21 @@ window.HexRealm = window.HexRealm || {};
       ctx.lineWidth = 0.95;
       ctx.stroke();
 
-      // 頭部與金屬圓盔
+      // 頭盔
       ctx.fillStyle = "#fde68a";
       ctx.beginPath();
-      ctx.arc(wx, wy - 7.1, 2.8, 0, Math.PI * 2);
+      ctx.arc(0, wy - 7.1, 2.8, 0, Math.PI * 2);
       ctx.fill();
-
       ctx.fillStyle = isEnemy ? "#64748b" : "#e2e8f0";
       ctx.beginPath();
-      ctx.arc(wx, wy - 7.5, 3.1, Math.PI, 0);
+      ctx.arc(0, wy - 7.5, 3.1, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
-
-      // 頭盔高光點
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(wx - 1.0, wy - 8.8, 0.9, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = "rgba(15, 23, 42, 0.65)";
-      ctx.lineWidth = 0.75;
-      ctx.beginPath();
-      ctx.arc(wx, wy - 7.5, 3.1, Math.PI, 0);
-      ctx.stroke();
 
       ctx.restore();
     }
 
-    // 精巧兵力數字膠囊（⚔ 15 / 🛡 15，直立不壓扁）
+    // 兵力數字膠囊
     ctx.save();
     ctx.translate(cx, cy);
     if (invTilt !== 1) ctx.scale(1, invTilt);
@@ -1904,7 +1696,7 @@ window.HexRealm = window.HexRealm || {};
     ctx.restore();
   }
 
-  /* -------------------- 特效系統 (requestAnimationFrame) -------------------- */
+  /* -------------------- 特效系統 -------------------- */
   function spawnSiegeEffect(type, fromQ, fromR, toQ, toR, text) {
     const from = hexToPixel(fromQ, fromR);
     const to = hexToPixel(toQ, toR);
@@ -1959,7 +1751,6 @@ window.HexRealm = window.HexRealm || {};
         ctx.arc(px, py, 3, 0, Math.PI * 2);
         ctx.fill();
       } else if (ef.type === "strike") {
-        // 答題天降重擊閃電 + 衝擊波
         if (t < 0.45) {
           const alpha = 1 - t / 0.45;
           ctx.strokeStyle = `rgba(250, 204, 21, ${alpha})`;
@@ -1975,7 +1766,6 @@ window.HexRealm = window.HexRealm || {};
           ctx.lineWidth = 2.5;
           ctx.stroke();
         }
-        // 擴散光環（平貼地面）
         const ringR = 10 + t * 48;
         ctx.strokeStyle = `rgba(249, 115, 22, ${1 - t})`;
         ctx.lineWidth = 4 * (1 - t);
@@ -1983,7 +1773,6 @@ window.HexRealm = window.HexRealm || {};
         ctx.arc(ef.to.x, ef.to.y, ringR, 0, Math.PI * 2);
         ctx.stroke();
       } else if (ef.type === "reinforce") {
-        // 增援光柱（直立）
         ctx.translate(ef.to.x, ef.to.y);
         if (invTilt !== 1) ctx.scale(1, invTilt);
 
@@ -2005,7 +1794,6 @@ window.HexRealm = window.HexRealm || {};
           ctx.fillText(ef.text, 0, -14 - t * 34);
         }
       } else if (ef.type === "clash") {
-        // 軍隊交鋒金白火花與快閃衝擊環（直立、零 shadowBlur）
         const mx = (ef.from.x + ef.to.x) * 0.5;
         const my = (ef.from.y + ef.to.y) * 0.5;
         ctx.translate(mx, my);
@@ -2051,13 +1839,6 @@ window.HexRealm = window.HexRealm || {};
           ctx.moveTo(x0, y0);
           ctx.lineTo(x1, y1);
           ctx.stroke();
-
-          ctx.strokeStyle = `rgba(255, 255, 255, ${fade})`;
-          ctx.lineWidth = 1.3 * fade;
-          ctx.beginPath();
-          ctx.moveTo(x0, y0);
-          ctx.lineTo(ca * (rInner + (rOuter - rInner) * 0.65), sa * (rInner + (rOuter - rInner) * 0.65));
-          ctx.stroke();
         }
       } else if (ef.type === "float") {
         ctx.translate(ef.to.x, ef.to.y);
@@ -2082,7 +1863,7 @@ window.HexRealm = window.HexRealm || {};
     if (animLoopRunning) return;
     animLoopRunning = true;
     const tick = (now) => {
-      rafId = 0;
+      animRafId = 0;
       const modalOpen = !!(App.$("#modal") && App.$("#modal").classList.contains("show"));
       const siegePaused = !!(App.state.siege && App.state.siege.pausedForQuiz);
       const needsAnim = effects.length > 0 || (App.state.siege && !siegePaused && !modalOpen);
@@ -2091,21 +1872,25 @@ window.HexRealm = window.HexRealm || {};
         return;
       }
 
-      // 節流至 ~15fps（每 66ms 一幀），攻城動畫流暢且 CPU 負擔極低
-      if (now - lastAnimDraw >= 66) {
+      // 節流至 ~20fps（每 50ms 一幀）
+      if (now - lastAnimDraw >= 50) {
         lastAnimDraw = now;
         renderMap();
       }
-      rafId = requestAnimationFrame(tick);
+      animRafId = requestAnimationFrame(tick);
     };
-    rafId = requestAnimationFrame(tick);
+    animRafId = requestAnimationFrame(tick);
   }
 
-  /* -------------------- 主渲染迴圈 -------------------- */
+  /* ============================================================
+     3. 主渲染迴圈（全離屏 Sprite 單次 drawImage 極速繪製）
+  ============================================================ */
   function renderMap() {
     if (!ctx || !canvas) return;
+    dirty = false;
     const now = performance.now();
     const { w, h, dpr, x: camX, y: camY, zoom } = App.view;
+    const mode = renderMode;
     const cfg = getModeCfg();
     const invTilt = 1 / cfg.tiltY;
     const s = App.CONFIG.HEX_SIZE;
@@ -2114,12 +1899,12 @@ window.HexRealm = window.HexRealm || {};
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // 轉換至世界座標（依 2D / 2.5D / 3D 模式套用傾角投影）
+    // 轉換至世界座標
     ctx.translate(w * 0.5, h * 0.5);
     ctx.scale(zoom, zoom * cfg.tiltY);
     ctx.translate(-camX, -camY);
 
-    // 計算可見世界邊界（視錐剔除，Y 軸考量 tiltY 與岩壁高度避免提早裁切）
+    // 視錐剔除邊界
     const pad = s * 2.5;
     const padY = s * 3.0 + cfg.extrudeY;
     const minX = camX - (w * 0.5) / zoom - pad;
@@ -2127,7 +1912,7 @@ window.HexRealm = window.HexRealm || {};
     const minY = camY - (h * 0.5) / (zoom * cfg.tiltY) - padY;
     const maxY = camY + (h * 0.5) / (zoom * cfg.tiltY) + padY;
 
-    drawOceanBackground(minX, maxX, minY, maxY, now, cfg);
+    drawOceanBackground(minX, maxX, minY, maxY);
 
     const rMin = Math.max(-R - 2, Math.floor(minY / (s * 1.5)) - 1);
     const rMax = Math.min(R + 2, Math.ceil(maxY / (s * 1.5)) + 1);
@@ -2138,7 +1923,7 @@ window.HexRealm = window.HexRealm || {};
     const tileOwner = App.tileOwnerIndex;
     const kingdoms = App.worldKingdoms;
 
-    // 建立可擴張邊界集合（非攻城模式下）
+    // 可擴張邊界集合（非攻城模式下）
     let expandableSet = null;
     if (!siege && myId && kingdoms[myId] && kingdoms[myId].tiles) {
       expandableSet = new Set();
@@ -2157,13 +1942,17 @@ window.HexRealm = window.HexRealm || {};
       }
     }
 
-    // 暫存需要最後繪製的頂層標記（首都標籤、施工倒數、攻城血條）
     const capitalLabels = [];
     const busyLabels = [];
     const siegeOverlays = [];
     let selectedTowerPos = null;
 
-    // 1. 由後往前逐列繪製 3D 六角格與建築
+    // 預計算建築精靈補償傾角的繪製高度（免 save/restore）
+    const bldDrawH = BLD_H * invTilt;
+    const bldDrawAY = BLD_AY * invTilt;
+    const br = s - 1.5;
+
+    // 1. 由後往前逐列繪製（每格地形 1 次 drawImage + 每座建築 1 次 drawImage）
     for (let r = rMin; r <= rMax; r++) {
       const qCenterLeft = minX / (s * SQRT3) - r * 0.5;
       const qCenterRight = maxX / (s * SQRT3) - r * 0.5;
@@ -2177,9 +1966,13 @@ window.HexRealm = window.HexRealm || {};
         const key = App.tileKey(q, r);
         const terrain = getCachedTerrain(q, r);
         const h32 = App.hash32(q, r);
+        const variant = h32 % 3;
 
         if (terrain === "water") {
-          drawWaterTile(pos.x, pos.y, s, h32, getWaterCoastMask(q, r), now, cfg);
+          const wSpr = getTerrainSprite(mode, "water", variant, false);
+          ctx.drawImage(wSpr, pos.x - TERRAIN_AX, pos.y - TERRAIN_AY, TERRAIN_W, TERRAIN_H);
+          const mask = getWaterCoastMask(q, r);
+          if (mask) drawCoastFoam(pos.x, pos.y, s, mask, cfg);
           continue;
         }
 
@@ -2188,8 +1981,9 @@ window.HexRealm = window.HexRealm || {};
         const tileData = (ownerKingdom && ownerKingdom.tiles) ? ownerKingdom.tiles[key] : null;
         const hasFacility = !!(tileData && tileData.type);
 
-        // 繪製 3D 陸地稜柱
-        drawLandPrism(pos.x, pos.y, s, terrain, h32, hasFacility, now, cfg);
+        // 單次 drawImage 繪製 2.5D/2D 地形精靈
+        const tSpr = getTerrainSprite(mode, terrain, variant, hasFacility);
+        ctx.drawImage(tSpr, pos.x - TERRAIN_AX, pos.y - TERRAIN_AY, TERRAIN_W, TERRAIN_H);
 
         // 王國領地染色與外框邊界
         if (ownerId && ownerKingdom) {
@@ -2201,37 +1995,38 @@ window.HexRealm = window.HexRealm || {};
           ctx.fillStyle = hexToRgba(bannerCol, isMine ? 0.18 : 0.15);
           ctx.fill();
 
-          // 若正在攻城，非目標王國略為壓暗
           if (siege && !isSiegeTarget) {
             ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
             ctx.fill();
           }
 
-          // 繪製與其他格不共享的王國邊界線（無 shadowBlur，改用雙層極速描邊）
-          const br = s - 1.5;
-          ctx.lineCap = "round";
+          // 批次繪製該格對外邊界（一次 path）
+          let hasEdge = false;
+          ctx.beginPath();
           for (let d = 0; d < 6; d++) {
             const nq = q + App.EDGE_DIRS[d][0];
             const nr = r + App.EDGE_DIRS[d][1];
-            const nOwner = tileOwner[App.tileKey(nq, nr)];
-            if (nOwner !== ownerId) {
+            if (tileOwner[App.tileKey(nq, nr)] !== ownerId) {
               const v1 = HEX_CORNERS[d];
               const v2 = HEX_CORNERS[(d + 1) % 6];
-              ctx.beginPath();
               ctx.moveTo(pos.x + v1.x * br, pos.y + v1.y * br);
               ctx.lineTo(pos.x + v2.x * br, pos.y + v2.y * br);
-              if (isMine) {
-                ctx.strokeStyle = "rgba(16, 185, 129, 0.32)";
-                ctx.lineWidth = 7.2;
-                ctx.stroke();
-              }
-              ctx.strokeStyle = bannerCol;
-              ctx.lineWidth = isMine ? 3.8 : 3.0;
-              ctx.stroke();
+              hasEdge = true;
             }
           }
+          if (hasEdge) {
+            ctx.lineCap = "round";
+            if (isMine) {
+              ctx.strokeStyle = "rgba(16, 185, 129, 0.30)";
+              ctx.lineWidth = 7.0;
+              ctx.stroke();
+            }
+            ctx.strokeStyle = bannerCol;
+            ctx.lineWidth = isMine ? 3.8 : 3.0;
+            ctx.stroke();
+          }
 
-          // 建築或廢墟繪製
+          // 單次 drawImage 繪製 2.5D 真立體建築或廢墟精靈
           if (hasFacility) {
             const isBroken = !!(
               isSiegeTarget &&
@@ -2239,17 +2034,16 @@ window.HexRealm = window.HexRealm || {};
                 (siege.tileHp && typeof siege.tileHp[key] === "number" && siege.tileHp[key] <= 0))
             );
 
-            if (isBroken) {
-              drawBrokenTile(pos.x, pos.y, cfg);
-            } else {
-              drawFacility(pos.x, pos.y, tileData, bannerCol, now, cfg);
-            }
+            const bSpr = isBroken
+              ? getBrokenSprite(mode)
+              : getBuildingSprite(mode, tileData.type, bannerCol, tileData.lv);
+            ctx.drawImage(bSpr, pos.x - BLD_AX, pos.y - bldDrawAY, BLD_W, bldDrawH);
 
             if (tileData.type === "capital") {
               capitalLabels.push({
                 x: pos.x,
                 y: pos.y,
-                yOff: -46,
+                yOff: mode === "2d" ? -34 : -62,
                 name: ownerKingdom.kingdom_name || ownerKingdom.name || "未命名王國",
                 color: bannerCol,
                 isMine,
@@ -2291,20 +2085,18 @@ window.HexRealm = window.HexRealm || {};
               busyLabels.push({
                 x: pos.x,
                 y: pos.y,
-                yOff: tileData.type === "capital" ? -66 : -28,
+                yOff: tileData.type === "capital" ? -80 : -32,
                 text: `⏱ ${App.formatDuration(remSec)}`
               });
             }
           }
         } else {
-          // 中立格在攻城模式下略微壓暗
           if (siege) {
             traceHex(pos.x, pos.y, s - 1);
-            ctx.fillStyle = "rgba(15, 23, 42, 0.3)";
+            ctx.fillStyle = "rgba(15, 23, 42, 0.30)";
             ctx.fill();
           }
 
-          // 可擴張邊界虛線提示
           if (expandableSet && expandableSet.has(key)) {
             ctx.save();
             traceHex(pos.x, pos.y, s - 4);
@@ -2371,11 +2163,10 @@ window.HexRealm = window.HexRealm || {};
           ctx.lineWidth = 3.2;
           ctx.stroke();
 
-          // 精巧向量護盾徽記（直立）
           ctx.save();
           ctx.translate(ov.x, ov.y);
           if (invTilt !== 1) ctx.scale(1, invTilt);
-          const sy = -38;
+          const sy = -40;
           ctx.fillStyle = "#06b6d4";
           ctx.beginPath();
           ctx.moveTo(0, sy - 6);
@@ -2425,7 +2216,6 @@ window.HexRealm = window.HexRealm || {};
         ax = aFrom.x + (aTo.x - aFrom.x) * tArmy;
         ay = aFrom.y + (aTo.y - aFrom.y) * tArmy;
 
-        // 繪製戰術行軍虛線路徑與終點準星
         if (Array.isArray(army.path) && army.path.length > 0) {
           ctx.save();
           ctx.beginPath();
@@ -2491,7 +2281,6 @@ window.HexRealm = window.HexRealm || {};
         ey = eFrom.y + (eTo.y - eFrom.y) * tEnemy;
       }
 
-      // 若雙方部隊同格或交鋒中，微調左右站位以便清晰並列
       let drawAx = ax;
       let drawEx = ex;
       if (army && hasEnemy) {
@@ -2532,15 +2321,9 @@ window.HexRealm = window.HexRealm || {};
           cfg
         );
       }
-      // 不在 renderMap() 內重複排程，避免任何重入分裂；由 startSiege / spawnSiegeEffect 啟動單一迴圈
     }
 
-    // 3.5 3D 模式漂浮低多邊形雲層與地面雲影（位於建築之上、文字名牌之下）
-    if (cfg.clouds) {
-      drawDriftingClouds(minX, maxX, minY, maxY, now, cfg);
-    }
-
-    // 4. 王國首都極簡毛玻璃名牌（左側陣營色圓點 + 王國名，直立不壓扁）
+    // 4. 王國首都浮動名牌（深色圓角膠囊 + 左側陣營色圓點）
     if (zoom >= 0.48) {
       ctx.font = "bold 11.5px system-ui, -apple-system, sans-serif";
       ctx.textBaseline = "middle";
@@ -2557,17 +2340,16 @@ window.HexRealm = window.HexRealm || {};
         const py = lb.yOff - ph * 0.5;
 
         drawRoundedRect(px, py, pw, ph, 9.5);
-        ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
         ctx.fill();
         ctx.strokeStyle = lb.isMine
           ? "rgba(250, 204, 21, 0.78)"
           : lb.isAlly
             ? "rgba(56, 189, 248, 0.72)"
-            : "rgba(255, 255, 255, 0.2)";
+            : "rgba(255, 255, 255, 0.22)";
         ctx.lineWidth = 1.25;
         ctx.stroke();
 
-        // 左側陣營色圓點
         ctx.fillStyle = lb.color;
         ctx.beginPath();
         ctx.arc(px + 9.5, lb.yOff, 3.6, 0, Math.PI * 2);
@@ -2583,7 +2365,7 @@ window.HexRealm = window.HexRealm || {};
       }
     }
 
-    // 4.5 己方施工倒數精巧琥珀膠囊（直立不壓扁）
+    // 4.5 己方施工倒數膠囊
     if (zoom >= 0.45 && busyLabels.length > 0) {
       ctx.font = "bold 10.5px system-ui, -apple-system, sans-serif";
       ctx.textBaseline = "middle";
@@ -2619,7 +2401,7 @@ window.HexRealm = window.HexRealm || {};
     ctx.restore();
   }
 
-  /* -------------------- 精簡懸停提示框（1–2 短行） -------------------- */
+  /* -------------------- 精簡懸停提示框 -------------------- */
   function updateTooltip(clientX, clientY, q, r) {
     const tip = App.$("#tileTooltip");
     if (!tip) return;
@@ -2638,7 +2420,7 @@ window.HexRealm = window.HexRealm || {};
     const hasFac = !!(tileData && tileData.type && App.FACILITIES[tileData.type]);
     const facMeta = hasFac ? App.FACILITIES[tileData.type] : null;
 
-    let line1 = hasFac
+    const line1 = hasFac
       ? `<b>${App.esc(facMeta.name)} Lv.${tileData.lv || 1}</b> <small>${App.esc(tMeta.name)}</small>`
       : `<b>${tMeta.icon} ${App.esc(tMeta.name)}</b> <small>(${q},${r})</small>`;
 
@@ -2676,7 +2458,7 @@ window.HexRealm = window.HexRealm || {};
     tip.style.top = Math.max(8, top) + "px";
   }
 
-  /* -------------------- 互動事件綁定 -------------------- */
+  /* -------------------- 互動事件綁定（全面 RAF 合併渲染） -------------------- */
   function bindMapInteractions() {
     if (!canvas) return;
 
@@ -2687,7 +2469,6 @@ window.HexRealm = window.HexRealm || {};
     let startCamX = 0;
     let startCamY = 0;
 
-    // 觸控雙指縮放狀態
     let pinchDist = 0;
     let pinchZoom = 1;
 
@@ -2707,7 +2488,7 @@ window.HexRealm = window.HexRealm || {};
           App.openTileCard(q, r);
         }
       }
-      renderMap();
+      requestRender();
     }
 
     canvas.addEventListener("mousedown", (e) => {
@@ -2730,7 +2511,7 @@ window.HexRealm = window.HexRealm || {};
         App.view.y = startCamY - dy / (App.view.zoom * cfg.tiltY);
         const tip = App.$("#tileTooltip");
         if (tip) tip.style.display = "none";
-        renderMap();
+        requestRender();
         return;
       }
 
@@ -2741,7 +2522,7 @@ window.HexRealm = window.HexRealm || {};
       const prev = App.state.hovered;
       if (!prev || prev.q !== q || prev.r !== r) {
         App.state.hovered = { q, r };
-        renderMap();
+        requestRender();
       }
       updateTooltip(e.clientX, e.clientY, q, r);
     });
@@ -2758,7 +2539,7 @@ window.HexRealm = window.HexRealm || {};
       App.state.hovered = null;
       const tip = App.$("#tileTooltip");
       if (tip) tip.style.display = "none";
-      renderMap();
+      requestRender();
     });
 
     canvas.addEventListener("wheel", (e) => {
@@ -2777,10 +2558,9 @@ window.HexRealm = window.HexRealm || {};
       const after = screenToWorld(mx, my);
       App.view.x += before.x - after.x;
       App.view.y += before.y - after.y;
-      renderMap();
+      requestRender();
     }, { passive: false });
 
-    // 觸控拖曳與雙指縮放
     canvas.addEventListener("touchstart", (e) => {
       if (e.touches.length === 1) {
         const t = e.touches[0];
@@ -2809,7 +2589,7 @@ window.HexRealm = window.HexRealm || {};
         const cfg = getModeCfg();
         App.view.x = startCamX - dx / App.view.zoom;
         App.view.y = startCamY - dy / (App.view.zoom * cfg.tiltY);
-        renderMap();
+        requestRender();
       } else if (e.touches.length === 2 && pinchDist > 0) {
         e.preventDefault();
         const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -2819,7 +2599,7 @@ window.HexRealm = window.HexRealm || {};
           App.CONFIG.ZOOM_MIN,
           Math.min(App.CONFIG.ZOOM_MAX, pinchZoom * (dist / pinchDist))
         );
-        renderMap();
+        requestRender();
       }
     }, { passive: false });
 
