@@ -7,16 +7,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261225l" />
+  <link rel="stylesheet" href="css/style.css?v=20261225m" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="js/config.js?v=20261225l"></script>
-  <script defer src="js/sound.js?v=20261225l"></script>
-  <script defer src="js/map.js?v=20261225l"></script>
-  <script defer src="js/auth.js?v=20261225l"></script>
-  <script defer src="js/guilds.js?v=20261225l"></script>
-  <script defer src="js/gameplay.js?v=20261225l"></script>
-  <script defer src="js/admin.js?v=20261225l"></script>
-  <script defer src="js/main.js?v=20261225l"></script>
+  <script defer src="js/config.js?v=20261225m"></script>
+  <script defer src="js/sound.js?v=20261225m"></script>
+  <script defer src="js/map.js?v=20261225m"></script>
+  <script defer src="js/auth.js?v=20261225m"></script>
+  <script defer src="js/guilds.js?v=20261225m"></script>
+  <script defer src="js/gameplay.js?v=20261225m"></script>
+  <script defer src="js/admin.js?v=20261225m"></script>
+  <script defer src="js/main.js?v=20261225m"></script>
 </head>
 <body>
   <!-- Auth Overlay -->
@@ -164,7 +164,10 @@
       <button id="zoomIn" type="button" class="hud-btn map-sq-btn" title="放大" aria-label="放大">＋</button>
       <button id="zoomOut" type="button" class="hud-btn map-sq-btn" title="縮小" aria-label="縮小">－</button>
       <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btnToggleMute" title="音效開關" aria-label="音效開關">🔊</button>
+      <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btnToggleBgm" title="背景音樂開關" aria-label="背景音樂開關">🎵</button>
+      <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btnNextBgm" title="下一首背景音樂" aria-label="下一首背景音樂" style="display:none">⏭️</button>
     </aside>
+    <div id="bgmPlayerHost" style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;right:0;overflow:hidden" aria-hidden="true"></div>
 
     <!-- Bottom-left Kingdom Card -->
     <section id="playerCard" class="hud-panel player-card" aria-label="我的王國">

@@ -69,6 +69,31 @@
       };
     }
 
+    // YouTube 歌單背景音樂控制
+    const bgmBtn = $("#btnToggleBgm");
+    const nextBgmBtn = $("#btnNextBgm");
+    if (bgmBtn) {
+      const syncBgmUI = () => {
+        const on = Boolean(App.bgm?.isOn?.());
+        bgmBtn.textContent = on ? "🎵" : "🔕";
+        bgmBtn.title = on ? "關閉背景音樂" : "開啟背景音樂";
+        bgmBtn.style.opacity = on ? "1" : "0.65";
+        if (nextBgmBtn) nextBgmBtn.style.display = on ? "" : "none";
+      };
+      syncBgmUI();
+      if (App.bgm?.onChange) App.bgm.onChange(syncBgmUI);
+      bgmBtn.onclick = () => {
+        if (App.bgm?.toggle) App.bgm.toggle();
+        syncBgmUI();
+      };
+      if (nextBgmBtn) {
+        nextBgmBtn.onclick = () => {
+          if (App.bgm?.next) App.bgm.next();
+          App.sfx?.click?.();
+        };
+      }
+    }
+
     // 資源列與快速操作
     bindClick("#btnClaimSync", App.handleClaimSync);
     bindClick("#btnHomeQuiz", App.openHomeQuizModal);

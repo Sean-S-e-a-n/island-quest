@@ -421,7 +421,7 @@
             `;
           }).join("");
 
-          const reqQ = nextLv === 2 ? 2 : 3;
+          const reqQ = type === "capital" ? (nextLv === 2 ? 6 : 12) : (nextLv === 2 ? 5 : 10);
           bodyHtml += `
             <div class="upgrade-diff">
               <div class="upgrade-diff-head">
@@ -476,7 +476,7 @@
       } else if (!adjacent) {
         actionsHtml = `<button type="button" class="secondary" disabled>🔒 需相鄰己方領地</button>`;
       } else {
-        actionsHtml = `<button type="button" class="primary" id="actExpandQuiz">📚 答對 1 題擴張（${expMin} 分 · 🌾${cost.food} 🪙${cost.gold}）</button>`;
+        actionsHtml = `<button type="button" class="primary" id="actExpandQuiz">📚 答對 2 題擴張（${expMin} 分 · 🌾${cost.food} 🪙${cost.gold}）</button>`;
       }
 
       $("#sectorCardBody").innerHTML = `
@@ -855,8 +855,8 @@
     }
     runActionQuiz(
       `📚 答題建造 ${fCfg.icon}${fCfg.name}`,
-      `答對 1 題開工建造（🌾${needFood} 🪙${needGold} · ⏱️${Math.round((CONFIG.BUILD_TIME_SEC || 300) / 60)}分）`,
-      1,
+      `答對 2 題開工建造（🌾${needFood} 🪙${needGold} · ⏱️${Math.round((CONFIG.BUILD_TIME_SEC || 300) / 60)}分）`,
+      2,
       async () => {
         const res = await App.api("build_facility", { q, r, tile_key: App.tileKey(q, r), type });
         App.sfx?.build?.();
@@ -879,7 +879,7 @@
       alert(`資源不足！升級 ${fCfg.name} 至 Lv.${nextLv} 需要 🌾${upCost.food} 糧食、🪙${upCost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
-    const reqQ = nextLv === 2 ? 2 : 3;
+    const reqQ = type === "capital" ? (nextLv === 2 ? 6 : 12) : (nextLv === 2 ? 5 : 10);
     const durMin = Math.round(App.getUpgradeDurationSec(type, nextLv) / 60);
     runActionQuiz(
       `📚 答題升級 ${fCfg.icon}${fCfg.name} → Lv.${nextLv}`,
@@ -916,8 +916,8 @@
     const expMin = Math.round((CONFIG.EXPAND_TIME_SEC || 180) / 60);
     runActionQuiz(
       "📚 答題擴張國土",
-      `答對 1 題開墾 (${q}, ${r})（🌾${cost.food} 🪙${cost.gold} · ⏱️${expMin}分）`,
-      1,
+      `答對 2 題開墾 (${q}, ${r})（🌾${cost.food} 🪙${cost.gold} · ⏱️${expMin}分）`,
+      2,
       async () => {
         const res = await App.api("expand_tile", { q, r, tile_key: App.tileKey(q, r), quiz_discount: false });
         App.sfx?.build?.();

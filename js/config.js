@@ -50,57 +50,69 @@ window.HexRealm = window.HexRealm || {};
     CAPITAL_UPGRADE_TIME_SEC: { 2: 1800, 3: 5400 }
   };
 
+  App.TIERS = {
+    capitalPop: [0, 20, 55, 120],
+    capitalCap: [0, 300, 900, 2200],
+    capitalRate: [0, 10, 28, 60],
+    housePop: [0, 15, 40, 85],
+    farmNormal: [0, 20, 55, 120],
+    farmWheat: [0, 28, 75, 165],
+    mineNormal: [0, 18, 50, 110],
+    mineGold: [0, 25, 68, 150],
+    barracksBonus: [0, 3, 8, 18]
+  };
+
   App.FACILITIES = {
     capital: {
       name: "首都主堡",
       icon: "👑",
       maxLv: 3,
-      hp: [0, 220, 340, 480],
+      hp: [0, 220, 500, 1000],
       upgGold: [0, 0, 450, 1200],
       upgFood: [0, 0, 250, 700],
-      desc: "王國核心，提升人口上限，敵軍攻陷此處即判勝"
+      desc: "王國核心，大幅提升人口上限與倉儲"
     },
     house: {
       name: "民宅",
       icon: "🏠",
       maxLv: 3,
-      hp: [0, 90, 140, 200],
+      hp: [0, 90, 200, 400],
       gold: 80,
       food: 40,
-      desc: "每級提升人口上限 +15"
+      desc: "人口上限 +15 / +40 / +85"
     },
     farm: {
       name: "農田",
       icon: "🌾",
       maxLv: 3,
-      hp: [0, 85, 130, 180],
+      hp: [0, 85, 190, 380],
       gold: 70,
       food: 0,
-      desc: "每小時產糧食 +20/級（沃土麥田 +28/級）"
+      desc: "產糧 +20/+55/+120（沃土 +28/+75/+165）"
     },
     mine: {
       name: "金礦",
       icon: "⛏️",
       maxLv: 3,
-      hp: [0, 95, 145, 210],
+      hp: [0, 95, 210, 420],
       gold: 40,
       food: 70,
-      desc: "每小時產金幣 +18/級（金礦脈 +25/級）"
+      desc: "產金 +18/+50/+110（金礦 +25/+68/+150）"
     },
     barracks: {
       name: "兵營",
       icon: "⚔️",
       maxLv: 3,
-      hp: [0, 110, 170, 240],
+      hp: [0, 110, 250, 500],
       gold: 100,
       food: 60,
-      desc: "取消掛機送兵；每級提升「答題徵兵」效率 +3 士兵/題"
+      desc: "答題徵兵加成 +3 / +8 / +18 兵/題"
     },
     wall: {
       name: "城牆",
       icon: "🧱",
       maxLv: 3,
-      hp: [0, 150, 250, 380],
+      hp: [0, 150, 360, 750],
       gold: 60,
       food: 20,
       desc: "堅固白石防線，阻擋敵軍推進"
@@ -109,12 +121,12 @@ window.HexRealm = window.HexRealm || {};
       name: "箭塔堡壘",
       icon: "🏰",
       maxLv: 3,
-      hp: [0, 120, 200, 300],
+      hp: [0, 120, 280, 560],
       gold: 130,
       food: 40,
       range: 2,
-      dmg: [0, 3, 5, 7],
-      desc: "射程 2 格，敵軍攻城時自動反擊消耗其士兵"
+      dmg: [0, 3, 6, 11],
+      desc: "射程 2 格，箭傷 3 / 6 / 11"
     }
   };
 
@@ -342,35 +354,36 @@ window.HexRealm = window.HexRealm || {};
     if (!f) return [];
     const hp = Array.isArray(f.hp) ? f.hp : [0, 100, 150, 220];
 
+    const T = App.TIERS;
     switch (type) {
       case "capital":
         return [
-          { label: "👥 人口上限", cur: `+${20 * curLv}`, next: `+${20 * nextLv}`, unit: "" },
+          { label: "👥 人口上限", cur: `+${T.capitalPop[curLv]}`, next: `+${T.capitalPop[nextLv]}`, unit: "" },
           { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" },
-          { label: "📦 倉儲", cur: `+${300 * curLv}`, next: `+${300 * nextLv}`, unit: "" }
+          { label: "📦 倉儲", cur: `+${T.capitalCap[curLv]}`, next: `+${T.capitalCap[nextLv]}`, unit: "" }
         ];
       case "house":
         return [
-          { label: "👥 人口上限", cur: `+${15 * curLv}`, next: `+${15 * nextLv}`, unit: "" },
+          { label: "👥 人口上限", cur: `+${T.housePop[curLv]}`, next: `+${T.housePop[nextLv]}`, unit: "" },
           { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
         ];
       case "farm": {
-        const rate = terrain === "wheat" ? 28 : 20;
+        const arr = terrain === "wheat" ? T.farmWheat : T.farmNormal;
         return [
-          { label: "🌾 產糧/時", cur: `+${rate * curLv}`, next: `+${rate * nextLv}`, unit: "/h" },
+          { label: "🌾 產糧/時", cur: `+${arr[curLv]}`, next: `+${arr[nextLv]}`, unit: "/h" },
           { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
         ];
       }
       case "mine": {
-        const rate = terrain === "gold_vein" ? 25 : 18;
+        const arr = terrain === "gold_vein" ? T.mineGold : T.mineNormal;
         return [
-          { label: "🪙 產金/時", cur: `+${rate * curLv}`, next: `+${rate * nextLv}`, unit: "/h" },
+          { label: "🪙 產金/時", cur: `+${arr[curLv]}`, next: `+${arr[nextLv]}`, unit: "/h" },
           { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
         ];
       }
       case "barracks":
         return [
-          { label: "⚔️ 答題徵兵", cur: `+${3 * curLv}兵/題`, next: `+${3 * nextLv}兵/題`, unit: "" },
+          { label: "⚔️ 答題徵兵", cur: `+${T.barracksBonus[curLv]}兵/題`, next: `+${T.barracksBonus[nextLv]}兵/題`, unit: "" },
           { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
         ];
       case "wall":
@@ -378,7 +391,7 @@ window.HexRealm = window.HexRealm || {};
           { label: "🛡️ 城牆耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
         ];
       case "tower": {
-        const dmg = Array.isArray(f.dmg) ? f.dmg : [0, 3, 5, 7];
+        const dmg = Array.isArray(f.dmg) ? f.dmg : [0, 3, 6, 11];
         return [
           { label: "🏹 箭塔傷害", cur: String(dmg[curLv]), next: String(dmg[nextLv]), unit: "傷" },
           { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
@@ -393,6 +406,7 @@ window.HexRealm = window.HexRealm || {};
     const tiles = (kingdom && kingdom.tiles) ? kingdom.tiles : {};
     const keys = Object.keys(tiles);
     const tileCount = keys.length;
+    const T = App.TIERS;
 
     let popCap = 20;
     let foodCap = 400 + tileCount * 40;
@@ -401,35 +415,37 @@ window.HexRealm = window.HexRealm || {};
     let goldRate = 0;
     const soldierRate = 0;
     let barracksLvSum = 0;
+    let barracksBonusSum = 0;
     let hasBarracks = false;
 
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
       const t = tiles[k];
-      if (!t || !t.type) continue;
-      const lv = Math.max(1, Number(t.lv) || 1);
+      if (!t || !t.type || t.type === "expanding") continue;
+      const lv = Math.max(1, Math.min(3, Number(t.lv) || 1));
       const { q, r } = App.parseTileKey(k);
       const terrain = t.terrain || App.getTerrain(q, r);
 
       switch (t.type) {
         case "capital":
-          popCap += lv * 20;
-          foodCap += lv * 300;
-          goldCap += lv * 300;
-          foodRate += 10 * lv;
-          goldRate += 10 * lv;
+          popCap += T.capitalPop[lv];
+          foodCap += T.capitalCap[lv];
+          goldCap += T.capitalCap[lv];
+          foodRate += T.capitalRate[lv];
+          goldRate += T.capitalRate[lv];
           break;
         case "house":
-          popCap += lv * 15;
+          popCap += T.housePop[lv];
           break;
         case "farm":
-          foodRate += lv * (terrain === "wheat" ? 28 : 20);
+          foodRate += (terrain === "wheat" ? T.farmWheat[lv] : T.farmNormal[lv]);
           break;
         case "mine":
-          goldRate += lv * (terrain === "gold_vein" ? 25 : 18);
+          goldRate += (terrain === "gold_vein" ? T.mineGold[lv] : T.mineNormal[lv]);
           break;
         case "barracks":
           barracksLvSum += lv;
+          barracksBonusSum += T.barracksBonus[lv];
           hasBarracks = true;
           break;
         default:
@@ -437,7 +453,7 @@ window.HexRealm = window.HexRealm || {};
       }
     }
 
-    const quizSoldiersPerCorrect = 3 + barracksLvSum * 3;
+    const quizSoldiersPerCorrect = 3 + barracksBonusSum;
 
     return {
       tileCount,

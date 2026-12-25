@@ -235,3 +235,132 @@ window.HexRealm = window.HexRealm || {};
     }
   };
 })(window.HexRealm);
+
+/* ============================================================
+   YouTube 歌單背景音樂引擎 (App.bgm)
+============================================================ */
+(function (App) {
+  const BGM_VIDEO_ID = "AwcnUFQi2mI";
+  const BGM_PLAYLIST_ID = "PLq2aS32V3Idav0698skbiyZqtONKt1M4b";
+  const BGM_STORAGE_KEY = "hex_realm_bgm_on";
+
+  let ytPlayer = null;
+  let apiLoading = false;
+  let playerReady = false;
+  let wantPlaying = false;
+  let playing = false;
+  const listeners = [];
+
+  try {
+    wantPlaying = localStorage.getItem(BGM_STORAGE_KEY) !== "0";
+  } catch (_) {
+    wantPlaying = true;
+  }
+
+  function notify() {
+    listeners.forEach((fn) => { try { fn(playing, wantPlaying); } catch (_) {} });
+  }
+
+  function ensureYouTubeApi() {
+    if (window.YT && window.YT.Player) {
+      createPlayer();
+      return;
+    }
+    if (apiLoading) return;
+    apiLoading = true;
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () {
+      if (typeof prev === "function") try { prev(); } catch (_) {}
+      createPlayer();
+    };
+    const tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    tag.async = true;
+    document.head.appendChild(tag);
+  }
+
+  function createPlayer() {
+    if (ytPlayer) return;
+    const host = document.getElementById("bgmPlayerHost");
+    if (!host) return;
+    const inner = document.createElement("div");
+    inner.id = "ytBgmFrame";
+    host.innerHTML = "";
+    host.appendChild(inner);
+
+    ytPlayer = new window.YT.Player("ytBgmFrame", {
+      width: "1",
+      height: "1",
+      videoId: BGM_VIDEO_ID,
+      playerVars: {
+        listType: "playlist",
+        list: BGM_PLAYLIST_ID,
+        autoplay: 0,
+        controls: 0,
+        loop: 1,
+        playsinline: 1,
+        rel: 0
+      },
+      events: {
+        onReady: (e) => {
+          playerReady = true;
+          try {
+            e.target.setVolume(35);
+            e.target.setLoop(true);
+            if (wantPlaying) e.target.playVideo();
+          } catch (_) {}
+        },
+        onStateChange: (e) => {
+          if (e.data === window.YT.PlayerState.PLAYING) {
+            playing = true;
+            notify();
+          } else if (e.data === window.YT.PlayerState.PAUSED || e.data === window.YT.PlayerState.ENDED) {
+            playing = false;
+            notify();
+          }
+        }
+      }
+    });
+  }
+
+  // 在使用者首次點擊頁面時自動啟動背景音樂（若未關閉）
+  let firstGestureDone = false;
+  window.addEventListener("pointerdown", () => {
+    if (firstGestureDone) return;
+    firstGestureDone = true;
+    if (wantPlaying) {
+      ensureYouTubeApi();
+      if (playerReady && ytPlayer && !playing) {
+        try { ytPlayer.playVideo(); } catch (_) {}
+      }
+    }
+  }, { capture: true, passive: true });
+
+  App.bgm = {
+    isOn: () => wantPlaying,
+    isPlaying: () => playing,
+    onChange: (fn) => { if (typeof fn === "function") listeners.push(fn); },
+    toggle: () => {
+      wantPlaying = !wantPlaying;
+      try { localStorage.setItem(BGM_STORAGE_KEY, wantPlaying ? "1" : "0"); } catch (_) {}
+      if (wantPlaying) {
+        ensureYouTubeApi();
+        if (playerReady && ytPlayer) {
+          try { ytPlayer.setVolume(35); ytPlayer.playVideo(); } catch (_) {}
+        }
+      } else {
+        playing = false;
+        if (playerReady && ytPlayer) {
+          try { ytPlayer.pauseVideo(); } catch (_) {}
+        }
+      }
+      notify();
+      return wantPlaying;
+    },
+    next: () => {
+      if (playerReady && ytPlayer) {
+        try { ytPlayer.nextVideo(); } catch (_) {}
+      }
+    }
+  };
+})(window.HexRealm);
