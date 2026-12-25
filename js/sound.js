@@ -237,18 +237,23 @@ window.HexRealm = window.HexRealm || {};
 })(window.HexRealm);
 
 /* ============================================================
-   YouTube 歌單背景音樂引擎 (App.bgm)
+   YouTube 雙情境背景音樂引擎 (App.bgm)
+   和平建設：AwcnUFQi2mI ｜ 出兵攻城：9gBTKiVqprE
 ============================================================ */
 (function (App) {
-  const BGM_VIDEO_ID = "AwcnUFQi2mI";
-  const BGM_PLAYLIST_ID = "PLq2aS32V3Idav0698skbiyZqtONKt1M4b";
+  const TRACKS = {
+    peace: "AwcnUFQi2mI",
+    battle: "9gBTKiVqprE"
+  };
   const BGM_STORAGE_KEY = "hex_realm_bgm_on";
 
   let ytPlayer = null;
   let apiLoading = false;
   let playerReady = false;
-  let wantPlaying = false;
+  let wantPlaying = true;
   let playing = false;
+  let currentMode = "peace";
+  let loadedMode = null;
   const listeners = [];
 
   try {
@@ -258,7 +263,7 @@ window.HexRealm = window.HexRealm || {};
   }
 
   function notify() {
-    listeners.forEach((fn) => { try { fn(playing, wantPlaying); } catch (_) {} });
+    listeners.forEach((fn) => { try { fn(playing, wantPlaying, currentMode); } catch (_) {} });
   }
 
   function ensureYouTubeApi() {
@@ -279,6 +284,20 @@ window.HexRealm = window.HexRealm || {};
     document.head.appendChild(tag);
   }
 
+  function playCurrentTrack() {
+    if (!playerReady || !ytPlayer) return;
+    const vid = TRACKS[currentMode] || TRACKS.peace;
+    try {
+      ytPlayer.setVolume(35);
+      if (loadedMode !== currentMode) {
+        loadedMode = currentMode;
+        ytPlayer.loadVideoById(vid);
+      } else {
+        ytPlayer.playVideo();
+      }
+    } catch (_) {}
+  }
+
   function createPlayer() {
     if (ytPlayer) return;
     const host = document.getElementById("bgmPlayerHost");
@@ -288,33 +307,38 @@ window.HexRealm = window.HexRealm || {};
     host.innerHTML = "";
     host.appendChild(inner);
 
+    const initVid = TRACKS[currentMode] || TRACKS.peace;
     ytPlayer = new window.YT.Player("ytBgmFrame", {
       width: "1",
       height: "1",
-      videoId: BGM_VIDEO_ID,
+      videoId: initVid,
       playerVars: {
-        listType: "playlist",
-        list: BGM_PLAYLIST_ID,
         autoplay: 0,
         controls: 0,
         loop: 1,
+        playlist: initVid,
         playsinline: 1,
         rel: 0
       },
       events: {
         onReady: (e) => {
           playerReady = true;
+          loadedMode = currentMode;
           try {
             e.target.setVolume(35);
-            e.target.setLoop(true);
-            if (wantPlaying) e.target.playVideo();
+            if (wantPlaying) playCurrentTrack();
           } catch (_) {}
         },
         onStateChange: (e) => {
           if (e.data === window.YT.PlayerState.PLAYING) {
             playing = true;
             notify();
-          } else if (e.data === window.YT.PlayerState.PAUSED || e.data === window.YT.PlayerState.ENDED) {
+          } else if (e.data === window.YT.PlayerState.ENDED) {
+            // 單曲無縫循環播放
+            if (wantPlaying) {
+              try { e.target.seekTo(0); e.target.playVideo(); } catch (_) {}
+            }
+          } else if (e.data === window.YT.PlayerState.PAUSED) {
             playing = false;
             notify();
           }
@@ -323,31 +347,37 @@ window.HexRealm = window.HexRealm || {};
     });
   }
 
-  // 在使用者首次點擊頁面時自動啟動背景音樂（若未關閉）
   let firstGestureDone = false;
   window.addEventListener("pointerdown", () => {
     if (firstGestureDone) return;
     firstGestureDone = true;
     if (wantPlaying) {
       ensureYouTubeApi();
-      if (playerReady && ytPlayer && !playing) {
-        try { ytPlayer.playVideo(); } catch (_) {}
-      }
+      if (playerReady && ytPlayer && !playing) playCurrentTrack();
     }
   }, { capture: true, passive: true });
 
   App.bgm = {
     isOn: () => wantPlaying,
     isPlaying: () => playing,
+    getMode: () => currentMode,
     onChange: (fn) => { if (typeof fn === "function") listeners.push(fn); },
+    setMode: (mode) => {
+      const next = mode === "battle" ? "battle" : "peace";
+      if (currentMode === next) return;
+      currentMode = next;
+      if (wantPlaying) {
+        ensureYouTubeApi();
+        if (playerReady && ytPlayer) playCurrentTrack();
+      }
+      notify();
+    },
     toggle: () => {
       wantPlaying = !wantPlaying;
       try { localStorage.setItem(BGM_STORAGE_KEY, wantPlaying ? "1" : "0"); } catch (_) {}
       if (wantPlaying) {
         ensureYouTubeApi();
-        if (playerReady && ytPlayer) {
-          try { ytPlayer.setVolume(35); ytPlayer.playVideo(); } catch (_) {}
-        }
+        if (playerReady && ytPlayer) playCurrentTrack();
       } else {
         playing = false;
         if (playerReady && ytPlayer) {
@@ -356,11 +386,6 @@ window.HexRealm = window.HexRealm || {};
       }
       notify();
       return wantPlaying;
-    },
-    next: () => {
-      if (playerReady && ytPlayer) {
-        try { ytPlayer.nextVideo(); } catch (_) {}
-      }
     }
   };
 })(window.HexRealm);

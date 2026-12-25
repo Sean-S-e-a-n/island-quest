@@ -421,18 +421,23 @@
             `;
           }).join("");
 
-          const reqQ = type === "capital" ? (nextLv === 2 ? 6 : 12) : (nextLv === 2 ? 5 : 10);
+          const reqQ = type === "capital" ? (nextLv === 2 ? 15 : 35) : (nextLv === 2 ? 12 : 25);
+          const progKey = `upg_${tk}_${type}_${nextLv}`;
+          const savedDone = getActionQuizProgress(progKey);
           bodyHtml += `
             <div class="upgrade-diff">
               <div class="upgrade-diff-head">
                 <b>升級至 Lv.${nextLv}</b>
                 <span class="upgrade-diff-cost">🌾 ${upCost.food}  🪙 ${upCost.gold}</span>
               </div>
-              <div class="upgrade-diff-time">📚 動工先答 ${reqQ} 題 · ⏱️ 施工 ${durMin} 分（可再答 ${qEst} 題加速）</div>
+              <div class="upgrade-diff-time">📚 動工累積 ${savedDone}/${reqQ} 題（可分次） · ⏱️ 施工 ${durMin} 分</div>
               <div class="upgrade-diff-rows">${diffRowsHtml}</div>
             </div>
           `;
-          actionsHtml += `<button type="button" class="primary" id="actUpgradeTile">📚 答對 ${reqQ} 題升級 Lv.${nextLv}</button>`;
+          const upLabel = savedDone > 0
+            ? `📚 繼續答題升級 Lv.${nextLv}（${savedDone}/${reqQ} 題）`
+            : `📚 累積 ${reqQ} 題升級 Lv.${nextLv}（可分次）`;
+          actionsHtml += `<button type="button" class="primary" id="actUpgradeTile">${upLabel}</button>`;
         } else {
           actionsHtml += `<button type="button" class="secondary" disabled>✨ 已滿級 Lv.3</button>`;
         }
@@ -476,7 +481,8 @@
       } else if (!adjacent) {
         actionsHtml = `<button type="button" class="secondary" disabled>🔒 需相鄰己方領地</button>`;
       } else {
-        actionsHtml = `<button type="button" class="primary" id="actExpandQuiz">📚 答對 2 題擴張（${expMin} 分 · 🌾${cost.food} 🪙${cost.gold}）</button>`;
+        const expDone = getActionQuizProgress(`exp_${tk}`);
+        actionsHtml = `<button type="button" class="primary" id="actExpandQuiz">${expDone > 0 ? `📚 繼續擴張（${expDone}/3 題）` : `📚 累積 3 題擴張`}（${expMin} 分 · 🌾${cost.food} 🪙${cost.gold}）</button>`;
       }
 
       $("#sectorCardBody").innerHTML = `
@@ -717,17 +723,50 @@
     await loadBatch();
   };
 
-  /* -------------------- 動工前多題審批閘門 (runActionQuiz) -------------------- */
-  function runActionQuiz(actionTitle, actionSummary, requiredCorrect, onSuccess) {
+  /* -------------------- 動工前可分次累積進度儲存 -------------------- */
+  function actionProgressStoreKey() {
+    return `hex_realm_act_prog_v1_${state.playerId || "guest"}`;
+  }
+  function loadActionProgressMap() {
+    try {
+      const raw = localStorage.getItem(actionProgressStoreKey());
+      const obj = raw ? JSON.parse(raw) : {};
+      return obj && typeof obj === "object" ? obj : {};
+    } catch { return {}; }
+  }
+  function getActionQuizProgress(progKey) {
+    if (!progKey) return 0;
+    return Math.max(0, Number(loadActionProgressMap()[progKey] || 0));
+  }
+  function setActionQuizProgress(progKey, count) {
+    if (!progKey) return;
+    try {
+      const map = loadActionProgressMap();
+      if (count <= 0) delete map[progKey];
+      else map[progKey] = Math.floor(count);
+      localStorage.setItem(actionProgressStoreKey(), JSON.stringify(map));
+    } catch {}
+  }
+
+  /* -------------------- 動工前多題審批閘門（支援分次累積！） -------------------- */
+  function runActionQuiz(actionTitle, actionSummary, requiredCorrect, onSuccess, progKey = "") {
     const req = Math.max(1, Number(requiredCorrect || 1));
-    let passed = 0;
+    let passed = progKey ? Math.min(req, getActionQuizProgress(progKey)) : 0;
     let pool = [];
     let idx = 0;
+
+    // 若之前已分次累積滿題數，直接執行開工！
+    if (passed >= req) {
+      Promise.resolve(onSuccess()).then(() => {
+        if (progKey) setActionQuizProgress(progKey, 0);
+      }).catch((err) => alert(err?.message || "動工失敗"));
+      return;
+    }
 
     async function fetchMore() {
       App.openModal(actionTitle, `<div class="quiz-clean"><p class="info-text">正在準備動工題目…</p></div>`);
       try {
-        const res = await App.api("get_questions", { category: state.category || "all", count: Math.max(3, req + 2) });
+        const res = await App.api("get_questions", { category: state.category || "all", count: Math.min(10, Math.max(5, req - passed + 2)) });
         if (Array.isArray(res.categories)) state.categories = res.categories;
         pool = res.questions || [];
         idx = 0;
@@ -756,21 +795,24 @@
         <div class="quiz-clean">
           <div class="quiz-meta">
             <span>${esc(actionSummary)}</span>
-            <span>動工進度：<b>${passed} / ${req}</b> 題</span>
+            <span>累積進度：<b>${passed} / ${req}</b> 題（可隨時先離開、進度自動保存）</span>
           </div>
           <div class="quiz-question">${esc(item.question)}</div>
           <div class="quiz-options">${optsHtml}</div>
           <div id="gateFeedback" style="font-weight:800;margin-top:10px"></div>
           <div id="gateExplain" class="quiz-explain" style="display:none"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px">
-            <button type="button" class="secondary" id="gateCancel">取消</button>
+            <button type="button" class="secondary" id="gateCancel">儲存進度先離開</button>
             <button type="button" class="primary" id="gateNext" style="display:none">下一題 →</button>
           </div>
         </div>
       `);
 
       let answered = false;
-      $("#gateCancel").onclick = () => App.closeModal();
+      $("#gateCancel").onclick = () => {
+        App.closeModal();
+        if (state.selected) App.openTileCard(state.selected.q, state.selected.r);
+      };
       $("#gateNext").onclick = () => { idx++; renderGateQ(); };
 
       document.querySelectorAll("[data-gate-opt]").forEach((btn) => {
@@ -810,19 +852,21 @@
           const nextBtn = $("#gateNext");
           if (good) {
             passed++;
+            if (progKey) setActionQuizProgress(progKey, passed);
             if (passed >= req) {
               fb.style.color = "#16a34a";
-              fb.textContent = `✓ 已答對 ${passed}/${req} 題！立即開工…`;
+              fb.textContent = `✓ 已集滿 ${passed}/${req} 題！正在付資源並啟動施工…`;
               try {
                 await onSuccess();
+                if (progKey) setActionQuizProgress(progKey, 0);
                 setTimeout(() => App.closeModal(), 700);
               } catch (err) {
                 fb.style.color = "#dc2626";
-                fb.textContent = err.message || "動工失敗";
+                fb.textContent = err.message || "動工失敗（答題進度已完整保留，補齊資源後點一下即可直接開工！）";
               }
             } else {
               fb.style.color = "#16a34a";
-              fb.textContent = `✓ 答對了（${passed}/${req} 題），再答對 ${req - passed} 題即可開工！`;
+              fb.textContent = `✓ 答對並已存檔（${passed}/${req} 題），還差 ${req - passed} 題即可開工！`;
               if (nextBtn) {
                 nextBtn.textContent = "下一題 →";
                 nextBtn.style.display = "inline-flex";
@@ -849,20 +893,23 @@
     const needFood = Number(fCfg.food || 0);
     const needGold = Number(fCfg.gold || 0);
     const cur = App.getDisplayResources(state.kingdom);
-    if (cur.food < needFood || cur.gold < needGold) {
-      alert(`資源不足！建造 ${fCfg.name} 需要 🌾${needFood} 糧食、🪙${needGold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
+    const tk = App.tileKey(q, r);
+    const progKey = `bld_${tk}_${type}`;
+    if (getActionQuizProgress(progKey) >= 3 && (cur.food < needFood || cur.gold < needGold)) {
+      alert(`答題進度已滿，但資源不足！建造 ${fCfg.name} 需要 🌾${needFood} 糧食、🪙${needGold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
     runActionQuiz(
       `📚 答題建造 ${fCfg.icon}${fCfg.name}`,
-      `答對 2 題開工建造（🌾${needFood} 🪙${needGold} · ⏱️${Math.round((CONFIG.BUILD_TIME_SEC || 300) / 60)}分）`,
-      2,
+      `累積 3 題後付費開工（🌾${needFood} 🪙${needGold} · ⏱️${Math.round((CONFIG.BUILD_TIME_SEC || 300) / 60)}分）`,
+      3,
       async () => {
-        const res = await App.api("build_facility", { q, r, tile_key: App.tileKey(q, r), type });
+        const res = await App.api("build_facility", { q, r, tile_key: tk, type });
         App.sfx?.build?.();
         applyKingdomUpdate(res);
         App.openTileCard(q, r);
-      }
+      },
+      progKey
     );
   }
 
@@ -874,23 +921,25 @@
     const nextLv = Math.max(1, Number(tile.lv || 1)) + 1;
     const fCfg = getFacilityCfg(type);
     const upCost = App.getUpgradeCost(type, nextLv);
+    const reqQ = type === "capital" ? (nextLv === 2 ? 15 : 35) : (nextLv === 2 ? 12 : 25);
+    const progKey = `upg_${tk}_${type}_${nextLv}`;
     const cur = App.getDisplayResources(state.kingdom);
-    if (cur.food < upCost.food || cur.gold < upCost.gold) {
-      alert(`資源不足！升級 ${fCfg.name} 至 Lv.${nextLv} 需要 🌾${upCost.food} 糧食、🪙${upCost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
+    if (getActionQuizProgress(progKey) >= reqQ && (cur.food < upCost.food || cur.gold < upCost.gold)) {
+      alert(`答題進度已滿，但資源不足！升級 ${fCfg.name} 至 Lv.${nextLv} 需要 🌾${upCost.food} 糧食、🪙${upCost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
-    const reqQ = type === "capital" ? (nextLv === 2 ? 6 : 12) : (nextLv === 2 ? 5 : 10);
     const durMin = Math.round(App.getUpgradeDurationSec(type, nextLv) / 60);
     runActionQuiz(
       `📚 答題升級 ${fCfg.icon}${fCfg.name} → Lv.${nextLv}`,
-      `答對 ${reqQ} 題開工升級（🌾${upCost.food} 🪙${upCost.gold} · ⏱️${durMin}分）`,
+      `累積 ${reqQ} 題後付費開工（🌾${upCost.food} 🪙${upCost.gold} · ⏱️${durMin}分）`,
       reqQ,
       async () => {
         const res = await App.api("upgrade_facility", { q, r, tile_key: tk });
         App.sfx?.build?.();
         applyKingdomUpdate(res);
         App.openTileCard(q, r);
-      }
+      },
+      progKey
     );
   }
 
@@ -908,22 +957,25 @@
   async function handleExpandTile(q, r) {
     const tileCount = Object.keys(state.kingdom?.tiles || {}).length;
     const cost = App.getExpandCost(tileCount, false);
+    const tk = App.tileKey(q, r);
+    const progKey = `exp_${tk}`;
     const cur = App.getDisplayResources(state.kingdom);
-    if (cur.food < cost.food || cur.gold < cost.gold) {
-      alert(`資源不足！擴張國土需要 🌾${cost.food} 糧食、🪙${cost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
+    if (getActionQuizProgress(progKey) >= 3 && (cur.food < cost.food || cur.gold < cost.gold)) {
+      alert(`答題進度已滿，但資源不足！擴張國土需要 🌾${cost.food} 糧食、🪙${cost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
-    const expMin = Math.round((CONFIG.EXPAND_TIME_SEC || 180) / 60);
+    const expMin = Math.round((CONFIG.EXPAND_TIME_SEC || 480) / 60);
     runActionQuiz(
       "📚 答題擴張國土",
-      `答對 2 題開墾 (${q}, ${r})（🌾${cost.food} 🪙${cost.gold} · ⏱️${expMin}分）`,
-      2,
+      `累積 3 題後付費開墾 (${q}, ${r})（🌾${cost.food} 🪙${cost.gold} · ⏱️${expMin}分）`,
+      3,
       async () => {
-        const res = await App.api("expand_tile", { q, r, tile_key: App.tileKey(q, r), quiz_discount: false });
+        const res = await App.api("expand_tile", { q, r, tile_key: tk, quiz_discount: false });
         App.sfx?.build?.();
         applyKingdomUpdate(res);
         App.openTileCard(q, r);
-      }
+      },
+      progKey
     );
   }
 
@@ -1594,6 +1646,7 @@
     updateSiegeBar();
     if (App.renderMap) App.renderMap();
     if (App.startSiegeAnim) App.startSiegeAnim();
+    if (App.bgm?.setMode) App.bgm.setMode("battle");
     s.timerId = setInterval(siegeTick, 1000);
   };
 
@@ -1820,6 +1873,7 @@
 
     const defenderName = kName(s.defender);
     state.siege = null;
+    if (App.bgm?.setMode) App.bgm.setMode("peace");
     if (App.renderMap) App.renderMap();
 
     App.openModal("⚔️ 正在結算攻城戰果…", `<p class="info-text">正在向王國議會回報戰報…</p>`);
