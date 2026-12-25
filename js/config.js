@@ -338,12 +338,18 @@ window.HexRealm = window.HexRealm || {};
     const modal = App.$("#modal");
     if (dialog) dialog.classList.toggle("wide", !!wide);
     if (content) content.innerHTML = `<h2>${title}</h2>${body}`;
-    if (modal) modal.classList.add("show");
+    if (modal) {
+      modal.classList.remove("hidden");
+      modal.classList.add("show");
+    }
   };
 
   App.closeModal = function () {
     const modal = App.$("#modal");
-    if (modal) modal.classList.remove("show");
+    if (modal) {
+      modal.classList.remove("show");
+      modal.classList.add("hidden");
+    }
     App.state.quiz = null;
   };
 
