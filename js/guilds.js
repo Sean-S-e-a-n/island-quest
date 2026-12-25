@@ -59,7 +59,46 @@
     const myGuilds = state.guilds?.my_guilds || [];
     const canJoinMore = myGuilds.length < maxCustom;
 
-    const guildsHtml = myGuilds.map((g) => `
+    const guildsHtml = myGuilds.map((g) => {
+      const proposals = Array.isArray(g.proposals) ? g.proposals : [];
+      const hasPendingPact = proposals.some((p) => p.kind === "defense_pact" && p.status === "pending");
+      const hasCoalition = proposals.some((p) => p.kind === "coalition_war" && (p.status === "pending" || p.status === "active"));
+
+      const pactCtrlHtml = g.defense_pact_active
+        ? `<span class="pill ok">🛡️ 共同防守條約生效中（全體聯防）</span>`
+        : (!hasPendingPact ? `<button type="button" class="emerald-btn sm-btn" data-propose-pact="${esc(g.id)}">🛡️ 發起共同防守條約</button>` : "");
+
+      const warCtrlHtml = !hasCoalition
+        ? `<button type="button" class="danger sm-btn" data-propose-war="${esc(g.id)}" data-gname="${esc(g.name)}">⚔️ 發起聯軍</button>`
+        : "";
+
+      const proposalsHtml = proposals.map((p) => {
+        const labelHtml = p.kind === "defense_pact"
+          ? `<span>🛡️ <b>共同防守條約</b> <small style="color:#64748b">（已同意 ${Number(p.approved_count || 0)}/${Number(p.required_count || 0)}）</small></span>`
+          : `<span>⚔️ <b>聯軍出征 → ${esc(p.target_name || getKingdomName(p.target_account_id))}</b> <small style="color:#64748b">（總兵力 +${Number(p.total_coalition_soldiers || 0)}｜已同意 ${Number(p.approved_count || 0)}/${Number(p.required_count || 0)}）</small></span>`;
+
+        let actionHtml = "";
+        if (p.status === "pending" && !p.my_approved) {
+          actionHtml = `
+            <button type="button" class="emerald-btn sm-btn" data-resp-prop="${esc(p.id)}" data-dec="approve">✅ 同意簽署</button>
+            <button type="button" class="secondary sm-btn" data-resp-prop="${esc(p.id)}" data-dec="reject">❌ 婉拒</button>
+          `;
+        } else if (p.status === "pending" && p.my_approved) {
+          actionHtml = `<span class="pill off">⏳ 等待其餘成員同意</span>`;
+        } else if (p.status === "active" && p.kind === "coalition_war") {
+          const bonus = Math.max(0, Number(p.total_coalition_soldiers || 0) - Number((p.contributions || {})[state.playerId] || 0));
+          actionHtml = `<button type="button" class="danger sm-btn" data-launch-coalition="${esc(p.id)}" data-target="${esc(p.target_account_id)}" data-bonus="${bonus}">⚔️ 發動聯軍總攻（+${bonus} 盟友兵）</button>`;
+        }
+
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:13px">
+            ${labelHtml}
+            <div class="actions-inline">${actionHtml}</div>
+          </div>
+        `;
+      }).join("");
+
+      return `
       <div class="guild-card" style="border-left:4px solid ${esc(g.color || "#2563eb")}">
        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <div>
@@ -78,8 +117,16 @@
        <div style="margin-top:8px;font-size:12px;color:#475569">
         成員：${(g.members || []).map((m) => `<span class="pill student" style="margin:2px 4px 2px 0">${esc(m.display_name)}${m.class_name ? `(${esc(m.class_name)})` : ""}</span>`).join("")}
        </div>
+       <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #e2e8f0;display:flex;flex-direction:column;gap:8px">
+        <div class="actions-inline" style="gap:8px">
+         ${pactCtrlHtml}
+         ${warCtrlHtml}
+        </div>
+        ${proposalsHtml}
+       </div>
       </div>
-    `).join("");
+    `;
+    }).join("");
 
     $("#guildBody").innerHTML = `
       <div class="admin-card">
@@ -145,6 +192,51 @@
       };
     });
 
+    document.querySelectorAll("[data-propose-pact]").forEach((btn) => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          const res = await App.api("propose_defense_pact", { guild_id: btn.dataset.proposePact });
+          if (res.guilds) state.guilds = res.guilds;
+          App.openGuildsModal("my");
+        } catch (err) {
+          alert(err.message);
+          btn.disabled = false;
+        }
+      };
+    });
+
+    document.querySelectorAll("[data-propose-war]").forEach((btn) => {
+      btn.onclick = () => openCoalitionTargetModal(btn.dataset.proposeWar, btn.dataset.gname);
+    });
+
+    document.querySelectorAll("[data-resp-prop]").forEach((btn) => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          const res = await App.api("respond_guild_proposal", {
+            proposal_id: btn.dataset.respProp,
+            decision: btn.dataset.dec
+          });
+          if (res.guilds) state.guilds = res.guilds;
+          App.openGuildsModal("my");
+        } catch (err) {
+          alert(err.message);
+          btn.disabled = false;
+        }
+      };
+    });
+
+    document.querySelectorAll("[data-launch-coalition]").forEach((btn) => {
+      btn.onclick = () => {
+        const coalitionId = btn.dataset.launchCoalition;
+        const targetId = btn.dataset.target;
+        const bonusSoldiers = Math.max(0, Number(btn.dataset.bonus || 0));
+        App.closeModal();
+        if (App.startSiege) App.startSiege(targetId, { coalitionId, bonusSoldiers });
+      };
+    });
+
     $("#btnJoinGuild").onclick = async () => {
       const msg = $("#joinGuildMsg");
       msg.textContent = "";
@@ -182,6 +274,85 @@
         msg.textContent = err.message;
       }
     };
+  }
+
+  function openCoalitionTargetModal(guildId, guildName) {
+    const targets = Object.values(App.worldKingdoms || {})
+      .filter((k) => k && k.account_id && k.account_id !== state.playerId && !(App.isAlly && App.isAlly(k.account_id)))
+      .sort((a, b) => Number(b.trophies || 0) - Number(a.trophies || 0) || Object.keys(b.tiles || {}).length - Object.keys(a.tiles || {}).length);
+
+    function renderTargetRows(kw) {
+      const q = (kw || "").trim().toLowerCase();
+      const filtered = targets.filter((k) => {
+        const name = (k.kingdom_name || k.name || "").toLowerCase();
+        const cls = (k.class_name || "").toLowerCase();
+        return !q || name.includes(q) || cls.includes(q);
+      });
+      return filtered.map((k) => {
+        const name = k.kingdom_name || k.name || getKingdomName(k.account_id);
+        const cls = k.class_name || "未分班";
+        const tiles = Object.keys(k.tiles || {}).length;
+        const trophies = Number(k.trophies || 0);
+        const allyDef = Math.max(0, Number(k.ally_defense_bonus || 0));
+        return `<tr>
+          <td>
+            <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(k.banner_color || k.color || "#2563eb")};margin-right:6px"></span>
+            <b>${esc(name)}</b>
+            ${allyDef > 0 ? `<span class="pill ok" style="margin-left:4px">🛡️ 聯防 +${allyDef}兵</span>` : ""}
+          </td>
+          <td>${esc(cls)}</td>
+          <td>⬡ ${tiles}</td>
+          <td>🏆 ${trophies.toLocaleString()}</td>
+          <td><button type="button" class="danger sm-btn" data-pick-target="${esc(k.account_id)}">⚔️ 發起聯軍提案</button></td>
+        </tr>`;
+      }).join("");
+    }
+
+    App.openModal(
+      `⚔️ 選擇聯軍目標｜${guildName || "公會"}`,
+      `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+         <input id="coalitionTargetSearch" placeholder="搜尋敵國名稱或班級…" style="padding:7px 11px;border:1px solid #cbd5e1;border-radius:8px;width:230px">
+         <button type="button" class="secondary sm-btn" id="btnBackToGuilds">← 返回公會</button>
+       </div>
+       <div class="table-wrap" style="max-height:380px">
+         <table>
+           <thead><tr><th>目標王國</th><th>班級</th><th>領地</th><th>獎盃</th><th>操作</th></tr></thead>
+           <tbody id="coalitionTargetTbody">${renderTargetRows("") || `<tr><td colspan="5" style="text-align:center;padding:18px;color:#64748b">目前沒有可發起聯軍的敵國目標</td></tr>`}</tbody>
+         </table>
+       </div>`,
+      true
+    );
+
+    const backBtn = $("#btnBackToGuilds");
+    if (backBtn) backBtn.onclick = () => App.openGuildsModal("my");
+
+    function bindTargetBtns() {
+      document.querySelectorAll("[data-pick-target]").forEach((btn) => {
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try {
+            const res = await App.api("propose_coalition_war", {
+              guild_id: guildId,
+              target_account_id: btn.dataset.pickTarget
+            });
+            if (res.guilds) state.guilds = res.guilds;
+            App.openGuildsModal("my");
+          } catch (err) {
+            alert(err.message);
+            btn.disabled = false;
+          }
+        };
+      });
+    }
+    bindTargetBtns();
+
+    const searchInput = $("#coalitionTargetSearch");
+    if (searchInput) {
+      searchInput.oninput = (e) => {
+        $("#coalitionTargetTbody").innerHTML = renderTargetRows(e.target.value) || `<tr><td colspan="5" style="text-align:center;padding:18px;color:#64748b">沒有符合的敵國目標</td></tr>`;
+        bindTargetBtns();
+      };
+    }
   }
 
   function renderAlliesTab() {

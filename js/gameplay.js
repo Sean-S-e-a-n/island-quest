@@ -456,6 +456,7 @@
     const enemyTiles = Object.keys(enemy?.tiles || {}).length;
     const isAlly = App.isAlly(ownerId);
     const shieldMins = getShieldMinutesLeft(enemy);
+    const allyDefBonus = Math.max(0, Number(enemy?.ally_defense_bonus || 0));
     const tile = enemy?.tiles?.[tk];
     const fCfg = tile ? getFacilityCfg(tile.type || "empty") : getFacilityCfg("empty");
 
@@ -479,6 +480,7 @@
         <span class="pill student">⬡ ${enemyTiles}</span>
         ${tile?.type && tile.type !== "empty" ? `<span class="pill student">${fCfg.icon} ${esc(fCfg.name)} Lv.${tile.lv || 1}</span>` : ""}
         ${shieldMins > 0 ? `<span class="pill ok">🛡️ ${shieldMins}分</span>` : ""}
+        ${!isAlly && allyDefBonus > 0 ? `<span class="pill ok">🛡️ 聯防 +${allyDefBonus}兵</span>` : ""}
       </div>
       <div class="sector-actions">${actionHtml}</div>
     `;
@@ -1002,7 +1004,10 @@
     const bar = $("#siegeBar");
     if (!s || !bar) return;
     bar.classList.remove("hidden");
-    if ($("#siegeTargetName")) $("#siegeTargetName").textContent = `⚔️ ${kName(s.defender)}`;
+    if ($("#siegeTargetName")) {
+      const allyDefTag = s.allyDefenseBonus > 0 ? ` · 🛡️ 聯防 +${s.allyDefenseBonus}` : "";
+      $("#siegeTargetName").textContent = `⚔️ ${kName(s.defender)}${allyDefTag}`;
+    }
     if ($("#siegeSoldiersLeft")) $("#siegeSoldiersLeft").textContent = String(Math.max(0, Math.round(s.soldiersLeft)));
     if ($("#siegeLootPreview")) $("#siegeLootPreview").textContent = `🌾${s.lootFood} 🪙${s.lootGold}`;
     const prog = $("#siegeProgressText");
@@ -1282,7 +1287,7 @@
     if (App.renderMap) App.renderMap();
   }
 
-  App.startSiege = function (defenderId) {
+  App.startSiege = function (defenderId, coalitionOpts = null) {
     if (!state.playerId || !state.kingdom) return;
     if (defenderId === state.playerId) { alert("無法攻打自己的王國！"); return; }
     if (App.isAlly(defenderId)) { alert("對方是同自訂公會盟友，禁止互打！"); return; }
@@ -1294,7 +1299,10 @@
     if (shieldMins > 0) { alert(`對方王國正處於和平護盾中（剩餘 ${shieldMins} 分鐘），暫時無法入侵。`); return; }
 
     const mySoldiers = Number(state.kingdom.soldiers || 0);
-    if (mySoldiers < 5) {
+    const bonusSoldiers = Math.max(0, Number(coalitionOpts?.bonusSoldiers || 0));
+    const coalitionId = coalitionOpts?.coalitionId || null;
+    const totalInvading = mySoldiers + bonusSoldiers;
+    if (totalInvading < 5) {
       alert(`出兵入侵至少需要 5 名士兵！你目前有 ${mySoldiers} 名士兵，請先徵兵或答題補給。`);
       return;
     }
@@ -1324,7 +1332,8 @@
     const defCapQ = Number(defender.capital_q ?? defender.home_q ?? 0);
     const defCapR = Number(defender.capital_r ?? defender.home_r ?? 0);
     const { q: spawnQ, r: spawnR, fromBarracks } = findOwnBarracksHex(state.kingdom, defCapQ, defCapR);
-    const defSoldiers = Math.max(0, Math.round(Number(defender.soldiers || 0)));
+    const allyBonus = Math.max(0, Number(defender.ally_defense_bonus || 0));
+    const defSoldiers = Math.max(0, Math.round(Number(defender.soldiers || 0))) + allyBonus;
     const now = performance.now();
 
     const boostBtn = $("#btnSiegeQuizBoost");
@@ -1333,6 +1342,9 @@
     const s = {
       defenderId,
       defender,
+      coalitionId,
+      bonusSoldiers,
+      allyDefenseBonus: allyBonus,
       defCapQ,
       defCapR,
       tileHp,
@@ -1365,8 +1377,8 @@
         soldiers: defSoldiers,
         maxSoldiers: defSoldiers
       },
-      soldiersSent: mySoldiers,
-      soldiersLeft: mySoldiers,
+      soldiersSent: totalInvading,
+      soldiersLeft: totalInvading,
       soldiersLost: 0,
       lootFood: 0,
       lootGold: 0,
@@ -1383,7 +1395,13 @@
     if (App.centerOnTile) App.centerOnTile(spawnQ, spawnR);
     else if (App.centerOnHome) App.centerOnHome();
     if (App.spawnSiegeEffect) {
-      App.spawnSiegeEffect("float", spawnQ, spawnR, spawnQ, spawnR, fromBarracks ? "⚔️ 兵營出征！" : "⚔️ 首都出征！");
+      const launchLabel = bonusSoldiers > 0
+        ? "⚔️ 公會聯軍出征！(+" + bonusSoldiers + "盟軍)"
+        : (fromBarracks ? "⚔️ 兵營出征！" : "⚔️ 首都出征！");
+      App.spawnSiegeEffect("float", spawnQ, spawnR, spawnQ, spawnR, launchLabel);
+      if (allyBonus > 0) {
+        App.spawnSiegeEffect("float", defCapQ, defCapR, defCapQ, defCapR, "🛡️ 聯防增援 +" + allyBonus + " 兵!");
+      }
     }
     updateSiegeBar();
     if (App.renderMap) App.renderMap();
@@ -1598,6 +1616,7 @@
 
     const payload = {
       defender_id: s.defenderId,
+      coalition_id: s.coalitionId || null,
       result,
       soldiers_sent: s.soldiersSent,
       soldiers_lost: s.soldiersLost,
@@ -1677,6 +1696,7 @@
         const isMe = k.account_id === state.playerId;
         const isAlly = App.isAlly(k.account_id);
         const shieldMins = getShieldMinutesLeft(k);
+        const allyDefBonus = Math.max(0, Number(k.ally_defense_bonus || 0));
         const size = Object.keys(k.tiles || {}).length;
         return `<tr>
           <td>#${idx + 1}</td>
@@ -1686,6 +1706,7 @@
             ${isMe ? `<span class="pill ok">你</span>` : ""}
             ${isAlly ? `<span class="pill ok">🤝 盟友</span>` : ""}
             ${shieldMins > 0 ? `<span class="pill student">🛡️ ${shieldMins}分</span>` : ""}
+            ${!isMe && !isAlly && allyDefBonus > 0 ? `<span class="pill ok">🛡️ 聯防 +${allyDefBonus}兵</span>` : ""}
           </td>
           <td>${esc(k.class_name || "未分班")}</td>
           <td>⬡ ${size} 格</td>
