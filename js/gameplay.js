@@ -720,83 +720,59 @@
     s.targetKey = target ? target.key : null;
   }
 
-  function findSiegeSpawnHex(defender, myCapQ, myCapR, defCapQ, defCapR) {
-    const tiles = defender?.tiles || {};
-    const worldR = CONFIG.WORLD_RADIUS || 40;
-    const seen = new Set();
+  function findOwnBarracksHex(myKingdom, defCapQ, defCapR) {
+    const tiles = myKingdom?.tiles || {};
     let best = null;
-    let bestScore = Infinity;
+    let bestDist = Infinity;
 
-    for (const tk of Object.keys(tiles)) {
-      const { q, r } = App.parseTileKey(tk);
-      for (let d = 0; d < EDGE_DIRS.length; d++) {
-        const nq = q + EDGE_DIRS[d][0];
-        const nr = r + EDGE_DIRS[d][1];
-        const nk = App.tileKey(nq, nr);
-        if (seen.has(nk) || tiles[nk]) continue;
-        seen.add(nk);
-        if (App.hexDistance(nq, nr, 0, 0) > worldR) continue;
-        if (App.getTerrain && App.getTerrain(nq, nr) === "water") continue;
-        const distToMyCap = App.hexDistance(nq, nr, myCapQ, myCapR);
-        const distToDefCap = App.hexDistance(nq, nr, defCapQ, defCapR);
-        const score = distToMyCap * 100 + distToDefCap;
-        if (score < bestScore) {
-          bestScore = score;
-          best = { q: nq, r: nr };
+    for (const [tk, t] of Object.entries(tiles)) {
+      if (t && t.type === "barracks") {
+        const { q, r } = App.parseTileKey(tk);
+        const d = App.hexDistance(q, r, defCapQ, defCapR);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { q, r, fromBarracks: true };
         }
       }
     }
-
     if (best) return best;
 
-    // 備援：若周圍全為水域，在敵都附近找最近非水域格
-    for (let radius = 1; radius <= 4; radius++) {
-      for (let dq = -radius; dq <= radius; dq++) {
-        for (let dr = -radius; dr <= radius; dr++) {
-          if (App.hexDistance(0, 0, dq, dr) !== radius) continue;
-          const nq = defCapQ + dq;
-          const nr = defCapR + dr;
-          if (App.hexDistance(nq, nr, 0, 0) > worldR) continue;
-          if (App.getTerrain && App.getTerrain(nq, nr) === "water") continue;
-          return { q: nq, r: nr };
-        }
-      }
-    }
-    return { q: defCapQ + 1, r: defCapR };
+    const capQ = Number(myKingdom?.capital_q ?? myKingdom?.home_q ?? 0);
+    const capR = Number(myKingdom?.capital_r ?? myKingdom?.home_r ?? 0);
+    return { q: capQ, r: capR, fromBarracks: false };
   }
 
   function computeSiegePath(s, startQ, startR, goalQ, goalR) {
     if (!s) return [];
     if (startQ === goalQ && startR === goalR) return [];
 
-    const defCapQ = s.defCapQ ?? Number(s.defender?.capital_q ?? s.defender?.home_q ?? 0);
-    const defCapR = s.defCapR ?? Number(s.defender?.capital_r ?? s.defender?.home_r ?? 0);
-    const worldR = CONFIG.WORLD_RADIUS || 40;
-    const maxRadius = Math.min(
-      18,
-      Math.max(
-        10,
-        App.hexDistance(startQ, startR, defCapQ, defCapR) + 1,
-        App.hexDistance(goalQ, goalR, defCapQ, defCapR) + 1
-      )
-    );
-
+    const worldR = CONFIG.WORLD_RADIUS || 36;
     const startKey = App.tileKey(startQ, startR);
     const goalKey = App.tileKey(goalQ, goalR);
-    const dist = new Map();
+    const gScore = new Map();
     const prev = new Map();
-    const visited = new Set();
-    const open = [{ q: startQ, r: startR, key: startKey, cost: 0 }];
-    dist.set(startKey, 0);
+    const closed = new Set();
+    const open = [{
+      q: startQ,
+      r: startR,
+      key: startKey,
+      g: 0,
+      f: App.hexDistance(startQ, startR, goalQ, goalR)
+    }];
+    gScore.set(startKey, 0);
 
-    while (open.length > 0) {
+    let expansions = 0;
+    const MAX_EXPANSIONS = 3500;
+
+    while (open.length > 0 && expansions < MAX_EXPANSIONS) {
+      expansions++;
       let bestIdx = 0;
       for (let i = 1; i < open.length; i++) {
-        if (open[i].cost < open[bestIdx].cost) bestIdx = i;
+        if (open[i].f < open[bestIdx].f) bestIdx = i;
       }
       const cur = open.splice(bestIdx, 1)[0];
-      if (visited.has(cur.key)) continue;
-      visited.add(cur.key);
+      if (closed.has(cur.key)) continue;
+      closed.add(cur.key);
 
       if (cur.key === goalKey) break;
 
@@ -804,9 +780,8 @@
         const nq = cur.q + EDGE_DIRS[d][0];
         const nr = cur.r + EDGE_DIRS[d][1];
         const nk = App.tileKey(nq, nr);
-        if (visited.has(nk)) continue;
+        if (closed.has(nk)) continue;
         if (App.hexDistance(nq, nr, 0, 0) > worldR) continue;
-        if (App.hexDistance(nq, nr, defCapQ, defCapR) > maxRadius) continue;
         if (App.getTerrain && App.getTerrain(nq, nr) === "water") continue;
 
         let stepCost = 1;
@@ -818,12 +793,18 @@
           else stepCost = 3;
         }
 
-        const nextCost = cur.cost + stepCost;
-        const oldCost = dist.get(nk);
-        if (oldCost === undefined || nextCost < oldCost) {
-          dist.set(nk, nextCost);
+        const tentativeG = cur.g + stepCost;
+        const oldG = gScore.get(nk);
+        if (oldG === undefined || tentativeG < oldG) {
+          gScore.set(nk, tentativeG);
           prev.set(nk, cur.key);
-          open.push({ q: nq, r: nr, key: nk, cost: nextCost });
+          open.push({
+            q: nq,
+            r: nr,
+            key: nk,
+            g: tentativeG,
+            f: tentativeG + App.hexDistance(nq, nr, goalQ, goalR)
+          });
         }
       }
     }
@@ -866,7 +847,10 @@
           prog.textContent = `🔨 正在拆毀 ${fCfg.icon}${fCfg.name}（${Math.max(0, Math.round(s.tileHp[key]))}/${s.tileMaxHp[key]} HP）`;
         }
       } else {
-        prog.textContent = "🚶 部隊行軍中…（點擊地圖可改變進軍方向）";
+        const remDist = s.army ? App.hexDistance(s.army.q, s.army.r, s.defCapQ, s.defCapR) : 0;
+        prog.textContent = remDist > 3
+          ? `🚶 部隊自兵營遠征中（距敵都 ${remDist} 格｜答題可急行軍衝刺）`
+          : "🚶 部隊進軍中…（點擊地圖可改變行軍方向）";
       }
     }
   }
@@ -1018,8 +1002,8 @@
         updateSiegeBar();
         if (App.renderMap) App.renderMap();
         return;
-      } else {
-        // 敵軍朝我軍前進 1 格（優先走己方非水域領地）
+      } else if (App.hexDistance(army.q, army.r, s.defCapQ, s.defCapR) <= 5 || distToEnemy <= 5) {
+        // 敵軍偵測到我軍逼近敵國 5 格內才出城攔截（優先走己方非水域領地）
         const worldR = CONFIG.WORLD_RADIUS || 40;
         let bestStep = null;
         let bestScore = Infinity;
@@ -1150,11 +1134,9 @@
       shieldBroken[tk] = false;
     }
 
-    const myCapQ = Number(state.kingdom.capital_q ?? state.kingdom.home_q ?? 0);
-    const myCapR = Number(state.kingdom.capital_r ?? state.kingdom.home_r ?? 0);
     const defCapQ = Number(defender.capital_q ?? defender.home_q ?? 0);
     const defCapR = Number(defender.capital_r ?? defender.home_r ?? 0);
-    const { q: spawnQ, r: spawnR } = findSiegeSpawnHex(defender, myCapQ, myCapR, defCapQ, defCapR);
+    const { q: spawnQ, r: spawnR, fromBarracks } = findOwnBarracksHex(state.kingdom, defCapQ, defCapR);
     const defSoldiers = Math.max(0, Math.round(Number(defender.soldiers || 0)));
     const now = performance.now();
 
@@ -1211,7 +1193,11 @@
     s.army.path = computeSiegePath(s, spawnQ, spawnR, defCapQ, defCapR);
     state.siege = s;
 
-    if (App.centerOnKingdom) App.centerOnKingdom(defenderId);
+    if (App.centerOnTile) App.centerOnTile(spawnQ, spawnR);
+    else if (App.centerOnHome) App.centerOnHome();
+    if (App.spawnSiegeEffect) {
+      App.spawnSiegeEffect("float", spawnQ, spawnR, spawnQ, spawnR, fromBarracks ? "⚔️ 兵營出征！" : "⚔️ 首都出征！");
+    }
     updateSiegeBar();
     if (App.renderMap) App.renderMap();
     if (App.startSiegeAnim) App.startSiegeAnim();
@@ -1351,8 +1337,28 @@
                     App.spawnSiegeEffect("reinforce", t.q, t.r, t.q, t.r, "+5 增援!");
                   }
                   applyDamageToActiveTarget(boostDmg, true);
-                } else if (army && App.spawnSiegeEffect) {
-                  App.spawnSiegeEffect("reinforce", army.q, army.r, army.q, army.r, "+5 增援!");
+                } else if (army) {
+                  // 遠征行軍途中：急行軍向前衝刺最多 3 格（遇敵軍或未破建築前自動停下）
+                  let rushed = 0;
+                  for (let step = 0; step < 3 && army.path.length > 0; step++) {
+                    const nxt = army.path[0];
+                    const nKey = App.tileKey(nxt.q, nxt.r);
+                    const blockedByTile = typeof curSiege.tileHp[nKey] === "number" && !curSiege.broken.has(nKey);
+                    const blockedByEnemy = enemy && enemy.soldiers > 0 && App.hexDistance(nxt.q, nxt.r, enemy.q, enemy.r) <= 1;
+                    if (blockedByTile) break;
+                    army.fromQ = army.q;
+                    army.fromR = army.r;
+                    army.q = nxt.q;
+                    army.r = nxt.r;
+                    army.moveStart = performance.now();
+                    army.path.shift();
+                    rushed++;
+                    if (blockedByEnemy) break;
+                  }
+                  if (App.spawnSiegeEffect) {
+                    App.spawnSiegeEffect("reinforce", army.q, army.r, army.q, army.r, rushed > 0 ? `+5 兵・急行軍 +${rushed}格!` : "+5 增援!");
+                  }
+                  if (rushed > 0 && App.centerOnTile) App.centerOnTile(army.q, army.r);
                 }
                 updateSiegeBar();
                 if (App.renderMap) App.renderMap();
@@ -1360,7 +1366,7 @@
                 $("#sqFeedback").style.color = "#16a34a";
                 $("#sqFeedback").textContent = boostDmg > 0
                   ? `⚡ 破盾重擊命中！粉碎護盾造成 +${boostDmg} 攻城傷害並增援 +5 名士兵！`
-                  : "⚡ 增援空降成功！已立即補充 +5 名士兵加速行軍！";
+                  : "⚡ 急行軍增援抵達！已補充 +5 名士兵並向前快速衝刺！";
               }
             } else {
               $("#sqFeedback").style.color = "#64748b";
