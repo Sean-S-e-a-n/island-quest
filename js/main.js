@@ -42,6 +42,8 @@
     bindClick("#btnQuickAddUser", () => App.openAdminPanel("add_user"));
     bindClick("#btnQuickBulkUser", () => App.openAdminPanel("bulk_users"));
     bindClick("#btnAdminPanel", () => App.openAdminPanel("accounts"));
+    bindClick("#btnTeacherPanel", () => App.openTeacherPanel("assignments"));
+    bindClick("#btnAssignments", () => App.openAssignmentsModal());
     bindClick("#btnWorldList", () => App.openWorldListModal());
     bindClick("#btnBattleLogs", () => App.openBattleLogsModal());
     bindClick("#btnGuilds", () => App.openGuildsModal("my"));
@@ -49,6 +51,22 @@
     bindClick("#btnGuide", () => App.openGuideModal());
     bindClick("#btnChangePwd", App.openChangeOwnPassword);
     bindClick("#logout", App.handleLogout);
+
+    // 音效靜音切換
+    const muteBtn = $("#btnToggleMute");
+    if (muteBtn) {
+      const syncMuteIcon = () => {
+        const muted = Boolean(App.sfx?.isMuted?.());
+        muteBtn.textContent = muted ? "🔇" : "🔊";
+        muteBtn.title = muted ? "取消靜音" : "切換靜音";
+      };
+      syncMuteIcon();
+      muteBtn.onclick = () => {
+        if (App.sfx?.toggleMute) App.sfx.toggleMute();
+        syncMuteIcon();
+        if (!App.sfx?.isMuted?.()) App.sfx?.click?.();
+      };
+    }
 
     // 資源列與快速操作
     bindClick("#btnClaimSync", App.handleClaimSync);

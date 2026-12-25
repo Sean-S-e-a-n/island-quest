@@ -1,7 +1,7 @@
 "use strict";
 
 /* ============================================================
-   js/admin.js — 管理員後台（使用者清單、新增、批量新增、JSON 題庫、📊 系統額度）
+   js/admin.js — 管理員後台 & 教師班級作業台（使用者清單、新增、批量新增、JSON 題庫、錯題統計、系統額度）
 ============================================================ */
 (function (App) {
   const { $, esc, state } = App;
@@ -13,6 +13,13 @@
   let parsedImportData = null;
   let bulkUsersDraft = [];
 
+  function normalizeRole(raw) {
+    const s = String(raw ?? "student").trim().toLowerCase();
+    if (s === "admin" || s === "管理員") return "admin";
+    if (s === "teacher" || s === "教師" || s === "老師") return "teacher";
+    return "student";
+  }
+
   App.openAdminPanel = function (tab = "accounts") {
     if (state.role !== "admin") return;
     App.openModal(
@@ -23,6 +30,7 @@
         <button class="tab-btn ${tab === "bulk_users" ? "active" : ""}" id="tabBulkUsers">📥 批量增加使用者</button>
         <button class="tab-btn ${tab === "questions" ? "active" : ""}" id="tabQuestions">📚 題庫管理（JSON）</button>
         <button class="tab-btn ${tab === "quota" ? "active" : ""}" id="tabQuota">📊 系統額度</button>
+        <button class="tab-btn ${tab === "stats" ? "active" : ""}" id="tabStats">📈 錯題統計</button>
        </div>
        <div id="adminBody"><p class="info-text">載入資料中…</p></div>`,
       true
@@ -32,11 +40,13 @@
     $("#tabBulkUsers").onclick = () => App.openAdminPanel("bulk_users");
     $("#tabQuestions").onclick = () => App.openAdminPanel("questions");
     $("#tabQuota").onclick = () => App.openAdminPanel("quota");
+    $("#tabStats").onclick = () => App.openAdminPanel("stats");
 
     if (tab === "accounts") loadAdminAccounts();
     else if (tab === "add_user") renderAdminAddUser();
     else if (tab === "bulk_users") renderAdminBulkUsers();
-    else if (tab === "questions") loadAdminQuestions();
+    else if (tab === "questions") loadAdminQuestions("#adminBody");
+    else if (tab === "stats") loadQuizStats("#adminBody");
     else loadAdminQuota();
   };
 
@@ -84,7 +94,9 @@
         : `<span class="pill ok">✅ 已設密碼</span>`;
       const roleBadge = a.role === "admin"
         ? `<span class="pill admin">👑 管理員</span>`
-        : `<span class="pill student">🏰 學員</span>`;
+        : a.role === "teacher"
+          ? `<span class="pill" style="background:#eef2ff;color:#4338ca">👩‍🏫 教師</span>`
+          : `<span class="pill student">🏰 學員</span>`;
       const statusBadge = a.is_active ? "" : ` <span class="pill off">已停用</span>`;
       const k = App.worldKingdoms?.[a.id];
       const territories = Number(a.territories ?? (k?.tiles ? Object.keys(k.tiles).length : 0));
@@ -236,7 +248,7 @@
     const createdThisSession = [];
     $("#adminBody").innerHTML = `
       <div class="admin-card">
-       <h3>➕ 增加單筆使用者（學員／管理員）</h3>
+       <h3>➕ 增加單筆使用者（學員／教師／管理員）</h3>
        <p class="info-text" style="margin-top:0;font-size:13px">
         初始密碼建議<b>留空</b>：該使用者第一次登入輸入帳號時，系統會自動引導其設定專屬密碼。
        </p>
@@ -244,7 +256,7 @@
         <div class="field"><label>登入帳號（3～20 碼英文、數字或底線）*</label><input id="newAccUser" placeholder="例如 80805 或 s80101" maxlength="20"></div>
         <div class="field"><label>顯示姓名</label><input id="newAccName" placeholder="例如 王小明" maxlength="30"></div>
         <div class="field"><label>所屬班級（強制班級公會）</label><input id="newAccClass" placeholder="例如 808班" maxlength="30"></div>
-        <div class="field"><label>身分角色</label><select id="newAccRole"><option value="student">🏰 學員</option><option value="admin">👑 管理員</option></select></div>
+        <div class="field"><label>身分角色</label><select id="newAccRole"><option value="student">🏰 學員</option><option value="teacher">👩‍🏫 教師（可出該班作業）</option><option value="admin">👑 管理員</option></select></div>
         <div class="field"><label>初始密碼（留空＝首次登入自設）</label><input id="newAccPwd" type="password" placeholder="留空最方便" maxlength="128"></div>
        </div>
        <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap">
@@ -285,7 +297,7 @@
           <div class="table-wrap" style="max-height:180px">
            <table>
             <thead><tr><th>帳號</th><th>姓名</th><th>班級</th><th>角色</th><th>密碼狀態</th></tr></thead>
-            <tbody>${createdThisSession.map((a) => `<tr><td><b>${esc(a.username)}</b></td><td>${esc(a.display_name)}</td><td>${esc(a.class_name || "—")}</td><td>${a.role === "admin" ? "管理員" : "學員"}</td><td>${a.must_set_password ? "⏳ 首次登入自設" : "✅ 已設密碼"}</td></tr>`).join("")}</tbody>
+            <tbody>${createdThisSession.map((a) => `<tr><td><b>${esc(a.username)}</b></td><td>${esc(a.display_name)}</td><td>${esc(a.class_name || "—")}</td><td>${a.role === "admin" ? "👑 管理員" : a.role === "teacher" ? "👩‍🏫 教師" : "🏰 學員"}</td><td>${a.must_set_password ? "⏳ 首次登入自設" : "✅ 已設密碼"}</td></tr>`).join("")}</tbody>
            </table>
           </div>`;
       } catch (err) {
@@ -329,7 +341,7 @@
         username: String(r.username ?? r.account ?? "").trim().toLowerCase(),
         display_name: String(r.display_name ?? r.name ?? "").trim(),
         class_name: String(r.class_name ?? r.className ?? r.class ?? "").trim(),
-        role: (String(r.role ?? "student").trim().toLowerCase() === "admin" || String(r.role ?? "").trim() === "管理員") ? "admin" : "student",
+        role: normalizeRole(r.role),
         initial_password: String(r.initial_password ?? r.password ?? "").trim()
       }));
     }
@@ -339,12 +351,11 @@
       const parts = line.split(/[,\t，]+/).map((s) => s.trim().replace(/^"|"$/g, ""));
       const first = (parts[0] || "").toLowerCase();
       if (idx === 0 && ["username", "account", "帳號", "登入帳號", "學號"].includes(first)) return;
-      const rawRole = (parts[3] || "student").toLowerCase();
       result.push({
         username: first,
         display_name: parts[1] || first,
         class_name: parts[2] || "",
-        role: (rawRole === "admin" || rawRole === "管理員") ? "admin" : "student",
+        role: normalizeRole(parts[3]),
         initial_password: parts[4] || ""
       });
     });
@@ -412,7 +423,7 @@
           return `<tr>
             <td>${idx + 1}</td><td><b>${esc(u.username || "(空)")}</b></td>
             <td>${esc(u.display_name || u.username)}</td><td>${esc(u.class_name || "—")}</td>
-            <td>${u.role === "admin" ? "管理員" : "學員"}</td>
+            <td>${u.role === "admin" ? "👑 管理員" : u.role === "teacher" ? "👩‍🏫 教師" : "🏰 學員"}</td>
             <td>${u.initial_password ? "指定初始密碼" : "首次登入自設"}</td>
             <td>${err ? `<span class="pill off">${err}</span>` : `<span class="pill ok">可建立</span>`}</td>
           </tr>`;
@@ -490,14 +501,16 @@
   }
 
   /* -------------------- 4. JSON 題庫管理 -------------------- */
-  async function loadAdminQuestions() {
+  async function loadAdminQuestions(targetSelector = "#adminBody") {
+    const container = $(targetSelector);
+    if (!container) return;
     try {
       const res = await App.api("admin_list_questions", { category: adminQCategory });
       adminQuestionsCache = res.questions || [];
       state.categories = res.categories || [];
-      renderAdminQuestions();
+      renderAdminQuestions(targetSelector);
     } catch (err) {
-      $("#adminBody").innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
+      container.innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
     }
   }
 
@@ -513,7 +526,9 @@
     URL.revokeObjectURL(url);
   }
 
-  function renderAdminQuestions() {
+  function renderAdminQuestions(targetSelector = "#adminBody") {
+    const container = $(targetSelector);
+    if (!container) return;
     parsedImportData = null;
     const catOptions = [`<option value="all" ${adminQCategory === "all" ? "selected" : ""}>全部分類</option>`]
       .concat((state.categories || []).map((c) => `<option value="${esc(c)}" ${adminQCategory === c ? "selected" : ""}>${esc(c)}</option>`)).join("");
@@ -532,7 +547,7 @@
       </div>
     `).join("");
 
-    $("#adminBody").innerHTML = `
+    container.innerHTML = `
       <div class="admin-card">
        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
         <h3 style="margin:0">📤 JSON 批次匯入題庫</h3>
@@ -568,7 +583,7 @@
     `;
 
     $("#btnDownloadSample").onclick = downloadSampleJson;
-    $("#adminQFilter").onchange = (e) => { adminQCategory = e.target.value; loadAdminQuestions(); };
+    $("#adminQFilter").onchange = (e) => { adminQCategory = e.target.value; loadAdminQuestions(targetSelector); };
     $("#jsonFileInput").onchange = async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -606,7 +621,7 @@
         });
         alert(`匯入完成！成功匯入 ${res.imported_count} 題${res.skipped_count ? `，略過 ${res.skipped_count} 題` : ""}。`);
         adminQCategory = "all";
-        await loadAdminQuestions();
+        await loadAdminQuestions(targetSelector);
       } catch (err) {
         st.style.color = "#dc2626"; st.textContent = err.message;
       } finally {
@@ -616,12 +631,12 @@
     $("#btnClearQ").onclick = async () => {
       if (!confirm(`確定要清空${adminQCategory === "all" ? "全部題庫" : `「${adminQCategory}」分類`}嗎？`)) return;
       await App.api("admin_clear_questions", { category: adminQCategory });
-      await loadAdminQuestions();
+      await loadAdminQuestions(targetSelector);
     };
     document.querySelectorAll("[data-delq]").forEach((btn) => {
       btn.onclick = async () => {
         await App.api("admin_delete_question", { question_id: Number(btn.dataset.delq) });
-        await loadAdminQuestions();
+        await loadAdminQuestions(targetSelector);
       };
     });
   }
@@ -715,6 +730,299 @@
       $("#btnRefreshQuota").onclick = loadAdminQuota;
     } catch (err) {
       $("#adminBody").innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
+    }
+  }
+
+  /* -------------------- 6. 📈 錯題統計（管理員／教師共用） -------------------- */
+  async function loadQuizStats(targetContainerSelector = "#adminBody") {
+    const container = $(targetContainerSelector);
+    if (!container) return;
+    container.innerHTML = `<p class="info-text">載入錯題統計中…</p>`;
+    try {
+      const res = await App.api("get_quiz_stats");
+      const summary = res.summary || res || {};
+      const rawList = Array.isArray(res.questions) ? res.questions : (Array.isArray(res.stats) ? res.stats : []);
+
+      const normalized = rawList.map((q) => {
+        const attempts = Number(q.attempts ?? q.total_attempts ?? 0);
+        const correct = Number(q.correct ?? q.correct_count ?? q.correct_attempts ?? 0);
+        const wrong = Number(q.wrong ?? q.wrong_count ?? Math.max(0, attempts - correct));
+        const rate = attempts > 0
+          ? Math.round((correct / attempts) * 1000) / 10
+          : (q.accuracy != null ? Number(q.accuracy) : (q.accuracy_rate != null ? Number(q.accuracy_rate) : 0));
+        return {
+          id: q.id ?? q.question_id,
+          category: q.category || "未分類",
+          question: q.question || "",
+          attempts,
+          correct,
+          wrong,
+          rate
+        };
+      });
+
+      const totalAttempts = Number(
+        summary.total_attempts ?? res.total_attempts ?? normalized.reduce((s, q) => s + q.attempts, 0)
+      );
+      const totalCorrect = Number(
+        summary.total_correct ?? res.total_correct ?? normalized.reduce((s, q) => s + q.correct, 0)
+      );
+      const avgRate = summary.avg_accuracy != null
+        ? Number(summary.avg_accuracy)
+        : (summary.overall_accuracy != null
+          ? Number(summary.overall_accuracy)
+          : (totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 1000) / 10 : 0));
+      const activeQuestions = Number(
+        summary.active_questions ?? summary.total_questions ?? res.active_questions ?? res.total_questions ?? normalized.length
+      );
+
+      const hardest = normalized
+        .filter((q) => q.attempts > 0)
+        .sort((a, b) => a.rate - b.rate || b.wrong - a.wrong || b.attempts - a.attempts)
+        .slice(0, 30);
+
+      const rowsHtml = hardest.map((q, idx) => {
+        const barColor = q.rate < 50 ? "#ef4444" : q.rate < 75 ? "#f59e0b" : "#10b981";
+        return `<tr>
+          <td>#${idx + 1}</td>
+          <td><span class="pill student">${esc(q.category)}</span></td>
+          <td style="max-width:340px;white-space:normal;line-height:1.45"><b>#${esc(q.id)}</b> ${esc(q.question)}</td>
+          <td>${q.attempts.toLocaleString()} 次<br><small style="color:#64748b">對 ${q.correct} / 錯 ${q.wrong}</small></td>
+          <td style="min-width:130px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="stat-bar-wrap" style="flex:1"><div class="stat-bar-fill" style="width:${Math.max(2, Math.min(100, q.rate)).toFixed(1)}%;background:${barColor}"></div></div>
+              <b style="min-width:44px;text-align:right;color:${barColor}">${q.rate.toFixed(1)}%</b>
+            </div>
+          </td>
+        </tr>`;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="admin-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <h3 style="margin:0">📈 全站答題與錯題統計</h3>
+            <button type="button" class="secondary sm-btn" id="btnRefreshQuizStats">🔄 重新整理</button>
+          </div>
+          <div class="quota-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+            <div class="quota-box">
+              <div class="quota-label">📝 總答題次數</div>
+              <div class="quota-val">${totalAttempts.toLocaleString()} 次</div>
+            </div>
+            <div class="quota-box">
+              <div class="quota-label">🎯 全體平均答對率</div>
+              <div class="quota-val" style="color:${avgRate < 60 ? "#dc2626" : "#059669"}">${avgRate.toFixed(1)}%</div>
+            </div>
+            <div class="quota-box">
+              <div class="quota-label">📚 啟用題數</div>
+              <div class="quota-val">${activeQuestions.toLocaleString()} 題</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-card">
+          <h3 style="margin-top:0">🔥 最易答錯題目 Top 30（依答對率由低到高）</h3>
+          <div class="table-wrap" style="max-height:380px">
+            <table>
+              <thead><tr><th>排名</th><th>分類</th><th>題目內容</th><th>作答次數</th><th>答對率</th></tr></thead>
+              <tbody>${rowsHtml || `<tr><td colspan="5" style="text-align:center;padding:18px;color:#64748b">目前尚無作答紀錄，待學生開始答題後將自動統計錯題率。</td></tr>`}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      const refBtn = $("#btnRefreshQuizStats");
+      if (refBtn) refBtn.onclick = () => loadQuizStats(targetContainerSelector);
+    } catch (err) {
+      container.innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
+    }
+  }
+
+  /* -------------------- 7. 👩‍🏫 教師班級作業台 -------------------- */
+  App.openTeacherPanel = function (tab = "assignments") {
+    if (state.role !== "teacher" && state.role !== "admin") return;
+    App.openModal(
+      "👩‍🏫 教師班級作業台",
+      `<div class="tabs">
+        <button class="tab-btn ${tab === "assignments" ? "active" : ""}" id="tTabAssign">📝 班級作業</button>
+        <button class="tab-btn ${tab === "stats" ? "active" : ""}" id="tTabStats">📈 錯題統計</button>
+        <button class="tab-btn ${tab === "questions" ? "active" : ""}" id="tTabQuestions">📚 題庫管理</button>
+       </div>
+       <div id="teacherBody"><p class="info-text">載入資料中…</p></div>`,
+      true
+    );
+    $("#tTabAssign").onclick = () => App.openTeacherPanel("assignments");
+    $("#tTabStats").onclick = () => App.openTeacherPanel("stats");
+    $("#tTabQuestions").onclick = () => App.openTeacherPanel("questions");
+
+    if (tab === "assignments") loadTeacherAssignments();
+    else if (tab === "stats") loadQuizStats("#teacherBody");
+    else loadAdminQuestions("#teacherBody");
+  };
+
+  async function loadTeacherAssignments() {
+    const container = $("#teacherBody");
+    if (!container) return;
+    container.innerHTML = `<p class="info-text">載入班級作業中…</p>`;
+    try {
+      const res = await App.api("teacher_list_assignments");
+      const assignments = Array.isArray(res.assignments) ? res.assignments : [];
+      const availClasses = Array.isArray(res.available_classes) ? res.available_classes : [];
+      if (Array.isArray(res.categories) && res.categories.length) {
+        state.categories = res.categories;
+      }
+
+      const isTeacher = state.role === "teacher";
+      const lockedClass = (state.className || "").trim();
+      const missingTeacherClass = isTeacher && !lockedClass;
+
+      const catOpts = [`<option value="all">全部分類（不限科目）</option>`]
+        .concat((state.categories || []).map((c) => `<option value="${esc(c)}">${esc(c)}</option>`))
+        .join("");
+
+      const classFieldHtml = isTeacher
+        ? `<div class="field" style="margin:0">
+             <label>指派班級（教師鎖定）*</label>
+             <input id="taClass" value="${esc(lockedClass)}" readonly style="background:#f1f5f9;color:#475569;cursor:not-allowed">
+           </div>`
+        : `<div class="field" style="margin:0">
+             <label>指派班級*</label>
+             <input id="taClass" list="taAvailClasses" placeholder="例如 808班" value="${esc(availClasses[0] || lockedClass)}" maxlength="30">
+             <datalist id="taAvailClasses">${availClasses.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>
+           </div>`;
+
+      const listHtml = assignments.map((a) => {
+        const students = Array.isArray(a.students) ? a.students : [];
+        const target = Math.max(1, Number(a.target_correct || 1));
+        const totalStudents = Number(a.total_students ?? students.length);
+        const completedCount = Number(
+          a.completed_count ?? students.filter((s) => Boolean(s.completed || s.claimed_at || Number(s.correct_count ?? s.progress ?? 0) >= target)).length
+        );
+        const dueStr = a.due_at ? new Date(a.due_at).toLocaleString("zh-TW", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+        const catLabel = (!a.category || a.category === "all") ? "全部分類" : a.category;
+
+        const stuRows = students.map((s) => {
+          const prog = Number(s.correct_count ?? s.progress ?? 0);
+          const done = Boolean(s.completed || s.claimed_at || prog >= target);
+          const statusHtml = s.claimed_at
+            ? `<span class="pill ok">✅ 已完成（已領獎）</span>`
+            : done
+              ? `<span class="pill ok">✅ 已完成</span>`
+              : `<span class="pill warn">⏳ 進行中</span>`;
+          return `<tr>
+            <td><b>${esc(s.display_name || s.username)}</b></td>
+            <td><code>${esc(s.username)}</code></td>
+            <td>${Math.min(prog, target)} / ${target} 題</td>
+            <td>${statusHtml}</td>
+          </tr>`;
+        }).join("");
+
+        return `
+          <div class="assign-card" style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <b style="font-size:15px">${esc(a.title)}</b>
+                  <span class="pill admin">${esc(a.class_name)}</span>
+                  <span class="pill student">${esc(catLabel)}</span>
+                  <span class="pill ok">已完成 ${completedCount} / ${totalStudents} 人</span>
+                </div>
+                <div style="font-size:12px;color:#475569;margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <span>🎯 目標答對 <b>${target}</b> 題</span>
+                  <span>🎁 獎勵：🌾+${Number(a.reward_food || 0)} 🪙+${Number(a.reward_gold || 0)} ⚔️+${Number(a.reward_soldiers || 0)}</span>
+                  ${dueStr ? `<span>⏰ 截止：${esc(dueStr)}</span>` : ""}
+                </div>
+              </div>
+              <button type="button" class="danger sm-btn" data-del-assign="${esc(a.id)}">🗑️ 刪除作業</button>
+            </div>
+            <details style="margin-top:8px">
+              <summary style="cursor:pointer;font-size:13px;font-weight:700;color:#2563eb;user-select:none">👥 檢視全班完成進度（${totalStudents} 位學員）</summary>
+              <div class="table-wrap" style="max-height:240px;margin-top:8px">
+                <table>
+                  <thead><tr><th>姓名</th><th>帳號</th><th>進度</th><th>狀態</th></tr></thead>
+                  <tbody>${stuRows || `<tr><td colspan="4" style="text-align:center;padding:12px;color:#64748b">此班級目前沒有學員</td></tr>`}</tbody>
+                </table>
+              </div>
+            </details>
+          </div>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="admin-card">
+          <h3 style="margin-top:0">➕ 派發新班級作業</h3>
+          ${missingTeacherClass ? `<div class="auth-hint" style="background:#fef2f2;border-color:#fca5a5;color:#991b1b;margin-bottom:10px">⚠️ 您的教師帳號尚未設定所屬班級，請聯絡管理員設定班級後即可派發作業。</div>` : ""}
+          <div class="row-grid">
+            ${classFieldHtml}
+            <div class="field" style="margin:0"><label>作業名稱*</label><input id="taTitle" placeholder="例如：自然第三單元複習" maxlength="60"></div>
+            <div class="field" style="margin:0"><label>指定題庫分類</label><select id="taCategory">${catOpts}</select></div>
+            <div class="field" style="margin:0"><label>目標答對題數</label><input id="taTarget" type="number" value="10" min="1" max="100"></div>
+          </div>
+          <div class="row-grid" style="margin-top:8px">
+            <div class="field" style="margin:0"><label>獎勵糧食 🌾</label><input id="taFood" type="number" value="150" min="0" max="5000"></div>
+            <div class="field" style="margin:0"><label>獎勵金幣 🪙</label><input id="taGold" type="number" value="150" min="0" max="5000"></div>
+            <div class="field" style="margin:0"><label>獎勵士兵 ⚔️</label><input id="taSoldiers" type="number" value="12" min="0" max="200"></div>
+            <div class="field" style="margin:0"><label>截止時間（選填）</label><input id="taDue" type="datetime-local"></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap">
+            <button type="button" class="primary" id="btnCreateAssign" ${missingTeacherClass ? "disabled" : ""}>📤 派發班級作業</button>
+            <span id="taMsg" style="font-size:13px;font-weight:800"></span>
+          </div>
+        </div>
+
+        <div class="admin-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+            <h3 style="margin:0">📋 已派發的班級作業（共 ${assignments.length} 項）</h3>
+            <button type="button" class="secondary sm-btn" id="btnRefreshAssign">🔄 重新整理</button>
+          </div>
+          ${listHtml || `<p class="info-text" style="text-align:center;color:#64748b;padding:16px">目前尚未派發任何班級作業。</p>`}
+        </div>
+      `;
+
+      $("#btnRefreshAssign").onclick = loadTeacherAssignments;
+
+      $("#btnCreateAssign").onclick = async () => {
+        const msg = $("#taMsg");
+        msg.style.color = "#dc2626";
+        msg.textContent = "";
+        const className = ($("#taClass")?.value || "").trim();
+        const title = ($("#taTitle")?.value || "").trim();
+        if (!className) { msg.textContent = "請填寫指派班級"; return; }
+        if (!title) { msg.textContent = "請填寫作業名稱"; return; }
+        const dueRaw = $("#taDue")?.value || "";
+        const btn = $("#btnCreateAssign");
+        btn.disabled = true;
+        try {
+          await App.api("teacher_create_assignment", {
+            class_name: className,
+            title,
+            category: $("#taCategory").value || "all",
+            target_correct: Math.max(1, Number($("#taTarget").value) || 10),
+            reward_food: Math.max(0, Number($("#taFood").value) || 0),
+            reward_gold: Math.max(0, Number($("#taGold").value) || 0),
+            reward_soldiers: Math.max(0, Number($("#taSoldiers").value) || 0),
+            due_at: dueRaw ? new Date(dueRaw).toISOString() : null
+          });
+          await loadTeacherAssignments();
+        } catch (err) {
+          msg.textContent = err.message;
+          btn.disabled = false;
+        }
+      };
+
+      document.querySelectorAll("[data-del-assign]").forEach((btn) => {
+        btn.onclick = async () => {
+          if (!confirm("確定要刪除此班級作業嗎？學生未領取的進度將一併移除。")) return;
+          btn.disabled = true;
+          try {
+            await App.api("teacher_delete_assignment", { assignment_id: btn.dataset.delAssign });
+            await loadTeacherAssignments();
+          } catch (err) {
+            alert(err.message);
+            btn.disabled = false;
+          }
+        };
+      });
+    } catch (err) {
+      container.innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
     }
   }
 })(window.HexRealm);

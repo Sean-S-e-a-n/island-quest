@@ -140,21 +140,64 @@
     }
 
     const isAdmin = Boolean(state.playerId && state.role === "admin");
+    const isTeacher = Boolean(state.playerId && state.role === "teacher");
+    const isTeacherOrAdmin = isAdmin || isTeacher;
     document.querySelectorAll(".admin-only").forEach((el) => {
       el.style.display = isAdmin ? "inline-flex" : "none";
     });
+    document.querySelectorAll(".teacher-only").forEach((el) => {
+      el.style.display = isTeacherOrAdmin ? "inline-flex" : "none";
+    });
+
+    const assignBadge = $("#assignmentBadge");
+    if (assignBadge) {
+      const unclaimed = (Array.isArray(state.assignments) ? state.assignments : []).filter((a) => !a.claimed_at).length;
+      assignBadge.textContent = String(unclaimed);
+      assignBadge.style.display = unclaimed > 0 ? "inline-flex" : "none";
+    }
+
+    const guildPendingBadge = $("#guildPendingBadge");
+    if (guildPendingBadge) {
+      const myGuilds = state.guilds?.my_guilds;
+      let pendingCount = 0;
+      if (Array.isArray(myGuilds)) {
+        for (const g of myGuilds) {
+          const props = Array.isArray(g.proposals) ? g.proposals : [];
+          for (const p of props) {
+            if (p.status === "pending" && !p.my_approved) pendingCount++;
+          }
+        }
+      } else {
+        pendingCount = Number(state.pendingProposals || 0);
+      }
+      guildPendingBadge.textContent = String(pendingCount);
+      guildPendingBadge.style.display = pendingCount > 0 ? "inline-flex" : "none";
+    }
+
     const badge = $("#roleBadge");
     if (badge) {
       if (state.playerId) {
-        badge.textContent = isAdmin ? "👑 管理員" : "🏰 領主";
+        badge.textContent = isAdmin ? "👑 管理員" : isTeacher ? "👩‍🏫 教師" : "🏰 領主";
         badge.classList.toggle("admin", isAdmin);
-        badge.classList.toggle("student", !isAdmin);
+        badge.classList.toggle("student", !isAdmin && !isTeacher);
       } else {
         badge.textContent = "未登入";
         badge.classList.remove("admin");
       }
     }
   };
+
+  function recordQuizAttempt(questionId, correct) {
+    if (!questionId) return;
+    App.api("record_quiz_attempt", { question_id: questionId, correct: Boolean(correct) })
+      .then((r) => {
+        if (r && Array.isArray(r.assignments)) {
+          state.assignments = r.assignments;
+          App.updateHUD();
+        }
+      })
+      .catch(() => {});
+  }
 
   let syncingBusyTiles = false;
   let lastBusySyncAt = 0;
@@ -277,6 +320,7 @@
       return;
     }
 
+    App.sfx?.click?.();
     state.selected = { q, r };
     if (App.renderMap) App.renderMap();
 
@@ -598,6 +642,9 @@
           const pick = Number(btn.dataset.spOpt);
           const correct = Number(item.correct_index);
           const good = pick === correct;
+          if (good) App.sfx?.correct?.();
+          else App.sfx?.wrong?.();
+          recordQuizAttempt(item.id, good);
 
           document.querySelectorAll("[data-sp-opt]").forEach((b, i) => {
             b.disabled = true;
@@ -682,6 +729,7 @@
     if (btnEl) btnEl.disabled = true;
     try {
       const res = await App.api("build_facility", { q, r, tile_key: App.tileKey(q, r), type });
+      App.sfx?.build?.();
       applyKingdomUpdate(res);
       App.openTileCard(q, r);
     } catch (err) {
@@ -706,6 +754,7 @@
     if (btnEl) btnEl.disabled = true;
     try {
       const res = await App.api("upgrade_facility", { q, r, tile_key: tk });
+      App.sfx?.build?.();
       applyKingdomUpdate(res);
       App.openTileCard(q, r);
     } catch (err) {
@@ -736,6 +785,7 @@
     if (btnEl) btnEl.disabled = true;
     try {
       const res = await App.api("expand_tile", { q, r, tile_key: App.tileKey(q, r), quiz_discount: false });
+      App.sfx?.build?.();
       applyKingdomUpdate(res);
       App.openTileCard(q, r);
     } catch (err) {
@@ -850,6 +900,9 @@
           const pick = Number(btn.dataset.hqOpt);
           const correct = Number(q.correct_index);
           const good = pick === correct;
+          if (good) App.sfx?.correct?.();
+          else App.sfx?.wrong?.();
+          recordQuizAttempt(q.id, good);
 
           if (good) {
             session.sessionCorrect++;
@@ -1134,6 +1187,7 @@
           if (actual > 0) {
             s.soldiersLeft -= actual;
             s.soldiersLost += actual;
+            App.sfx?.arrow?.();
             if (App.spawnSiegeEffect) {
               App.spawnSiegeEffect("arrow", fq, fr, army.q, army.r, "");
               App.spawnSiegeEffect("float", army.q, army.r, army.q, army.r, "🏹-" + actual);
@@ -1167,6 +1221,7 @@
           enemy.soldiers -= eLoss;
           s.soldiersLeft -= mLoss;
           s.soldiersLost += mLoss;
+          App.sfx?.clash?.();
 
           if (App.spawnSiegeEffect) {
             App.spawnSiegeEffect("clash", army.q, army.r, enemy.q, enemy.r, "");
@@ -1492,6 +1547,9 @@
             const pick = Number(btn.dataset.sqOpt);
             const correct = Number(q.correct_index);
             const good = pick === correct;
+            if (good) App.sfx?.correct?.();
+            else App.sfx?.wrong?.();
+            recordQuizAttempt(q.id, good);
 
             document.querySelectorAll("[data-sq-opt]").forEach((b, i) => {
               b.disabled = true;
@@ -1634,6 +1692,7 @@
     App.openModal("⚔️ 正在結算攻城戰果…", `<p class="info-text">正在向王國議會回報戰報…</p>`);
     try {
       const res = await App.api("finish_siege", payload);
+      if (result === "victory") App.sfx?.victory?.();
       applyKingdomUpdate(res);
       App.loadWorldKingdoms().catch(() => {});
 
@@ -1874,6 +1933,142 @@
         <td>⬡ ${Number(g.territories || 0)} 格</td>
       </tr>`).join("");
       $("#lbBody").innerHTML = `<div class="table-wrap"><table><thead><tr><th>排名</th><th>自訂公會</th><th>成員數</th><th>合計獎盃</th><th>合計領地</th></tr></thead><tbody>${rows || `<tr><td colspan="5" style="text-align:center;padding:16px">目前還沒有自訂公會</td></tr>`}</tbody></table></div>`;
+    }
+  };
+
+  /* -------------------- 學生班級作業 (openAssignmentsModal) -------------------- */
+  App.openAssignmentsModal = async function () {
+    App.openModal("📝 我的班級作業", `<p class="info-text">正在載入班級作業進度…</p>`, true);
+    try {
+      const res = await App.api("get_my_assignments");
+      const list = Array.isArray(res.assignments) ? res.assignments : [];
+      state.assignments = list;
+      App.updateHUD();
+
+      const cardsHtml = list.map((a) => {
+        const progress = Number(a.correct_count ?? a.progress ?? 0);
+        const target = Math.max(1, Number(a.target_correct || 1));
+        const pct = Math.min(100, Math.round((progress / target) * 100));
+        const canClaim = Boolean(a.can_claim ?? (progress >= target && !a.claimed_at));
+        const catLabel = (!a.category || a.category === "all") ? "全部分類" : a.category;
+        const dueStr = a.due_at
+          ? new Date(a.due_at).toLocaleString("zh-TW", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+          : "";
+
+        let actionHtml = "";
+        if (a.claimed_at) {
+          actionHtml = `<span class="pill ok">✅ 已完成並領獎</span>`;
+        } else if (canClaim) {
+          actionHtml = `<button type="button" class="emerald-btn sm-btn" data-claim-assign="${esc(a.id)}">🎁 領取作業獎勵</button>`;
+        } else {
+          actionHtml = `<button type="button" class="primary sm-btn" data-do-assign="${esc(a.category || "all")}">📚 開始寫作業</button>`;
+        }
+
+        return `
+          <div class="assign-card" style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <b style="font-size:15px">${esc(a.title)}</b>
+                  <span class="pill student">${esc(catLabel)}</span>
+                  ${dueStr ? `<span class="pill warn">⏰ ${esc(dueStr)}</span>` : ""}
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+                  <span class="pill ok">🌾+${Number(a.reward_food || 0)}</span>
+                  <span class="pill ok">🪙+${Number(a.reward_gold || 0)}</span>
+                  <span class="pill ok">⚔️+${Number(a.reward_soldiers || 0)}</span>
+                </div>
+              </div>
+              <div>${actionHtml}</div>
+            </div>
+            <div style="margin-top:10px">
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:#475569;margin-bottom:4px">
+                <span>答對進度</span>
+                <b>${Math.min(progress, target)} / ${target} 題 (${pct}%)</b>
+              </div>
+              <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      App.openModal(
+        "📝 我的班級作業",
+        cardsHtml || `<p class="info-text" style="text-align:center;color:#64748b;padding:20px">目前班級尚未派發任何作業，可以先自由答題徵兵！</p>`,
+        true
+      );
+
+      document.querySelectorAll("[data-claim-assign]").forEach((btn) => {
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try {
+            const claimRes = await App.api("claim_assignment_reward", { assignment_id: btn.dataset.claimAssign });
+            App.sfx?.victory?.();
+            applyKingdomUpdate(claimRes);
+            if (Array.isArray(claimRes.assignments)) {
+              state.assignments = claimRes.assignments;
+              App.updateHUD();
+            }
+            App.openAssignmentsModal();
+          } catch (err) {
+            alert(err.message);
+            btn.disabled = false;
+          }
+        };
+      });
+
+      document.querySelectorAll("[data-do-assign]").forEach((btn) => {
+        btn.onclick = () => {
+          state.category = btn.dataset.doAssign || "all";
+          App.openHomeQuizModal();
+        };
+      });
+    } catch (err) {
+      App.openModal("📝 我的班級作業", `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`);
+    }
+  };
+
+  /* -------------------- 離線遇襲彈窗 (checkOfflineAttackAlert) -------------------- */
+  App.checkOfflineAttackAlert = function (attacks) {
+    if (!Array.isArray(attacks) || attacks.length === 0) return;
+    const atk = attacks[0];
+    if (!atk || atk.id == null) return;
+    const lastSeen = localStorage.getItem("hex_realm_seen_attack_id");
+    if (String(atk.id) === lastSeen) return;
+    localStorage.setItem("hex_realm_seen_attack_id", String(atk.id));
+
+    const attackerName = atk.attacker_name || kName(App.worldKingdoms?.[atk.attacker_id]) || "敵方領主";
+    const isWiped = Boolean(atk.defender_wiped || atk.result === "victory");
+    const broken = Number(atk.buildings_broken || 0);
+    const resultText = isWiped
+      ? "👑 遭到滅國！已重新開局"
+      : `💥 被拆毀 ${broken} 座建築`;
+    const lootFood = Number(atk.loot_food || 0);
+    const lootGold = Number(atk.loot_gold || 0);
+    const canRevenge = Boolean(atk.attacker_id && atk.attacker_id !== state.playerId && !App.isAlly(atk.attacker_id));
+
+    App.openModal("⚠️ 你的王國剛遭到入侵！", `
+      <div class="admin-card" style="margin-bottom:12px">
+        <p class="info-text" style="margin:0;line-height:1.8">
+          入侵者：<b>${esc(attackerName)}</b><br>
+          戰果：<b>${esc(resultText)}</b><br>
+          損失物資：<b style="color:#dc2626">🌾 -${lootFood} 糧食・🪙 -${lootGold} 金幣</b>
+        </p>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
+        <button type="button" class="secondary" id="btnDismissAttack">知道了</button>
+        ${canRevenge ? `<button type="button" class="danger" id="btnRevengeAttack">🔥 立刻復仇</button>` : ""}
+      </div>
+    `);
+
+    const dismissBtn = $("#btnDismissAttack");
+    if (dismissBtn) dismissBtn.onclick = () => App.closeModal();
+    const revBtn = $("#btnRevengeAttack");
+    if (revBtn) {
+      revBtn.onclick = () => {
+        App.closeModal();
+        App.startSiege(atk.attacker_id);
+      };
     }
   };
 

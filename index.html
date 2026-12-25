@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="js/config.js"></script>
+  <script defer src="js/sound.js"></script>
   <script defer src="js/map.js"></script>
   <script defer src="js/auth.js"></script>
   <script defer src="js/guilds.js"></script>
@@ -77,9 +78,11 @@
       <button id="btnQuickAddUser" type="button" class="navbtn admin-btn admin-only" style="display:none">➕ 新增</button>
       <button id="btnQuickBulkUser" type="button" class="navbtn admin-btn admin-only" style="display:none">📥 批量</button>
       <button id="btnAdminPanel" type="button" class="navbtn admin-btn admin-only" style="display:none">🛠 後台</button>
+      <button type="button" class="navbtn teacher-btn teacher-only" id="btnTeacherPanel" style="display:none">👩‍🏫 作業台</button>
+      <button type="button" class="navbtn" id="btnAssignments">📝 作業 <span id="assignmentBadge" class="badge-pill" style="display:none">0</span></button>
       <button id="btnWorldList" type="button" class="navbtn">🌍 世界</button>
       <button id="btnBattleLogs" type="button" class="navbtn">📜 戰報 <span id="unreadBattlesBadge" class="badge-pill">0</span></button>
-      <button id="btnGuilds" type="button" class="navbtn">🤝 公會 <span id="guildCountBadge" class="badge-pill">0/3</span></button>
+      <button id="btnGuilds" type="button" class="navbtn">🤝 公會 <span id="guildCountBadge" class="badge-pill">0/3</span> <span id="guildPendingBadge" class="badge-pill alert-pill" style="display:none">0</span></button>
       <button id="btnLeaderboard" type="button" class="navbtn">🏆 排行</button>
       <button id="btnGuide" type="button" class="navbtn nav-icon-btn" title="遊戲指南" aria-label="遊戲指南">❔</button>
     </nav>
@@ -151,6 +154,7 @@
       <button id="btnRefreshWorld" type="button" class="hud-btn map-sq-btn" title="刷新大地圖" aria-label="刷新大地圖">🔄</button>
       <button id="zoomIn" type="button" class="hud-btn map-sq-btn" title="放大" aria-label="放大">＋</button>
       <button id="zoomOut" type="button" class="hud-btn map-sq-btn" title="縮小" aria-label="縮小">－</button>
+      <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btnToggleMute" title="音效開關" aria-label="音效開關">🔊</button>
     </aside>
 
     <!-- Bottom-left Kingdom Card -->

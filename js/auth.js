@@ -33,6 +33,9 @@
     state.kingdom = res.kingdom || null;
     state.unreadBattles = Number(res.unread_battles ?? res.kingdom?.unread_battles ?? 0);
     state.categories = Array.isArray(res.categories) ? res.categories : [];
+    state.assignments = Array.isArray(res.assignments) ? res.assignments : [];
+    state.pendingProposals = Number(res.pending_guild_proposals_count || 0);
+    state.recentAttacks = Array.isArray(res.recent_attacks) ? res.recent_attacks : [];
     if (res.guilds) state.guilds = res.guilds;
 
     if (state.kingdom && state.playerId) {
@@ -43,6 +46,12 @@
     const overlay = $("#authOverlay");
     if (overlay) overlay.classList.add("hidden");
     if (App.updateHUD) App.updateHUD();
+    if (App.checkOfflineAttackAlert && state.recentAttacks.length > 0) {
+      const attacks = state.recentAttacks;
+      setTimeout(() => {
+        if (App.checkOfflineAttackAlert) App.checkOfflineAttackAlert(attacks);
+      }, 600);
+    }
   };
 
   App.loadWorldKingdoms = async function () {
@@ -155,7 +164,11 @@
       $("#authStep1").style.display = "none";
       $("#authStepPassword").style.display = "block";
       if ($("#authMsg2")) $("#authMsg2").textContent = "";
-      const roleLabel = authPending.role === "admin" ? "👑 管理員" : "🏰 領主";
+      const roleLabel = authPending.role === "admin"
+        ? "👑 管理員"
+        : authPending.role === "teacher"
+          ? "👩‍🏫 教師"
+          : "🏰 領主";
 
       if (authPending.mode === "setup") {
         $("#authWelcome").innerHTML = `👋 歡迎 ${esc(authPending.displayName)}（${roleLabel}）！<br><small style="color:#d97706">這是您首次登入（或密碼已重設），請設定專屬密碼：</small>`;
@@ -284,6 +297,9 @@
     state.role = "student";
     state.kingdom = null;
     state.selected = null;
+    state.assignments = [];
+    state.pendingProposals = 0;
+    state.recentAttacks = [];
     localStorage.removeItem(App.SESSION_STORAGE_KEY);
     localStorage.removeItem("star_sector_session_v1");
     localStorage.removeItem("island_quest_session_v2");
