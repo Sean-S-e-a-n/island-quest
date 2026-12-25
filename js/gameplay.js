@@ -224,18 +224,19 @@
       const lv = Math.max(1, Math.min(3, Number(tile.lv || 1)));
       const fCfg = getFacilityCfg(type);
       const hp = Number(tile.hp || getFacilityHp(type, lv));
+      const stats = App.computeKingdomStats(state.kingdom);
 
       let prodText = fCfg.desc || "";
       if (type === "farm") {
-        const rate = lv * (terrain === "wheat" ? 45 : 30);
+        const rate = lv * (terrain === "wheat" ? 28 : 20);
         prodText = `產出：+${rate} 糧食/時${terrain === "wheat" ? "（沃土麥田加成）" : ""}`;
       } else if (type === "mine") {
-        const rate = lv * (terrain === "gold_vein" ? 40 : 25);
+        const rate = lv * (terrain === "gold_vein" ? 25 : 18);
         prodText = `產出：+${rate} 金幣/時${terrain === "gold_vein" ? "（金礦脈加成）" : ""}`;
       } else if (type === "house") {
         prodText = `人口上限 +${lv * 15}`;
       } else if (type === "barracks") {
-        prodText = `自動訓練 +${lv * 6} 士兵/時`;
+        prodText = `答題徵兵效率 +${lv * 3} 士兵/題（目前總計 +${stats.quizSoldiersPerCorrect} 兵/題）`;
       } else if (type === "tower") {
         prodText = `防禦箭塔：每 3 秒造成 ${getTowerDmg(lv)} 兵力傷害（射程 2 格）`;
       }
@@ -267,16 +268,13 @@
         let actionsHtml = "";
         if (lv < (fCfg.maxLv || 3)) {
           const upCost = App.getUpgradeCost(type, lv + 1);
-          actionsHtml += `<button type="button" class="primary" id="actUpgradeTile">⬆️ 升級至 Lv.${lv + 1}（🌾${upCost.food} 🪙${upCost.gold}）</button>`;
+          actionsHtml += `<button type="button" class="primary" id="actUpgradeTile">⬆️ 答題升級至 Lv.${lv + 1}（🌾${upCost.food} 🪙${upCost.gold}）</button>`;
         } else {
           actionsHtml += `<button type="button" class="secondary" disabled>✨ 已達最高等級 Lv.3</button>`;
         }
         if (type === "barracks") {
-          const rf = CONFIG.RECRUIT_FOOD || 12;
-          const rg = CONFIG.RECRUIT_GOLD || 8;
           actionsHtml += `
-            <button type="button" class="emerald-btn" data-recruit="5">⚔️ 立即徵兵 +5（🌾${rf * 5} 🪙${rg * 5}）</button>
-            <button type="button" class="emerald-btn" data-recruit="10">⚔️ 立即徵兵 +10（🌾${rf * 10} 🪙${rg * 10}）</button>
+            <button type="button" class="emerald-btn" id="actBarracksQuizRecruit">⚔️ 前往答題徵兵（每答對 1 題 +${stats.quizSoldiersPerCorrect} 兵）</button>
           `;
         }
         if (type !== "capital") {
@@ -295,9 +293,8 @@
       if (upBtn) upBtn.onclick = () => handleUpgradeTile(q, r);
       const demBtn = $("#actDemolishTile");
       if (demBtn) demBtn.onclick = () => handleDemolishTile(q, r);
-      document.querySelectorAll("[data-recruit]").forEach((btn) => {
-        btn.onclick = () => handleRecruitSoldiers(Number(btn.dataset.recruit));
-      });
+      const barRecBtn = $("#actBarracksQuizRecruit");
+      if (barRecBtn) barRecBtn.onclick = () => App.openHomeQuizModal();
       return;
     }
 
@@ -307,7 +304,6 @@
       const adjacent = !isWater && App.isAdjacentToMyKingdom(q, r);
       const tileCount = Object.keys(state.kingdom?.tiles || {}).length;
       const cost = App.getExpandCost(tileCount, false);
-      const half = App.getExpandCost(tileCount, true);
 
       let actionsHtml = "";
       if (isWater) {
@@ -316,8 +312,7 @@
         actionsHtml = `<button type="button" class="secondary" disabled>🔒 需與你的王國領地相鄰才可擴張</button>`;
       } else {
         actionsHtml = `
-          <button type="button" class="primary" id="actExpandNormal">🌱 擴張國土（🌾${cost.food} 🪙${cost.gold}）</button>
-          <button type="button" class="emerald-btn" id="actExpandQuiz">📚 答題半價擴張（🌾${half.food} 🪙${half.gold}）</button>
+          <button type="button" class="primary" id="actExpandQuiz">📚 答題擴張國土（答對 1 題＋🌾${cost.food} 🪙${cost.gold}）</button>
         `;
       }
 
@@ -333,10 +328,8 @@
       `;
       $("#sectorCard").classList.remove("hidden");
 
-      const normBtn = $("#actExpandNormal");
-      if (normBtn) normBtn.onclick = () => handleExpandTile(q, r, false);
       const quizBtn = $("#actExpandQuiz");
-      if (quizBtn) quizBtn.onclick = () => openExpandDiscountQuiz(q, r);
+      if (quizBtn) quizBtn.onclick = () => handleExpandTile(q, r);
       return;
     }
 
@@ -384,25 +377,162 @@
     else App.openTileCard(cellOrQ, r);
   };
 
-  /* -------------------- 建設 / 升級 / 拆除 / 擴張 / 徵兵 API -------------------- */
-  async function handleBuildTile(q, r, type) {
-    try {
-      const res = await App.api("build_facility", { q, r, tile_key: App.tileKey(q, r), type });
-      applyKingdomUpdate(res);
-      App.openTileCard(q, r);
-    } catch (err) {
-      alert(err.message);
+  /* -------------------- 單題純淨動工關卡 (runActionQuiz) -------------------- */
+  async function runActionQuiz(actionTitle, actionSummary, onSuccess) {
+    let autoCloseTimer = null;
+    const clearAutoClose = () => {
+      if (autoCloseTimer) {
+        clearTimeout(autoCloseTimer);
+        autoCloseTimer = null;
+      }
+    };
+
+    async function loadOneQuestion() {
+      clearAutoClose();
+      App.openModal(actionTitle, `<div class="quiz-clean"><p class="info-text">正在抽取題目…</p></div>`);
+      state.quiz = { onClose: clearAutoClose };
+      try {
+        const res = await App.api("get_questions", { category: state.category || "all", count: 1 });
+        if (Array.isArray(res.categories)) state.categories = res.categories;
+        const item = (res.questions || [])[0];
+        if (!item) throw new Error("目前題庫尚無題目，請切換分類或請管理員匯入題庫。");
+
+        const letters = "ＡＢＣＤＥＦ";
+        const optsHtml = (item.options || []).map((opt, idx) =>
+          `<button type="button" class="quiz-opt" data-aq-opt="${idx}">${letters[idx] || idx + 1}． ${esc(opt)}</button>`
+        ).join("");
+
+        App.openModal(actionTitle, `
+          <div class="quiz-clean">
+            <div class="quiz-meta">
+              <span>${esc(actionSummary)}</span>
+              <span>分類：<b>${esc(item.category || "一般")}</b></span>
+            </div>
+            <div class="quiz-question">${esc(item.question)}</div>
+            <div class="quiz-options">${optsHtml}</div>
+            <div id="aqFeedback" style="font-weight:800;margin-top:10px"></div>
+            <div id="aqExplain" class="quiz-explain" style="display:none"></div>
+            <div id="aqActions" style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"></div>
+          </div>
+        `);
+        state.quiz = { onClose: clearAutoClose };
+
+        let answered = false;
+        document.querySelectorAll("[data-aq-opt]").forEach((btn) => {
+          btn.onclick = async () => {
+            if (answered) return;
+            answered = true;
+            const pick = Number(btn.dataset.aqOpt);
+            const correct = Number(item.correct_index);
+            const good = pick === correct;
+
+            document.querySelectorAll("[data-aq-opt]").forEach((b, i) => {
+              b.disabled = true;
+              if (i === correct) b.classList.add("correct");
+              if (i === pick && !good) b.classList.add("wrong");
+            });
+
+            if (item.explanation) {
+              const exEl = $("#aqExplain");
+              if (exEl) {
+                exEl.textContent = `解析：${item.explanation}`;
+                exEl.style.display = "block";
+              }
+            }
+
+            const fb = $("#aqFeedback");
+            const act = $("#aqActions");
+
+            if (good) {
+              fb.style.color = "#16a34a";
+              fb.textContent = "✓ 答對了！正在執行施工…";
+              try {
+                await onSuccess();
+                fb.textContent = "✓ 答對了！施工完成！";
+                act.innerHTML = `<button type="button" class="primary" id="aqDone">完成</button>`;
+                const doneBtn = $("#aqDone");
+                if (doneBtn) {
+                  doneBtn.onclick = () => {
+                    clearAutoClose();
+                    App.closeModal();
+                  };
+                }
+                autoCloseTimer = setTimeout(() => {
+                  autoCloseTimer = null;
+                  App.closeModal();
+                }, 1200);
+              } catch (err) {
+                fb.style.color = "#dc2626";
+                fb.textContent = err.message || "執行失敗";
+                act.innerHTML = `<button type="button" class="secondary" id="aqClose">關閉</button>`;
+                const cBtn = $("#aqClose");
+                if (cBtn) cBtn.onclick = () => App.closeModal();
+              }
+            } else {
+              fb.style.color = "#dc2626";
+              fb.textContent = "✕ 答錯了（未扣除任何資源），請看解析後換一題再試！";
+              act.innerHTML = `
+                <button type="button" class="secondary" id="aqCancel">取消</button>
+                <button type="button" class="primary" id="aqRetry">🔄 換一題重試</button>
+              `;
+              const cancelBtn = $("#aqCancel");
+              if (cancelBtn) cancelBtn.onclick = () => App.closeModal();
+              const retryBtn = $("#aqRetry");
+              if (retryBtn) retryBtn.onclick = () => loadOneQuestion();
+            }
+          };
+        });
+      } catch (err) {
+        App.openModal("無法抽取題目", `<p class="info-text">${esc(err.message)}</p><button type="button" class="primary" onclick="HexRealm.closeModal()">關閉</button>`);
+      }
     }
+
+    await loadOneQuestion();
   }
 
-  async function handleUpgradeTile(q, r) {
-    try {
-      const res = await App.api("upgrade_facility", { q, r, tile_key: App.tileKey(q, r) });
-      applyKingdomUpdate(res);
-      App.openTileCard(q, r);
-    } catch (err) {
-      alert(err.message);
+  /* -------------------- 建設 / 升級 / 拆除 / 擴張 / 答題徵兵 API -------------------- */
+  function handleBuildTile(q, r, type) {
+    const fCfg = getFacilityCfg(type);
+    const needFood = Number(fCfg.food || 0);
+    const needGold = Number(fCfg.gold || 0);
+    const cur = App.getDisplayResources(state.kingdom);
+    if (cur.food < needFood || cur.gold < needGold) {
+      alert(`資源不足！建造 ${fCfg.name} 需要 🌾${needFood} 糧食、🪙${needGold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
+      return;
     }
+    runActionQuiz(
+      "📚 答題動工建造",
+      `建造 ${fCfg.icon} ${fCfg.name}（座標 ${q}, ${r}｜消耗 🌾${needFood} 🪙${needGold}）`,
+      async () => {
+        const res = await App.api("build_facility", { q, r, tile_key: App.tileKey(q, r), type });
+        applyKingdomUpdate(res);
+        App.openTileCard(q, r);
+      }
+    );
+  }
+
+  function handleUpgradeTile(q, r) {
+    const tk = App.tileKey(q, r);
+    const tile = (state.kingdom?.tiles || {})[tk];
+    if (!tile || !tile.type || tile.type === "empty") return;
+    const type = tile.type;
+    const nextLv = Math.max(1, Number(tile.lv || 1)) + 1;
+    const fCfg = getFacilityCfg(type);
+    const upCost = App.getUpgradeCost(type, nextLv);
+    const cur = App.getDisplayResources(state.kingdom);
+    if (cur.food < upCost.food || cur.gold < upCost.gold) {
+      alert(`資源不足！升級 ${fCfg.name} 至 Lv.${nextLv} 需要 🌾${upCost.food} 糧食、🪙${upCost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
+      return;
+    }
+    runActionQuiz(
+      "📚 答題升級設施",
+      `升級 ${fCfg.icon} ${fCfg.name} 至 Lv.${nextLv}（消耗 🌾${upCost.food} 🪙${upCost.gold}）`,
+      async () => {
+        const res = await App.api("upgrade_facility", { q, r, tile_key: tk });
+        applyKingdomUpdate(res);
+        App.openTileCard(q, r);
+      }
+    );
   }
 
   async function handleDemolishTile(q, r) {
@@ -416,128 +546,29 @@
     }
   }
 
-  async function handleExpandTile(q, r, quizDiscount = false) {
-    try {
-      const res = await App.api("expand_tile", { q, r, tile_key: App.tileKey(q, r), quiz_discount: quizDiscount });
-      applyKingdomUpdate(res);
-      App.openTileCard(q, r);
-    } catch (err) {
-      alert(err.message);
+  function handleExpandTile(q, r) {
+    const tileCount = Object.keys(state.kingdom?.tiles || {}).length;
+    const cost = App.getExpandCost(tileCount, false);
+    const cur = App.getDisplayResources(state.kingdom);
+    if (cur.food < cost.food || cur.gold < cost.gold) {
+      alert(`資源不足！擴張國土需要 🌾${cost.food} 糧食、🪙${cost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
+      return;
     }
-  }
-
-  async function handleRecruitSoldiers(count) {
-    try {
-      const res = await App.api("recruit_soldiers", { count });
-      applyKingdomUpdate(res);
-      if (state.selected) App.openTileCard(state.selected.q, state.selected.r);
-    } catch (err) {
-      alert(err.message);
-    }
+    runActionQuiz(
+      "📚 答題擴張國土",
+      `擴張無主領地 (${q}, ${r})（消耗 🌾${cost.food} 🪙${cost.gold}）`,
+      async () => {
+        const res = await App.api("expand_tile", { q, r, tile_key: App.tileKey(q, r), quiz_discount: false });
+        applyKingdomUpdate(res);
+        App.openTileCard(q, r);
+      }
+    );
   }
 
   App.openRecruitQuickModal = function () {
-    const res = App.getDisplayResources(state.kingdom);
-    const rf = CONFIG.RECRUIT_FOOD || 12;
-    const rg = CONFIG.RECRUIT_GOLD || 8;
-    App.openModal("⚔️ 快速徵兵", `
-      <p class="info-text" style="margin-top:0">
-        目前兵力：<b>${res.soldiers}</b>（人口上限 ${res.popCap}）<br>
-        單兵成本：🌾 ${rf} 糧食 ＋ 🪙 ${rg} 金幣
-      </p>
-      <div class="sector-actions" style="margin-top:12px">
-        <button type="button" class="emerald-btn" id="qRec5">⚔️ 徵兵 +5（🌾${rf * 5} 🪙${rg * 5}）</button>
-        <button type="button" class="primary" id="qRec10">⚔️ 徵兵 +10（🌾${rf * 10} 🪙${rg * 10}）</button>
-        <button type="button" class="primary" id="qRec25">⚔️ 徵兵 +25（🌾${rf * 25} 🪙${rg * 25}）</button>
-      </div>
-      <div id="recruitMsg" class="auth-msg" style="margin-top:10px"></div>
-    `);
-    const bindRec = (id, n) => {
-      $(id).onclick = async () => {
-        const msg = $("#recruitMsg");
-        msg.textContent = "";
-        try {
-          const r = await App.api("recruit_soldiers", { count: n });
-          applyKingdomUpdate(r);
-          msg.classList.add("ok");
-          msg.textContent = `✅ 成功徵召 +${n} 名士兵！`;
-          setTimeout(() => App.openRecruitQuickModal(), 650);
-        } catch (err) {
-          msg.classList.remove("ok");
-          msg.textContent = err.message;
-        }
-      };
-    };
-    bindRec("#qRec5", 5);
-    bindRec("#qRec10", 10);
-    bindRec("#qRec25", 25);
+    App.openHomeQuizModal();
   };
-
-  /* -------------------- 答題半價擴張（1 題純淨答題） -------------------- */
-  async function openExpandDiscountQuiz(q, r) {
-    App.openModal("📚 答題半價擴張", `<p class="info-text">正在抽取題目…</p>`);
-    try {
-      const res = await App.api("get_questions", { category: state.category || "all", count: 1 });
-      if (Array.isArray(res.categories)) state.categories = res.categories;
-      const item = (res.questions || [])[0];
-      if (!item) throw new Error("目前題庫尚無題目，請先使用一般擴張。");
-      const letters = "ＡＢＣＤＥＦ";
-      const opts = (item.options || []).map((opt, idx) =>
-        `<button type="button" class="answer" data-eq-opt="${idx}">${letters[idx] || idx + 1}． ${esc(opt)}</button>`
-      ).join("");
-
-      App.openModal("📚 答題半價擴張", `
-        <div class="quiz-clean">
-          <div class="quiz-meta">目標領地 (${q}, ${r})｜分類：<b>${esc(item.category || "一般")}</b>｜答對即享 5 折擴張</div>
-          <div class="question">${esc(item.question)}</div>
-          <div class="answers">${opts}</div>
-          <div id="eqFeedback" style="font-weight:800;margin-top:10px"></div>
-          <div id="eqExplain" style="font-size:13px;color:#475569;margin-top:4px"></div>
-          <div id="eqActions" style="margin-top:12px"></div>
-        </div>
-      `);
-
-      let answered = false;
-      document.querySelectorAll("[data-eq-opt]").forEach((btn) => {
-        btn.onclick = async () => {
-          if (answered) return;
-          answered = true;
-          const pick = Number(btn.dataset.eqOpt);
-          const correct = Number(item.correct_index);
-          const good = pick === correct;
-
-          document.querySelectorAll("[data-eq-opt]").forEach((b, i) => {
-            b.disabled = true;
-            if (i === correct) b.classList.add("correct");
-            if (i === pick && !good) b.classList.add("wrong");
-          });
-          $("#eqExplain").textContent = item.explanation ? `解析：${item.explanation}` : "";
-
-          if (good) {
-            $("#eqFeedback").style.color = "#16a34a";
-            $("#eqFeedback").textContent = "🎉 答對了！正在以半價擴張領地…";
-            try {
-              const expRes = await App.api("expand_tile", { q, r, tile_key: App.tileKey(q, r), quiz_discount: true });
-              applyKingdomUpdate(expRes);
-              $("#eqFeedback").textContent = "🎉 答對了！領地已半價擴張成功！";
-              $("#eqActions").innerHTML = `<button type="button" class="primary" id="eqDone">返回地圖</button>`;
-              $("#eqDone").onclick = () => { App.closeModal(); App.openTileCard(q, r); };
-            } catch (err) {
-              $("#eqFeedback").style.color = "#dc2626";
-              $("#eqFeedback").textContent = err.message;
-              $("#eqActions").innerHTML = `<button type="button" class="secondary" onclick="HexRealm.closeModal()">關閉</button>`;
-            }
-          } else {
-            $("#eqFeedback").style.color = "#dc2626";
-            $("#eqFeedback").textContent = "這題答錯了，沒有消耗資源，歡迎再試一次。";
-            $("#eqActions").innerHTML = `<button type="button" class="secondary" onclick="HexRealm.closeModal()">返回地圖</button>`;
-          }
-        };
-      });
-    } catch (err) {
-      App.openModal("無法抽取題目", `<p class="info-text">${esc(err.message)}</p><button type="button" class="primary" onclick="HexRealm.closeModal()">關閉</button>`);
-    }
-  }
+  App.openQuickRecruitModal = App.openRecruitQuickModal;
 
   /* -------------------- 純淨主頁答題補給 (openHomeQuizModal) -------------------- */
   App.openHomeQuizModal = async function () {
@@ -595,24 +626,29 @@
         .concat((state.categories || []).map((c) => `<option value="${esc(c)}" ${state.category === c ? "selected" : ""}>${esc(c)}</option>`)).join("");
 
       const optsHtml = (q.options || []).map((opt, idx) =>
-        `<button type="button" class="answer" data-hq-opt="${idx}">${letters[idx] || idx + 1}． ${esc(opt)}</button>`
+        `<button type="button" class="quiz-opt" data-hq-opt="${idx}">${letters[idx] || idx + 1}． ${esc(opt)}</button>`
       ).join("");
 
-      const rewardSoldiers = session.sessionCorrect * 3;
-      const rewardFood = session.sessionCorrect * 25;
-      const rewardGold = session.sessionCorrect * 25;
+      const stats = App.computeKingdomStats(state.kingdom);
+      const perQ = stats.quizSoldiersPerCorrect || 3;
+      const rewardSoldiers = session.sessionCorrect * perQ;
+      const rewardFood = session.sessionCorrect * 45;
+      const rewardGold = session.sessionCorrect * 40;
 
-      App.openModal("📚 王國知識補給", `
+      App.openModal("📚 王國答題徵兵與補給", `
         <div class="quiz-clean">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-            <span class="quiz-meta">第 <b>${session.index + 1} / ${session.questions.length}</b> 題｜分類：<b>${esc(q.category || "一般")}</b></span>
+            <span class="quiz-meta" style="margin:0">第 <b>${session.index + 1} / ${session.questions.length}</b> 題｜分類：<b>${esc(q.category || "一般")}</b></span>
             <select id="hqCatSelect" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;font-size:12px">${catOpts}</select>
           </div>
-          <div class="quiz-tally" id="hqTally">
+          <div style="font-size:13px;color:#0f766e;background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-weight:600">
+            每答對 1 題：⚔️ +${perQ} 士兵（含兵營加成）、🌾 +45 糧食、🪙 +40 金幣
+          </div>
+          <div class="quiz-tally" id="hqTally" style="font-size:13px;color:#334155;margin-bottom:12px">
             本次答對 <b>${session.sessionCorrect}</b> 題 → 獲得 ⚔️ +${rewardSoldiers} 士兵・🌾 +${rewardFood} 糧食・🪙 +${rewardGold} 金幣
           </div>
-          <div class="question">${esc(q.question)}</div>
-          <div class="answers">${optsHtml}</div>
+          <div class="quiz-question">${esc(q.question)}</div>
+          <div class="quiz-options">${optsHtml}</div>
           <div id="hqFeedback" style="font-weight:800;margin-top:10px"></div>
           <div id="hqExplain" style="font-size:13px;color:#475569;margin-top:4px;line-height:1.5"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap">
@@ -648,9 +684,9 @@
           });
 
           $("#hqFeedback").style.color = good ? "#16a34a" : "#dc2626";
-          $("#hqFeedback").textContent = good ? "✓ 回答正確！已記入補給獎勵。" : "× 這題答錯了，看看下方解析吧。";
+          $("#hqFeedback").textContent = good ? "✓ 回答正確！已記入徵兵與補給獎勵。" : "× 這題答錯了，看看下方解析吧。";
           $("#hqExplain").textContent = q.explanation ? `解析：${q.explanation}` : "";
-          $("#hqTally").innerHTML = `本次答對 <b>${session.sessionCorrect}</b> 題 → 獲得 ⚔️ +${session.sessionCorrect * 3} 士兵・🌾 +${session.sessionCorrect * 25} 糧食・🪙 +${session.sessionCorrect * 25} 金幣`;
+          $("#hqTally").innerHTML = `本次答對 <b>${session.sessionCorrect}</b> 題 → 獲得 ⚔️ +${session.sessionCorrect * perQ} 士兵・🌾 +${session.sessionCorrect * 45} 糧食・🪙 +${session.sessionCorrect * 40} 金幣`;
           $("#hqNext").style.display = "inline-flex";
         };
       });
@@ -724,12 +760,20 @@
     if ($("#siegeSoldiersLeft")) $("#siegeSoldiersLeft").textContent = String(Math.max(0, Math.round(s.soldiersLeft)));
     if ($("#siegeLootPreview")) $("#siegeLootPreview").textContent = `🌾${s.lootFood} 🪙${s.lootGold}`;
     const prog = $("#siegeProgressText");
+    const boostBtn = $("#btnSiegeQuizBoost");
+    const isShielded = !!(s.activeTarget && s.shieldActive && s.shieldActive[s.activeTarget.key]);
+    if (boostBtn) boostBtn.classList.toggle("pulse-cta", isShielded);
+
     if (prog) {
       if (s.activeTarget && typeof s.tileHp[s.activeTarget.key] === "number") {
         const key = s.activeTarget.key;
-        const meta = s.tileMeta[key] || { type: "empty" };
-        const fCfg = getFacilityCfg(meta.type);
-        prog.textContent = `正在攻打 ${fCfg.icon}${fCfg.name}（${Math.max(0, Math.round(s.tileHp[key]))}/${s.tileMaxHp[key]} HP）`;
+        if (isShielded) {
+          prog.textContent = "🛡️ 知識護盾啟動（剩 30%）！請點「⚡ 答題加速衝鋒」破盾！";
+        } else {
+          const meta = s.tileMeta[key] || { type: "empty" };
+          const fCfg = getFacilityCfg(meta.type);
+          prog.textContent = `正在攻打 ${fCfg.icon}${fCfg.name}（${Math.max(0, Math.round(s.tileHp[key]))}/${s.tileMaxHp[key]} HP）`;
+        }
       } else {
         prog.textContent = "點擊敵國邊界格（或破口相鄰格）鎖定目標";
       }
@@ -747,7 +791,33 @@
     const { q, r, key } = s.activeTarget;
     if (typeof s.tileHp[key] !== "number" || s.broken.has(key)) return;
 
-    s.tileHp[key] = Math.max(0, s.tileHp[key] - dmg);
+    const curHp = s.tileHp[key];
+    const maxHp = s.tileMaxHp[key] || 100;
+    const shieldThreshold = (s.shieldThreshold && typeof s.shieldThreshold[key] === "number")
+      ? s.shieldThreshold[key]
+      : Math.ceil(maxHp * 0.3);
+
+    if (!isBoost && !(s.shieldBroken && s.shieldBroken[key])) {
+      const nextHp = Math.max(shieldThreshold, curHp - dmg);
+      const actualDmg = Math.max(0, curHp - nextHp);
+      s.tileHp[key] = nextHp;
+
+      if (nextHp <= shieldThreshold) {
+        s.shieldActive[key] = true;
+        const boostBtn = $("#btnSiegeQuizBoost");
+        if (boostBtn) boostBtn.classList.add("pulse-cta");
+        const prog = $("#siegeProgressText");
+        if (prog) prog.textContent = "🛡️ 知識護盾啟動（剩 30%）！請點「⚡ 答題加速衝鋒」破盾！";
+        if (App.spawnSiegeEffect) {
+          App.spawnSiegeEffect("float", q, r, q, r, actualDmg > 0 ? `-${actualDmg}` : "🛡️ 護盾阻擋");
+        }
+      } else if (actualDmg > 0 && App.spawnSiegeEffect) {
+        App.spawnSiegeEffect("float", q, r, q, r, `-${actualDmg}`);
+      }
+      return;
+    }
+
+    s.tileHp[key] = Math.max(0, curHp - dmg);
     if (App.spawnSiegeEffect) {
       if (isBoost) App.spawnSiegeEffect("strike", q, r, q, r, "");
       App.spawnSiegeEffect("float", q, r, q, r, isBoost ? `⚡-${dmg}` : `-${dmg}`);
@@ -756,6 +826,7 @@
     if (s.tileHp[key] <= 0) {
       s.broken.add(key);
       s.brokenTiles[key] = true;
+      s.shieldActive[key] = false;
       s.buildingsBroken++;
       const meta = s.tileMeta[key] || { type: "empty" };
       if (meta.type === "farm") {
@@ -856,14 +927,23 @@
     const tileHp = {};
     const tileMaxHp = {};
     const tileMeta = {};
+    const shieldThreshold = {};
+    const shieldActive = {};
+    const shieldBroken = {};
     for (const [tk, t] of Object.entries(defender.tiles || {})) {
       const type = t?.type || "empty";
       const lv = Math.max(1, Math.min(3, Number(t?.lv || 1)));
       const maxHp = Number(t?.hp || getFacilityHp(type, lv));
       tileHp[tk] = maxHp;
       tileMaxHp[tk] = maxHp;
-      tileMeta[tk] = { type, lv };
+      tileMeta[tk] = { type, lv, shielded: false };
+      shieldThreshold[tk] = Math.ceil(maxHp * 0.3);
+      shieldActive[tk] = false;
+      shieldBroken[tk] = false;
     }
+
+    const boostBtn = $("#btnSiegeQuizBoost");
+    if (boostBtn) boostBtn.classList.remove("pulse-cta");
 
     const s = {
       defenderId,
@@ -871,6 +951,9 @@
       tileHp,
       tileMaxHp,
       tileMeta,
+      shieldThreshold,
+      shieldActive,
+      shieldBroken,
       broken: new Set(),
       brokenTiles: {},
       activeTarget: null,
@@ -938,14 +1021,14 @@
         const q = questions[idx];
         const letters = "ＡＢＣＤＥＦ";
         const opts = (q.options || []).map((opt, i) =>
-          `<button type="button" class="answer" data-sq-opt="${i}">${letters[i] || i + 1}． ${esc(opt)}</button>`
+          `<button type="button" class="quiz-opt" data-sq-opt="${i}">${letters[i] || i + 1}． ${esc(opt)}</button>`
         ).join("");
 
-        App.openModal("⚡ 答題加速衝鋒", `
+        App.openModal("⚡ 答題破盾加速衝鋒", `
           <div class="quiz-clean">
-            <div class="quiz-meta">答對 1 題立即對目標造成 <b>+95 重擊傷害</b> 並空降 <b>+6 增援士兵</b>（答錯零懲罰）</div>
-            <div class="question">${esc(q.question)}</div>
-            <div class="answers">${opts}</div>
+            <div class="quiz-meta">答對 1 題立即<b>粉碎 30% 知識護盾</b>、造成巨額破盾重擊，並空降 <b>+5 增援士兵</b>（答錯零懲罰）</div>
+            <div class="quiz-question">${esc(q.question)}</div>
+            <div class="quiz-options">${opts}</div>
             <div id="sqFeedback" style="font-weight:800;margin-top:10px"></div>
             <div id="sqExplain" style="font-size:13px;color:#475569;margin-top:4px"></div>
             <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px">
@@ -973,17 +1056,31 @@
 
             if (good) {
               state.siege.quizCorrect++;
-              state.siege.soldiersLeft += 6;
-              if (state.siege.activeTarget && App.spawnSiegeEffect) {
-                const t = state.siege.activeTarget;
-                App.spawnSiegeEffect("reinforce", t.q, t.r, t.q, t.r, "+6 增援!");
+              state.siege.soldiersLeft += 5;
+
+              let boostDmg = 105;
+              if (!state.siege.activeTarget || state.siege.broken.has(state.siege.activeTarget.key)) {
+                setSiegeTarget(state.siege, pickAutoSiegeTarget(state.siege));
               }
-              applyDamageToActiveTarget(95, true);
+              if (state.siege.activeTarget) {
+                const t = state.siege.activeTarget;
+                const key = t.key;
+                const maxHp = state.siege.tileMaxHp[key] || 100;
+                boostDmg = Math.max(105, Math.ceil(maxHp * 0.45));
+                state.siege.shieldBroken[key] = true;
+                state.siege.shieldActive[key] = false;
+                const boostBtn = $("#btnSiegeQuizBoost");
+                if (boostBtn) boostBtn.classList.remove("pulse-cta");
+                if (App.spawnSiegeEffect) {
+                  App.spawnSiegeEffect("reinforce", t.q, t.r, t.q, t.r, "+5 增援!");
+                }
+                applyDamageToActiveTarget(boostDmg, true);
+              }
               updateSiegeBar();
               if (App.renderMap) App.renderMap();
               if (!state.siege || state.siege.finishing) return;
               $("#sqFeedback").style.color = "#16a34a";
-              $("#sqFeedback").textContent = "⚡ 衝鋒命中！造成 +95 攻城傷害並增援 +6 名士兵！";
+              $("#sqFeedback").textContent = `⚡ 破盾重擊命中！粉碎護盾造成 +${boostDmg} 攻城傷害並增援 +5 名士兵！`;
             } else {
               $("#sqFeedback").style.color = "#64748b";
               $("#sqFeedback").textContent = "未答對（零懲罰），可以看看解析後再試下一題或返回戰場。";
@@ -1020,6 +1117,8 @@
     const result = forcedResult || (isRetreat ? "retreat" : "defeat");
     const siegeBar = $("#siegeBar");
     if (siegeBar) siegeBar.classList.add("hidden");
+    const boostBtn = $("#btnSiegeQuizBoost");
+    if (boostBtn) boostBtn.classList.remove("pulse-cta");
 
     const payload = {
       defender_id: s.defenderId,
@@ -1270,28 +1369,28 @@
   App.openGuideModal = function () {
     App.openModal("❔ 六角王國｜領主指南", `
       <div class="admin-card">
-        <h3>1. 領地擴張與 6 大王國設施</h3>
+        <h3>1. 答題動工：擴張、建造與升級</h3>
         <p class="info-text" style="margin:0;font-size:13px;line-height:1.7">
-          • 點擊自家相鄰的無主陸地可<b>🌱 擴張國土</b>，或選擇<b>📚 答題半價擴張</b>（答對 1 題即享 5 折）。<br>
-          • <b>🏠 民宅</b>：提升人口上限。<b>🌾 農田</b>：生產糧食（沃土麥田 +45/時/級）。<b>⛏️ 金礦</b>：開採金幣（金礦脈 +40/時/級）。<br>
-          • <b>⚔️ 兵營</b>：自動訓練士兵並支援快速徵兵。<b>🧱 城牆</b>：高耐久防線。<b>🏰 箭塔堡壘</b>：射程 2 格，守城時每 3 秒放箭擊殺敵兵。<br>
-          • 所有設施皆可升級至 <b>Lv.3</b>，非首都建築可拆除並退還 50% 成本。
+          • <b>📚 答題動工</b>：無論是<b>擴張無主領地</b>、在空地<b>建造 6 大設施</b>，或是將建築<b>升級至 Lv.2 / Lv.3</b>，皆須先答對 1 題知識題才會動工（答錯不扣除任何資源，看解析後可立刻換題重試）。<br>
+          • <b>🏠 民宅</b>：每級提升人口上限 +15。<b>🌾 農田</b>：產糧食 +20/時/級（沃土麥田 +28/時/級）。<b>⛏️ 金礦</b>：產金幣 +18/時/級（金礦脈 +25/時/級）。<br>
+          • <b>🧱 城牆</b>：高耐久白石防線。<b>🏰 箭塔堡壘</b>：射程 2 格，守城時每 3 秒自動放箭消耗敵兵。非首都建築可拆除並退還 50% 成本。
         </p>
       </div>
       <div class="admin-card">
-        <h3>2. 自動攻城 × 純淨答題加速</h3>
+        <h3>2. 答題徵兵與兵營加成</h3>
+        <p class="info-text" style="margin:0;font-size:13px;line-height:1.7">
+          • <b>⚔️ 取消掛機送兵</b>：所有士兵皆須透過<b>「⚔️ 答題徵兵／📚 答題補給」</b>親手答題獲得！<br>
+          • 基礎每答對 1 題可獲得 <b>⚔️ +3 士兵、🌾 +45 糧食、🪙 +40 金幣</b>。<br>
+          • 建造並升級<b>⚔️ 兵營</b>：每 1 級兵營可讓「答題徵兵」效率額外 <b>+3 士兵/題</b>（多座兵營等級可累加），答一題就能招募大軍！
+        </p>
+      </div>
+      <div class="admin-card">
+        <h3>3. 自動攻城 × 30% 知識護盾破盾戰</h3>
         <p class="info-text" style="margin:0;font-size:13px;line-height:1.7">
           • 擁有至少 5 名士兵即可從地圖、世界王國清單或戰報<b>🔥 復仇</b>出兵入侵非盟友王國。<br>
-          • 攻城開始後，士兵會自動攻打你點擊的敵國邊界設施；擊破農田/金礦可掠奪 <b>+45 資源</b>，攻破<b>👑 首都主堡</b>即獲得大捷！<br>
-          • 點擊<b>⚡ 答題加速衝鋒</b>：答題時會暫停箭塔傷害，每答對 1 題立刻造成 <b>+95 重擊傷害</b>並空降 <b>+6 增援士兵</b>（答錯零懲罰）。
-        </p>
-      </div>
-      <div class="admin-card">
-        <h3>3. 雙軌公會外交與和平護盾</h3>
-        <p class="info-text" style="margin:0;font-size:13px;line-height:1.7">
-          • 每位學員皆隸屬<b>🏫 強制班級公會</b>，並可透過 6 碼分享碼加入最多 <b>3 個自訂公會</b>（可跨班、不限人數）。<br>
-          • 凡屬同一個自訂公會即為<b>🤝 盟友</b>，禁止互相入侵。<br>
-          • 被攻破後王國會自動獲得<b>🛡️ 和平護盾</b>，護盾期間內免受其他王國攻擊。
+          • <b>🛡️ 30% 知識護盾</b>：敵方建築血量被一般士兵打到剩 <b>30%</b> 時，會啟動青色知識護盾阻擋普通攻擊。<br>
+          • 此時請點擊閃爍的<b>「⚡ 答題加速衝鋒」</b>（答題期間暫停箭塔傷害）：答對 1 題立即<b>粉碎知識護盾</b>並造成巨額重擊，同時空降 <b>+5 增援士兵</b>！攻破敵方<b>👑 首都主堡</b>即獲大捷！<br>
+          • 凡屬同一個自訂公會即為<b>🤝 盟友</b>，禁止互相入侵；戰敗後王國亦會獲得<b>🛡️ 和平護盾</b>保護。
         </p>
       </div>
     `);

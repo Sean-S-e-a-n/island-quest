@@ -71,7 +71,7 @@ window.HexRealm = window.HexRealm || {};
       hp: [0, 85, 130, 180],
       gold: 70,
       food: 0,
-      desc: "每小時產糧食 +30/級（沃土麥田 +45/級）"
+      desc: "每小時產糧食 +20/級（沃土麥田 +28/級）"
     },
     mine: {
       name: "金礦",
@@ -80,7 +80,7 @@ window.HexRealm = window.HexRealm || {};
       hp: [0, 95, 145, 210],
       gold: 40,
       food: 70,
-      desc: "每小時產金幣 +25/級（金礦脈 +40/級）"
+      desc: "每小時產金幣 +18/級（金礦脈 +25/級）"
     },
     barracks: {
       name: "兵營",
@@ -89,7 +89,7 @@ window.HexRealm = window.HexRealm || {};
       hp: [0, 110, 170, 240],
       gold: 100,
       food: 60,
-      desc: "每小時自動訓練 +6 士兵/級，並支援一鍵徵兵"
+      desc: "取消掛機送兵；每級提升「答題徵兵」效率 +3 士兵/題"
     },
     wall: {
       name: "城牆",
@@ -116,8 +116,8 @@ window.HexRealm = window.HexRealm || {};
   App.TERRAINS = {
     grass: { name: "翠綠草原", icon: "🌿", bonus: "適合自由建造各類王國設施" },
     forest: { name: "蒼翠森林", icon: "🌲", bonus: "優美林地，可開發建設" },
-    wheat: { name: "沃土麥田", icon: "🌾", bonus: "建造農田產量提升至 +45 糧食/時/級" },
-    gold_vein: { name: "金礦脈", icon: "✨", bonus: "建造金礦產量提升至 +40 金幣/時/級" },
+    wheat: { name: "沃土麥田", icon: "🌾", bonus: "建造農田產量提升至 +28 糧食/時/級" },
+    gold_vein: { name: "金礦脈", icon: "✨", bonus: "建造金礦產量提升至 +25 金幣/時/級" },
     water: { name: "蔚藍海域", icon: "🌊", bonus: "天然水域屏障，無法佔領或建設" }
   };
 
@@ -198,7 +198,8 @@ window.HexRealm = window.HexRealm || {};
     let goldCap = 400 + tileCount * 40;
     let foodRate = 0;
     let goldRate = 0;
-    let soldierRate = 0;
+    const soldierRate = 0;
+    let barracksLvSum = 0;
     let hasBarracks = false;
 
     for (let i = 0; i < keys.length; i++) {
@@ -221,19 +222,21 @@ window.HexRealm = window.HexRealm || {};
           popCap += lv * 15;
           break;
         case "farm":
-          foodRate += lv * (terrain === "wheat" ? 45 : 30);
+          foodRate += lv * (terrain === "wheat" ? 28 : 20);
           break;
         case "mine":
-          goldRate += lv * (terrain === "gold_vein" ? 40 : 25);
+          goldRate += lv * (terrain === "gold_vein" ? 25 : 18);
           break;
         case "barracks":
-          soldierRate += lv * 6;
+          barracksLvSum += lv;
           hasBarracks = true;
           break;
         default:
           break;
       }
     }
+
+    const quizSoldiersPerCorrect = 3 + barracksLvSum * 3;
 
     return {
       tileCount,
@@ -243,6 +246,8 @@ window.HexRealm = window.HexRealm || {};
       foodRate,
       goldRate,
       soldierRate,
+      barracksLvSum,
+      quizSoldiersPerCorrect,
       hasBarracks
     };
   };

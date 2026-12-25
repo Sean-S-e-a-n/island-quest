@@ -754,7 +754,7 @@ window.HexRealm = window.HexRealm || {};
     ctx.fillText("🚩", cx, cy - 8);
   }
 
-  function drawHpBar(cx, cy, hp, maxHp) {
+  function drawHpBar(cx, cy, hp, maxHp, isShielded = false) {
     const w = 38;
     const h = 6;
     const x = cx - w * 0.5;
@@ -765,7 +765,9 @@ window.HexRealm = window.HexRealm || {};
     drawRoundedRect(x - 1, y - 1, w + 2, h + 2, 3);
     ctx.fill();
 
-    ctx.fillStyle = ratio > 0.55 ? "#22c55e" : ratio > 0.25 ? "#f59e0b" : "#ef4444";
+    ctx.fillStyle = isShielded
+      ? "#06b6d4"
+      : (ratio > 0.55 ? "#22c55e" : ratio > 0.25 ? "#f59e0b" : "#ef4444");
     if (ratio > 0) {
       drawRoundedRect(x, y, Math.max(3, w * ratio), h, 2);
       ctx.fill();
@@ -1062,13 +1064,15 @@ window.HexRealm = window.HexRealm || {};
               const lv = Math.max(1, Number(tileData.lv) || 1);
               const maxHp = (siege.tileMaxHp && siege.tileMaxHp[key]) || (facMeta && facMeta.hp ? facMeta.hp[lv] : 100);
               const curHp = (siege.tileHp && typeof siege.tileHp[key] === "number") ? siege.tileHp[key] : maxHp;
+              const isShielded = !!(siege.shieldActive && siege.shieldActive[key]);
               siegeOverlays.push({
                 key,
                 x: pos.x,
                 y: pos.y,
                 hp: curHp,
                 maxHp,
-                isTarget: siege.targetKey === key
+                isTarget: siege.targetKey === key,
+                isShielded
               });
             }
           }
@@ -1129,17 +1133,39 @@ window.HexRealm = window.HexRealm || {};
       ctx.restore();
     }
 
-    // 3. 攻城血條、脈動目標環與進攻士兵動畫
+    // 3. 攻城血條、知識護盾環、脈動目標環與進攻士兵動畫
     if (siege && siegeOverlays.length > 0) {
       const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
       for (let i = 0; i < siegeOverlays.length; i++) {
         const ov = siegeOverlays[i];
-        drawHpBar(ov.x, ov.y, ov.hp, ov.maxHp);
+        drawHpBar(ov.x, ov.y, ov.hp, ov.maxHp, ov.isShielded);
+
+        if (ov.isShielded) {
+          ctx.save();
+          traceHex(ov.x, ov.y, s - 3);
+          ctx.shadowColor = "rgba(6, 182, 212, 0.9)";
+          ctx.shadowBlur = 12 + pulse * 6;
+          ctx.strokeStyle = `rgba(6, 182, 212, ${0.75 + pulse * 0.25})`;
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "rgba(6, 182, 212, 0.14)";
+          ctx.fill();
+
+          ctx.font = "15px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🛡️", ov.x, ov.y - 39);
+          ctx.restore();
+        }
 
         if (ov.isTarget) {
           ctx.save();
           traceHex(ov.x, ov.y, s - 2 + pulse * 3);
-          ctx.strokeStyle = `rgba(239, 68, 68, ${0.65 + pulse * 0.35})`;
+          ctx.strokeStyle = ov.isShielded
+            ? `rgba(6, 182, 212, ${0.7 + pulse * 0.3})`
+            : `rgba(239, 68, 68, ${0.65 + pulse * 0.35})`;
           ctx.lineWidth = 3.5;
           ctx.stroke();
 
