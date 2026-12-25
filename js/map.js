@@ -175,9 +175,9 @@ window.HexRealm = window.HexRealm || {};
   const TERRAIN_AY = 72;
 
   const BLD_W = 128;
-  const BLD_H = 140;
+  const BLD_H = 180;
   const BLD_AX = 64;
-  const BLD_AY = 86;
+  const BLD_AY = 122;
 
   let canvas = null;
   let ctx = null;
@@ -992,7 +992,42 @@ window.HexRealm = window.HexRealm || {};
     g.fillText(stars, cx, pillY + 6.1);
   }
 
-  function bake2DBuilding(g, cx, cy, type, col, colDark, colLight, lv) {
+  function getWallMask(ownerKingdom, q, r) {
+    if (!ownerKingdom || !ownerKingdom.tiles) return 0;
+    let mask = 0;
+    for (let d = 0; d < 6; d++) {
+      const nk = App.tileKey(q + App.EDGE_DIRS[d][0], r + App.EDGE_DIRS[d][1]);
+      const nt = ownerKingdom.tiles[nk];
+      if (nt && (nt.type === "wall" || nt.type === "tower" || nt.type === "capital")) {
+        mask |= (1 << d);
+      }
+    }
+    return mask;
+  }
+
+  function bake2DBuilding(g, cx, cy, type, col, colDark, colLight, lv, wallMask = 0) {
+    // 2D 連續城牆石道銜接（在圓形徽章底層繪製）
+    if (type === "wall" && wallMask) {
+      const s = (App.CONFIG && App.CONFIG.HEX_SIZE) || 44;
+      const reach = s * 0.88;
+      g.save();
+      g.lineCap = "round";
+      g.beginPath();
+      for (let d = 0; d < 6; d++) {
+        if (!(wallMask & (1 << d))) continue;
+        const ang = (Math.PI / 180) * (60 * d);
+        g.moveTo(cx, cy);
+        g.lineTo(cx + Math.cos(ang) * reach, cy + Math.sin(ang) * reach);
+      }
+      g.strokeStyle = "#64748b";
+      g.lineWidth = 14;
+      g.stroke();
+      g.strokeStyle = "#cbd5e1";
+      g.lineWidth = 10.5;
+      g.stroke();
+      g.restore();
+    }
+
     // 2D 清爽戰棋圓形徽章＋經典直覺圖標（預烘焙於離屏快取，零幀率負擔）
     const ICONS_2D = {
       capital: "👑",
@@ -1032,198 +1067,324 @@ window.HexRealm = window.HexRealm || {};
     drawLevelPillOn(g, cx, cy + (isCap ? 5 : 3), lv);
   }
 
-  function bake25DBuilding(g, cx, cy, type, col, colDark, colLight, lv) {
+  function bake25DBuilding(g, cx, cy, type, col, colDark, colLight, lv, wallMask = 0) {
     switch (type) {
       case "capital": {
-        // 寬大地表陰影
-        drawIsoShadow(g, cx, cy + 4, 29, 14);
+        // 寬大地表陰影（最高最宏偉：總高 ~76px + 皇家燕尾旗）
+        drawIsoShadow(g, cx, cy + 5, 33, 16);
 
-        // 1. 寬大白石基底台座
-        isoBox(g, cx, cy, 36, 36, 5, "#f1f5f9", "#cbd5e1", "#94a3b8", 0);
+        // 1. 寬大白石高台基座 (wx: 42, wy: 42, h: 7)
+        isoBox(g, cx, cy, 42, 42, 7, "#f1f5f9", "#cbd5e1", "#94a3b8", 0);
 
-        // 2. 後方角塔 (N: -13, -13)
-        const tN = isoPt(cx, cy, -13, -13, 5);
-        isoBox(g, tN.x, tN.y, 9, 9, 17, "#f8fafc", "#e2e8f0", "#94a3b8", 0);
-        isoPyramid(g, tN.x, tN.y, 11, 11, 17, 9, col, colDark);
+        // 2. 後方角塔 (N: -15, -15, h: 24 + cap 12)
+        const tN = isoPt(cx, cy, -15, -15, 7);
+        isoBox(g, tN.x, tN.y, 10, 10, 24, "#f8fafc", "#e2e8f0", "#94a3b8", 0);
+        isoPyramid(g, tN.x, tN.y, 12, 12, 24, 12, col, colDark);
 
-        // 3. 左角塔 (W: -13, +13) 與 右角塔 (E: +13, -13)
-        const tW = isoPt(cx, cy, -13, 13, 5);
-        isoBox(g, tW.x, tW.y, 9, 9, 15, "#ffffff", "#e2e8f0", "#94a3b8", 0);
-        isoPyramid(g, tW.x, tW.y, 11, 11, 15, 8.5, col, colDark);
+        // 3. 左角塔 (W: -15, +15) 與 右角塔 (E: +15, -15)
+        const tW = isoPt(cx, cy, -15, 15, 7);
+        isoBox(g, tW.x, tW.y, 10, 10, 24, "#ffffff", "#e2e8f0", "#94a3b8", 0);
+        isoPyramid(g, tW.x, tW.y, 12, 12, 24, 12, col, colDark);
 
-        const tE = isoPt(cx, cy, 13, -13, 5);
-        isoBox(g, tE.x, tE.y, 9, 9, 15, "#f8fafc", "#cbd5e1", "#8b9bb0", 0);
-        isoPyramid(g, tE.x, tE.y, 11, 11, 15, 8.5, col, colDark);
+        const tE = isoPt(cx, cy, 15, -15, 7);
+        isoBox(g, tE.x, tE.y, 10, 10, 24, "#f8fafc", "#cbd5e1", "#8b9bb0", 0);
+        isoPyramid(g, tE.x, tE.y, 12, 12, 24, 12, col, colDark);
 
-        // 4. 中央高聳白石主堡
-        isoBox(g, cx, cy, 20, 20, 23, "#ffffff", "#f1f5f9", "#cbd5e1", 5);
+        // 4. 巍峨高聳中央白石主堡 (wx: 24, wy: 24, h: 38, baseZ: 7 -> top 45)
+        isoBox(g, cx, cy, 24, 24, 38, "#ffffff", "#f1f5f9", "#cbd5e1", 7);
 
-        // 主堡正面（左前向陽面）深色拱形城門
-        const gateL = isoPt(cx, cy, -3.5, 10.1, 5);
-        const gateR = isoPt(cx, cy,  3.5, 10.1, 5);
-        const gateTL = isoPt(cx, cy, -3.5, 10.1, 13.5);
-        const gateTR = isoPt(cx, cy,  3.5, 10.1, 13.5);
-        const gateApex = isoPt(cx, cy, 0, 10.1, 16.5);
+        // 主堡正面（左前向陽面）宏偉拱形城門
+        const gateL = isoPt(cx, cy, -4.2, 12.1, 7);
+        const gateR = isoPt(cx, cy,  4.2, 12.1, 7);
+        const gateTL = isoPt(cx, cy, -4.2, 12.1, 17);
+        const gateTR = isoPt(cx, cy,  4.2, 12.1, 17);
+        const gateApex = isoPt(cx, cy, 0, 12.1, 20.5);
         fillPoly(g, [gateL, gateTL, gateApex, gateTR, gateR], "#3b1d0a", "#94a3b8", 1.1);
 
-        // 主堡小箭孔窗（右前陰影面）
-        const win1 = isoPt(cx, cy, 10.1, -2, 16);
-        const win2 = isoPt(cx, cy, 10.1,  3, 16);
+        // 主堡雙層皇家箭孔窗（左右前牆）
+        const wL1 = isoPt(cx, cy, -4, 12.1, 31);
+        const wL2 = isoPt(cx, cy,  4, 12.1, 31);
+        const wR1 = isoPt(cx, cy, 12.1, -3, 21);
+        const wR2 = isoPt(cx, cy, 12.1,  3, 21);
+        const wR3 = isoPt(cx, cy, 12.1, -3, 33);
+        const wR4 = isoPt(cx, cy, 12.1,  3, 33);
         g.fillStyle = "#1e293b";
-        g.fillRect(win1.x - 1, win1.y - 3, 2, 5);
-        g.fillRect(win2.x - 1, win2.y - 3, 2, 5);
+        g.fillRect(wL1.x - 1.2, wL1.y - 3.5, 2.4, 6.5);
+        g.fillRect(wL2.x - 1.2, wL2.y - 3.5, 2.4, 6.5);
+        g.fillRect(wR1.x - 1.1, wR1.y - 3, 2.2, 5.5);
+        g.fillRect(wR2.x - 1.1, wR2.y - 3, 2.2, 5.5);
+        g.fillRect(wR3.x - 1.1, wR3.y - 3, 2.2, 5.5);
+        g.fillRect(wR4.x - 1.1, wR4.y - 3, 2.2, 5.5);
 
-        // 5. 前角低矮衛塔 (S: +13, +13，不遮擋主堡城門)
-        const tS = isoPt(cx, cy, 13, 13, 5);
-        isoBox(g, tS.x, tS.y, 8.5, 8.5, 11, "#ffffff", "#e2e8f0", "#94a3b8", 0);
-        isoPyramid(g, tS.x, tS.y, 10.5, 10.5, 11, 7.5, col, colDark);
+        // 5. 前角衛塔 (S: +15, +15，略低不遮主堡大門)
+        const tS = isoPt(cx, cy, 15, 15, 7);
+        isoBox(g, tS.x, tS.y, 9.5, 9.5, 18, "#ffffff", "#e2e8f0", "#94a3b8", 0);
+        isoPyramid(g, tS.x, tS.y, 11.5, 11.5, 18, 10, col, colDark);
 
-        // 6. 中央王國色高聳尖塔屋頂
-        isoPyramid(g, cx, cy, 23, 23, 28, 19, col, colDark);
+        // 6. 外挑冠冕雉堞平台 (wx: 28, wy: 28, h: 6, baseZ: 45 -> top 51)
+        isoBox(g, cx, cy, 28, 28, 6, "#ffffff", "#e2e8f0", "#94a3b8", 45);
 
-        // 7. 金色尖飾球與皇家燕尾旗
-        const spireTop = isoPt(cx, cy, 0, 0, 47);
+        // 7. 王國色高聳皇家尖塔屋頂 (baseZ: 51, h: 22 -> apex 73)
+        isoPyramid(g, cx, cy, 27, 27, 51, 22, col, colDark);
+
+        // 8. 金色尖飾球與迎風皇家燕尾旗（總高 ~76px+）
+        const spireTop = isoPt(cx, cy, 0, 0, 73);
         g.strokeStyle = "#475569";
-        g.lineWidth = 1.6;
+        g.lineWidth = 1.7;
         g.beginPath();
         g.moveTo(spireTop.x, spireTop.y);
-        g.lineTo(spireTop.x, spireTop.y - 12);
+        g.lineTo(spireTop.x, spireTop.y - 14);
         g.stroke();
 
         g.fillStyle = "#facc15";
         g.beginPath();
-        g.arc(spireTop.x, spireTop.y - 1, 2.5, 0, Math.PI * 2);
+        g.arc(spireTop.x, spireTop.y - 1.5, 2.8, 0, Math.PI * 2);
         g.fill();
 
         g.fillStyle = col;
         g.beginPath();
-        g.moveTo(spireTop.x, spireTop.y - 12);
-        g.lineTo(spireTop.x + 12, spireTop.y - 9.5);
-        g.lineTo(spireTop.x + 8.5, spireTop.y - 7);
-        g.lineTo(spireTop.x + 12, spireTop.y - 4.5);
-        g.lineTo(spireTop.x, spireTop.y - 5);
+        g.moveTo(spireTop.x, spireTop.y - 14);
+        g.lineTo(spireTop.x + 14, spireTop.y - 11.2);
+        g.lineTo(spireTop.x + 9.5, spireTop.y - 8.5);
+        g.lineTo(spireTop.x + 14, spireTop.y - 5.8);
+        g.lineTo(spireTop.x, spireTop.y - 6.2);
         g.closePath();
         g.fill();
         g.strokeStyle = "#fde047";
-        g.lineWidth = 0.8;
+        g.lineWidth = 0.9;
         g.stroke();
         break;
       }
 
       case "wall": {
-        drawIsoShadow(g, cx, cy + 4, 25, 10);
+        if (!wallMask) {
+          // 獨立單格厚實石砌城牆（無相鄰牆/塔/主堡時）
+          drawIsoShadow(g, cx, cy + 4, 25, 10);
+          isoBox(g, cx, cy, 38, 14, 16, "#f8fafc", "#e2e8f0", "#94a3b8", 0);
 
-        // 厚實等距 3D 石砌城牆主體
-        isoBox(g, cx, cy, 38, 14, 15, "#f8fafc", "#e2e8f0", "#94a3b8", 0);
+          g.strokeStyle = "rgba(71, 85, 105, 0.35)";
+          g.lineWidth = 0.85;
+          for (let z = 5.5; z <= 11; z += 5.5) {
+            const p1 = isoPt(cx, cy, -19, 7.1, z);
+            const p2 = isoPt(cx, cy,  19, 7.1, z);
+            g.beginPath();
+            g.moveTo(p1.x, p1.y);
+            g.lineTo(p2.x, p2.y);
+            g.stroke();
+          }
+          for (let x = -11; x <= 11; x += 11) {
+            const a = isoPt(cx, cy, x, 7.1, 5.5);
+            const b = isoPt(cx, cy, x, 7.1, 11);
+            g.beginPath();
+            g.moveTo(a.x, a.y);
+            g.lineTo(b.x, b.y);
+            g.stroke();
+          }
 
-        // 牆身石磚層線（左前向陽面）
-        g.strokeStyle = "rgba(71, 85, 105, 0.35)";
-        g.lineWidth = 0.85;
-        for (let z = 5; z <= 10; z += 5) {
-          const p1 = isoPt(cx, cy, -19, 7.1, z);
-          const p2 = isoPt(cx, cy,  19, 7.1, z);
-          g.beginPath();
-          g.moveTo(p1.x, p1.y);
-          g.lineTo(p2.x, p2.y);
-          g.stroke();
+          const merlonXs = [-14.5, -5, 4.5, 14];
+          for (let i = 0; i < merlonXs.length; i++) {
+            const mp = isoPt(cx, cy, merlonXs[i], 3.5, 16);
+            isoBox(g, mp.x, mp.y, 6.2, 5.5, 5, "#ffffff", "#e2e8f0", "#94a3b8", 0);
+          }
+          break;
         }
-        // 垂直石縫
-        for (let x = -11; x <= 11; x += 11) {
-          const a = isoPt(cx, cy, x, 7.1, 5);
-          const b = isoPt(cx, cy, x, 7.1, 10);
+
+        // 自動連接連續 3D 城牆段（wallMask 0..63，由後往前繪製）
+        drawIsoShadow(g, cx, cy + 4, 22, 11);
+        const s = (App.CONFIG && App.CONFIG.HEX_SIZE) || 44;
+        const reach = s * 0.88;
+        const myScale = 0.78;
+        const wallW = 9;
+        const wallH = 16;
+
+        const drawWallArm = (d) => {
+          const ang = (Math.PI / 180) * (60 * d);
+          const ex = cx + Math.cos(ang) * reach;
+          const ey = cy + Math.sin(ang) * reach * myScale;
+          const dx = ex - cx;
+          const dy = ey - cy;
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = (-dy / len) * (wallW * 0.5);
+          const ny = (dx / len) * (wallW * 0.5);
+
+          const b0L = { x: cx + nx, y: cy + ny };
+          const b0R = { x: cx - nx, y: cy - ny };
+          const b1R = { x: ex - nx, y: ey - ny };
+          const b1L = { x: ex + nx, y: ey + ny };
+
+          const t0L = { x: b0L.x, y: b0L.y - wallH };
+          const t0R = { x: b0R.x, y: b0R.y - wallH };
+          const t1R = { x: b1R.x, y: b1R.y - wallH };
+          const t1L = { x: b1L.x, y: b1L.y - wallH };
+
+          // 選擇面向鏡頭（外法線 y >= 0）的垂直石牆立面
+          let fB0, fB1, fT1, fT0, faceNx;
+          if (ny >= 0) {
+            fB0 = b0L; fB1 = b1L; fT1 = t1L; fT0 = t0L;
+            faceNx = nx;
+          } else {
+            fB0 = b0R; fB1 = b1R; fT1 = t1R; fT0 = t0R;
+            faceNx = -nx;
+          }
+          const sideCol = faceNx > 0.6 ? "#94a3b8" : "#cbd5e1";
+
+          // 若牆段朝下延伸，補繪端面避免接縫缺口
+          if (dy > 2) {
+            fillPoly(g, [t1L, t1R, b1R, b1L], "#94a3b8", "rgba(15, 23, 42, 0.16)", 0.7);
+          }
+
+          // 垂直石牆立面
+          fillPoly(g, [fT0, fT1, fB1, fB0], sideCol, "rgba(15, 23, 42, 0.22)", 0.8);
+
+          // 石牆磚縫中線
+          g.strokeStyle = "rgba(71, 85, 105, 0.32)";
+          g.lineWidth = 0.75;
           g.beginPath();
-          g.moveTo(a.x, a.y);
-          g.lineTo(b.x, b.y);
+          g.moveTo(fB0.x, fB0.y - wallH * 0.5);
+          g.lineTo(fB1.x, fB1.y - wallH * 0.5);
           g.stroke();
+
+          // 頂部走道面
+          fillPoly(g, [t0L, t1L, t1R, t0R], "#f8fafc", "rgba(15, 23, 42, 0.18)", 0.8);
+
+          // 兩座潔白立體垛口齒（沿走道中後段均勻排列）
+          const mFracs = [0.42, 0.78];
+          const ux = dx / len;
+          const uy = dy / len;
+          const ml = 2.6;
+          const mw = wallW * 0.34;
+          const mh = 4.2;
+          const pnx = (-dy / len) * mw;
+          const pny = (dx / len) * mw;
+          for (let i = 0; i < mFracs.length; i++) {
+            const mx = cx + dx * mFracs[i];
+            const my = cy + dy * mFracs[i] - wallH;
+            const mb1 = { x: mx - ux * ml + pnx, y: my - uy * ml + pny };
+            const mb2 = { x: mx + ux * ml + pnx, y: my + uy * ml + pny };
+            const mb3 = { x: mx + ux * ml - pnx, y: my + uy * ml - pny };
+            const mb4 = { x: mx - ux * ml - pnx, y: my - uy * ml - pny };
+            const mt1 = { x: mb1.x, y: mb1.y - mh };
+            const mt2 = { x: mb2.x, y: mb2.y - mh };
+            const mt3 = { x: mb3.x, y: mb3.y - mh };
+            const mt4 = { x: mb4.x, y: mb4.y - mh };
+            if (ny >= 0) {
+              fillPoly(g, [mt1, mt2, mb2, mb1], sideCol, "rgba(15, 23, 42, 0.18)", 0.65);
+            } else {
+              fillPoly(g, [mt4, mt3, mb3, mb4], sideCol, "rgba(15, 23, 42, 0.18)", 0.65);
+            }
+            fillPoly(g, [mt1, mt2, mt3, mt4], "#ffffff", "rgba(15, 23, 42, 0.16)", 0.65);
+          }
+        };
+
+        // 1. 先繪製上方延伸牆段 (d = 4, 5, 3)
+        const upperDirs = [4, 5, 3];
+        for (let i = 0; i < upperDirs.length; i++) {
+          const d = upperDirs[i];
+          if (wallMask & (1 << d)) drawWallArm(d);
         }
 
-        // 4 座立體 3D 城垛方塊（由後往前繪製）
-        const merlonXs = [-14.5, -5, 4.5, 14];
-        for (let i = 0; i < merlonXs.length; i++) {
-          const mp = isoPt(cx, cy, merlonXs[i], 3.5, 15);
-          isoBox(g, mp.x, mp.y, 6.2, 5.5, 4.8, "#ffffff", "#e2e8f0", "#94a3b8", 0);
+        // 2. 中央轉角棱堡墩台 (h: 17 + 頂部垛齒 -> 總高 ~22px)
+        isoBox(g, cx, cy, 18, 18, 17, "#f8fafc", "#e2e8f0", "#94a3b8", 0);
+        const hubMerlons = [[-5.5, -5.5], [5.5, -5.5], [-5.5, 5.5], [5.5, 5.5]];
+        for (let i = 0; i < hubMerlons.length; i++) {
+          const hp = isoPt(cx, cy, hubMerlons[i][0], hubMerlons[i][1], 17);
+          isoBox(g, hp.x, hp.y, 4.6, 4.6, 4.2, "#ffffff", "#e2e8f0", "#94a3b8", 0);
+        }
+
+        // 3. 後繪製下方延伸牆段 (d = 0, 2, 1)
+        const lowerDirs = [0, 2, 1];
+        for (let i = 0; i < lowerDirs.length; i++) {
+          const d = lowerDirs[i];
+          if (wallMask & (1 << d)) drawWallArm(d);
         }
         break;
       }
 
       case "tower": {
-        drawIsoShadow(g, cx, cy + 4, 18, 9);
+        // 修長高聳箭塔堡壘（明顯高出城牆，總高 ~60px）
+        drawIsoShadow(g, cx, cy + 4, 17, 8.5);
 
-        // 石造基座
-        isoBox(g, cx, cy, 20, 20, 4, "#e2e8f0", "#cbd5e1", "#94a3b8", 0);
+        // 狹長石造基座 (wx: 18, wy: 18, h: 4)
+        isoBox(g, cx, cy, 18, 18, 4, "#e2e8f0", "#cbd5e1", "#94a3b8", 0);
 
-        // 修長高聳白石塔身
-        isoBox(g, cx, cy, 14, 14, 24, "#f8fafc", "#f1f5f9", "#cbd5e1", 4);
+        // 高聳修長白石塔身 (wx: 14, wy: 14, h: 34, baseZ: 4 -> top 38)
+        isoBox(g, cx, cy, 14, 14, 34, "#f8fafc", "#f1f5f9", "#cbd5e1", 4);
 
-        // 雙面深色射擊箭孔
-        const sL = isoPt(cx, cy, 0, 7.2, 17);
-        const sR = isoPt(cx, cy, 7.2, 0, 17);
+        // 雙層深色射擊箭孔
+        const sL1 = isoPt(cx, cy, 0, 7.2, 16);
+        const sR1 = isoPt(cx, cy, 7.2, 0, 16);
+        const sL2 = isoPt(cx, cy, 0, 7.2, 28);
+        const sR2 = isoPt(cx, cy, 7.2, 0, 28);
         g.fillStyle = "#0f172a";
-        g.fillRect(sL.x - 1.2, sL.y - 3.5, 2.4, 7);
-        g.fillRect(sR.x - 1.2, sR.y - 3.5, 2.4, 7);
+        g.fillRect(sL1.x - 1.2, sL1.y - 3.5, 2.4, 7);
+        g.fillRect(sR1.x - 1.2, sR1.y - 3.5, 2.4, 7);
+        g.fillRect(sL2.x - 1.2, sL2.y - 3.5, 2.4, 7);
+        g.fillRect(sR2.x - 1.2, sR2.y - 3.5, 2.4, 7);
 
-        // 外挑寬大 3D 雉堞平台
-        isoBox(g, cx, cy, 19.5, 19.5, 6, "#ffffff", "#e2e8f0", "#94a3b8", 28);
+        // 外挑寬大 3D 雉堞平台 (wx: 19, wy: 19, h: 7, baseZ: 38 -> top 45)
+        isoBox(g, cx, cy, 19, 19, 7, "#ffffff", "#e2e8f0", "#94a3b8", 38);
 
-        // 錐形王國色尖頂
-        isoPyramid(g, cx, cy, 21, 21, 34, 17, col, colDark);
+        // 高聳王國色錐形尖頂 (baseZ: 45, h: 16 -> apex 61)
+        isoPyramid(g, cx, cy, 21, 21, 45, 16, col, colDark);
 
-        // 塔頂小旗
-        const top = isoPt(cx, cy, 0, 0, 51);
+        // 塔頂王國戰旗
+        const top = isoPt(cx, cy, 0, 0, 61);
         g.strokeStyle = "#475569";
         g.lineWidth = 1.4;
         g.beginPath();
         g.moveTo(top.x, top.y);
-        g.lineTo(top.x, top.y - 8);
+        g.lineTo(top.x, top.y - 9);
         g.stroke();
         g.fillStyle = col;
         g.beginPath();
-        g.moveTo(top.x, top.y - 8);
-        g.lineTo(top.x + 8, top.y - 5.8);
-        g.lineTo(top.x, top.y - 3.5);
+        g.moveTo(top.x, top.y - 9);
+        g.lineTo(top.x + 8.5, top.y - 6.5);
+        g.lineTo(top.x, top.y - 4);
         g.closePath();
         g.fill();
         break;
       }
 
       case "house": {
-        drawIsoShadow(g, cx, cy + 4, 24, 12);
+        // 溫馨低矮民宅（~17px，襯托主堡與箭塔的雄偉高度差）
+        drawIsoShadow(g, cx, cy + 4, 22, 11);
 
         const drawIsoCottage = (ox, oy, wx, wy, h, roofH, roofFront, roofSlope, withChimney) => {
           const base = isoPt(cx, cy, ox, oy, 0);
           // 暖白灰泥牆身
           isoBox(g, base.x, base.y, wx, wy, h, "#fef9ee", "#fef3dc", "#dfd1b8", 0);
 
-          // 3D 磚砌煙囪（若啟用，置於屋頂前段）
+          // 3D 磚砌煙囪
           if (withChimney) {
             const ch = isoPt(base.x, base.y, -wx * 0.2, -wy * 0.15, h + roofH * 0.45);
-            isoBox(g, ch.x, ch.y, 3.6, 3.6, 7.5, "#b91c1c", "#9a3412", "#7c2d12", 0);
+            isoBox(g, ch.x, ch.y, 3.2, 3.2, 6, "#b91c1c", "#9a3412", "#7c2d12", 0);
           }
 
           // 3D 雙坡陶瓦斜屋頂
-          isoGableRoof(g, base.x, base.y, wx + 2.4, wy + 2.4, h, roofH, roofFront, roofSlope);
+          isoGableRoof(g, base.x, base.y, wx + 2.2, wy + 2.2, h, roofH, roofFront, roofSlope);
 
           // 暖黃發光小窗（左前向陽牆）
           const win = isoPt(base.x, base.y, -wx * 0.12, wy * 0.51, h * 0.52);
           g.fillStyle = "#fde047";
-          g.fillRect(win.x - 2, win.y - 2, 3.6, 3.6);
+          g.fillRect(win.x - 1.8, win.y - 1.8, 3.2, 3.2);
           g.strokeStyle = "#92400e";
           g.lineWidth = 0.7;
-          g.strokeRect(win.x - 2, win.y - 2, 3.6, 3.6);
+          g.strokeRect(win.x - 1.8, win.y - 1.8, 3.2, 3.2);
 
           // 深木小門（右前山牆下）
           const door = isoPt(base.x, base.y, wx * 0.51, 0, 0);
           g.fillStyle = "#78350f";
-          g.fillRect(door.x - 1.8, door.y - 5.2, 3.4, 5.2);
+          g.fillRect(door.x - 1.6, door.y - 4.4, 3.0, 4.4);
         };
 
-        // 兩棟錯落溫馨 3D 鄉村小屋（先畫後棟再畫前棟）
-        drawIsoCottage(-8, -7, 14, 12, 10, 7.5, "#c2410c", "#fb923c", false);
-        drawIsoCottage(7, 6, 16, 13, 11.5, 8.5, "#b91c1c", "#f97316", true);
+        // 兩棟錯落溫馨低矮 3D 鄉村小屋（h: 8~9 + 屋頂 6.5~7 -> 總高 ~17px）
+        drawIsoCottage(-7.5, -6.5, 13, 11, 8, 6.5, "#c2410c", "#fb923c", false);
+        drawIsoCottage(6.5, 5.5, 14.5, 12, 9, 7, "#b91c1c", "#f97316", true);
         break;
       }
 
       case "farm": {
+        // 中等高度農田與風車塔（~36px）
         drawIsoShadow(g, cx, cy + 4, 25, 12);
 
         // 1. 金黃等距梯田農地底座
@@ -1248,18 +1409,18 @@ window.HexRealm = window.HexRealm || {};
         isoBox(g, h1.x, h1.y, 6, 5, 4.5, "#fef08a", "#facc15", "#ca8a04", 0);
         isoBox(g, h2.x, h2.y, 5.5, 4.5, 4, "#fef08a", "#eab308", "#a16207", 0);
 
-        // 3. 右後方 3D 白牆紅頂風車塔
+        // 3. 右後方 3D 白牆紅頂風車塔 (h: 24 + roof 10 -> 總高 ~36px)
         const wm = isoPt(cx, cy, 9, -7, 0);
-        isoBox(g, wm.x, wm.y, 13, 13, 21, "#ffffff", "#f1f5f9", "#cbd5e1", 0);
-        isoPyramid(g, wm.x, wm.y, 15, 15, 21, 9.5, "#ef4444", "#b91c1c");
+        isoBox(g, wm.x, wm.y, 13, 13, 24, "#ffffff", "#f1f5f9", "#cbd5e1", 0);
+        isoPyramid(g, wm.x, wm.y, 15, 15, 24, 10, "#ef4444", "#b91c1c");
 
         // 風車木門
         const wDoor = isoPt(wm.x, wm.y, 0, 6.6, 0);
         g.fillStyle = "#78350f";
         g.fillRect(wDoor.x - 1.8, wDoor.y - 5, 3.6, 5);
 
-        // 4 片木格風車帆葉（固定於左前向陽面，銳利清晰）
-        const hub = isoPt(wm.x, wm.y, 0, 7.2, 16.5);
+        // 4 片木格風車帆葉
+        const hub = isoPt(wm.x, wm.y, 0, 7.2, 19);
         g.save();
         g.translate(hub.x, hub.y);
         g.rotate(0.38);
@@ -1286,22 +1447,23 @@ window.HexRealm = window.HexRealm || {};
       }
 
       case "mine": {
+        // 中等高度岩山金礦（~32px）
         drawIsoShadow(g, cx, cy + 4, 25, 12);
 
-        // 1. 多層階梯狀 3D 岩山（後高前低）
+        // 1. 多層階梯狀 3D 岩山（總高 ~32px）
         const peakB = isoPt(cx, cy, -5, -7, 0);
-        isoBox(g, peakB.x, peakB.y, 20, 18, 13, "#94a3b8", "#7c8ca1", "#475569", 0);
-        isoPyramid(g, peakB.x, peakB.y, 21, 19, 13, 14, "#cbd5e1", "#64748b");
+        isoBox(g, peakB.x, peakB.y, 20, 18, 15, "#94a3b8", "#7c8ca1", "#475569", 0);
+        isoPyramid(g, peakB.x, peakB.y, 21, 19, 15, 15, "#cbd5e1", "#64748b");
 
         const ledgeR = isoPt(cx, cy, 9, -4, 0);
-        isoBox(g, ledgeR.x, ledgeR.y, 13, 13, 9, "#cbd5e1", "#94a3b8", "#475569", 0);
-        isoPyramid(g, ledgeR.x, ledgeR.y, 13, 13, 9, 9, "#94a3b8", "#334155");
+        isoBox(g, ledgeR.x, ledgeR.y, 13, 13, 10, "#cbd5e1", "#94a3b8", "#475569", 0);
+        isoPyramid(g, ledgeR.x, ledgeR.y, 13, 13, 10, 10, "#94a3b8", "#334155");
 
         // 2. 深色木構坑道入口（嵌於主岩壁左前面）
         const pBL = isoPt(peakB.x, peakB.y, -4.5, 9.2, 0);
         const pBR = isoPt(peakB.x, peakB.y,  4.5, 9.2, 0);
-        const pTL = isoPt(peakB.x, peakB.y, -4.5, 9.2, 9.5);
-        const pTR = isoPt(peakB.x, peakB.y,  4.5, 9.2, 9.5);
+        const pTL = isoPt(peakB.x, peakB.y, -4.5, 9.2, 10);
+        const pTR = isoPt(peakB.x, peakB.y,  4.5, 9.2, 10);
         fillPoly(g, [pBL, pTL, pTR, pBR], "#0f172a");
         g.strokeStyle = "#92400e";
         g.lineWidth = 2.2;
@@ -1314,7 +1476,7 @@ window.HexRealm = window.HexRealm || {};
         g.stroke();
 
         // 3. 岩壁鑲嵌閃耀 3D 金晶簇
-        const cr = isoPt(cx, cy, 8, 2, 7);
+        const cr = isoPt(cx, cy, 8, 2, 8);
         isoPyramid(g, cr.x, cr.y, 7, 7, 0, 10, "#fef08a", "#d97706");
         isoPyramid(g, cr.x + 5, cr.y + 2, 5, 5, 0, 7, "#fde047", "#b45309");
         drawSparkleStarOn(g, cr.x, cr.y - 10, 2.8);
@@ -1332,37 +1494,38 @@ window.HexRealm = window.HexRealm || {};
       }
 
       case "barracks": {
+        // 中低高度條紋戰帳兵營（h: 14 + 帳頂 12 -> 總高 ~26px）
         drawIsoShadow(g, cx, cy + 4, 24, 12);
 
-        // 1. 3D 條紋戰地主帳基底
-        isoBox(g, cx - 2, cy, 24, 20, 11, "#ffffff", "#f8fafc", "#cbd5e1", 0);
+        // 1. 3D 條紋戰地主帳基底 (h: 14)
+        isoBox(g, cx - 2, cy, 24, 20, 14, "#ffffff", "#f8fafc", "#cbd5e1", 0);
 
         // 左前牆王國色直條紋
         const st1 = isoPt(cx - 2, cy, -9, 10.1, 0);
         const st2 = isoPt(cx - 2, cy, -5, 10.1, 0);
-        const st3 = isoPt(cx - 2, cy, -5, 10.1, 11);
-        const st4 = isoPt(cx - 2, cy, -9, 10.1, 11);
+        const st3 = isoPt(cx - 2, cy, -5, 10.1, 14);
+        const st4 = isoPt(cx - 2, cy, -9, 10.1, 14);
         fillPoly(g, [st1, st2, st3, st4], col);
 
         const st5 = isoPt(cx - 2, cy, 5, 10.1, 0);
         const st6 = isoPt(cx - 2, cy, 9, 10.1, 0);
-        const st7 = isoPt(cx - 2, cy, 9, 10.1, 11);
-        const st8 = isoPt(cx - 2, cy, 5, 10.1, 11);
+        const st7 = isoPt(cx - 2, cy, 9, 10.1, 14);
+        const st8 = isoPt(cx - 2, cy, 5, 10.1, 14);
         fillPoly(g, [st5, st6, st7, st8], col);
 
         // 深色三角帳門入口
         const dL = isoPt(cx - 2, cy, -3.5, 10.2, 0);
         const dR = isoPt(cx - 2, cy,  3.5, 10.2, 0);
-        const dT = isoPt(cx - 2, cy,  0,   10.2, 9.5);
+        const dT = isoPt(cx - 2, cy,  0,   10.2, 11);
         fillPoly(g, [dL, dT, dR], "#1e293b");
 
-        // 2. 高聳王國色 3D 尖頂帳篷屋頂
-        isoPyramid(g, cx - 2, cy, 27, 23, 11, 16, col, colDark);
+        // 2. 王國色 3D 尖頂帳篷屋頂 (baseZ: 14, h: 12 -> apex 26)
+        isoPyramid(g, cx - 2, cy, 27, 23, 14, 12, col, colDark);
 
         // 帳頂白條紋裝飾
-        const apex = isoPt(cx - 2, cy, 0, 0, 27);
-        const mL1 = isoPt(cx - 2, cy, -5, 11.5, 11);
-        const mL2 = isoPt(cx - 2, cy,  1, 11.5, 11);
+        const apex = isoPt(cx - 2, cy, 0, 0, 26);
+        const mL1 = isoPt(cx - 2, cy, -5, 11.5, 14);
+        const mL2 = isoPt(cx - 2, cy,  1, 11.5, 14);
         fillPoly(g, [apex, mL1, mL2], "rgba(255, 255, 255, 0.78)");
 
         // 帳頂戰旗
@@ -1370,13 +1533,13 @@ window.HexRealm = window.HexRealm || {};
         g.lineWidth = 1.4;
         g.beginPath();
         g.moveTo(apex.x, apex.y);
-        g.lineTo(apex.x, apex.y - 9);
+        g.lineTo(apex.x, apex.y - 8);
         g.stroke();
         g.fillStyle = col;
         g.beginPath();
-        g.moveTo(apex.x, apex.y - 9);
-        g.lineTo(apex.x + 9, apex.y - 6.5);
-        g.lineTo(apex.x, apex.y - 4);
+        g.moveTo(apex.x, apex.y - 8);
+        g.lineTo(apex.x + 8.5, apex.y - 5.8);
+        g.lineTo(apex.x, apex.y - 3.5);
         g.closePath();
         g.fill();
 
@@ -1418,19 +1581,22 @@ window.HexRealm = window.HexRealm || {};
     drawLevelPillOn(g, cx, cy, lv);
   }
 
-  function getBuildingSprite(mode, type, bannerColor, lv) {
+  function getBuildingSprite(mode, type, bannerColor, lv, wallMask = 0) {
     const cleanLv = Math.max(1, Math.min(3, Number(lv) || 1));
     const col = bannerColor || "#2563eb";
-    const key = `${mode}_${type}_${col}_${cleanLv}`;
+    const cleanMask = type === "wall" ? (Number(wallMask) || 0) : 0;
+    const key = type === "wall"
+      ? `${mode}_wall_${col}_${cleanLv}_${cleanMask}`
+      : `${mode}_${type}_${col}_${cleanLv}`;
     let spr = buildingSpriteCache.get(key);
     if (!spr) {
       const { c, g } = createOffscreen(BLD_W, BLD_H);
       const colDark = shadeHex(col, 0.72);
       const colLight = shadeHex(col, 1.15);
       if (mode === "2d") {
-        bake2DBuilding(g, BLD_AX, BLD_AY, type, col, colDark, colLight, cleanLv);
+        bake2DBuilding(g, BLD_AX, BLD_AY, type, col, colDark, colLight, cleanLv, cleanMask);
       } else {
-        bake25DBuilding(g, BLD_AX, BLD_AY, type, col, colDark, colLight, cleanLv);
+        bake25DBuilding(g, BLD_AX, BLD_AY, type, col, colDark, colLight, cleanLv, cleanMask);
       }
       buildingSpriteCache.set(key, c);
       spr = c;
@@ -2088,9 +2254,12 @@ window.HexRealm = window.HexRealm || {};
                 (siege.tileHp && typeof siege.tileHp[key] === "number" && siege.tileHp[key] <= 0))
             );
 
+            const wallMask = (!isBroken && tileData.type === "wall")
+              ? getWallMask(ownerKingdom, q, r)
+              : 0;
             const bSpr = isBroken
               ? getBrokenSprite(mode)
-              : getBuildingSprite(mode, tileData.type, bannerCol, tileData.lv);
+              : getBuildingSprite(mode, tileData.type, bannerCol, tileData.lv, wallMask);
             ctx.drawImage(
               bSpr,
               sp.x - BLD_AX * sp.scale,
@@ -2103,7 +2272,7 @@ window.HexRealm = window.HexRealm || {};
               capitalLabels.push({
                 x: pos.x,
                 y: pos.y,
-                yOff: mode === "2d" ? -34 : -62,
+                yOff: mode === "2d" ? -34 : -84,
                 name: ownerKingdom.kingdom_name || ownerKingdom.name || "未命名王國",
                 color: bannerCol,
                 isMine,
@@ -2145,7 +2314,7 @@ window.HexRealm = window.HexRealm || {};
               busyLabels.push({
                 x: pos.x,
                 y: pos.y,
-                yOff: tileData.type === "capital" ? -80 : -32,
+                yOff: tileData.type === "capital" ? (mode === "2d" ? -48 : -102) : -32,
                 text: `⏱ ${App.formatDuration(remSec)}`
               });
             }
