@@ -1,71 +1,153 @@
 "use strict";
 
 /* ============================================================
-   js/main.js — 應用程式啟動入口與全域事件綁定
+   js/main.js — 《六角王國｜HEX REALM》應用程式啟動入口與全域事件綁定
 ============================================================ */
 (function (App) {
   const { $, esc, state, CONFIG } = App;
 
-  function init() {
-    App.initMapCanvas();
-    App.bindMapInteractions();
+  const BANNER_COLORS = App.BANNER_COLORS || [
+    "#2563eb", "#dc2626", "#7c3aed", "#d97706",
+    "#0d9488", "#db2777", "#4f46e5", "#ea580c"
+  ];
 
-    // 登入流程按鈕
-    $("#btnCheckAccount").onclick = App.handleCheckAccount;
-    $("#loginUsername").addEventListener("keydown", (e) => { if (e.key === "Enter") App.handleCheckAccount(); });
-    $("#btnBackStep1").onclick = App.showAuthStep1;
-    $("#btnSubmitAuth").onclick = App.handleSubmitAuth;
-    $("#loginPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") App.handleSubmitAuth(); });
-    $("#loginPasswordConfirm").addEventListener("keydown", (e) => { if (e.key === "Enter") App.handleSubmitAuth(); });
+  function bindClick(selector, handler) {
+    const el = $(selector);
+    if (el) el.onclick = handler;
+  }
+
+  function handleCloseModalSafe() {
+    if (state.quiz && typeof state.quiz.onClose === "function") {
+      try { state.quiz.onClose(); } catch {}
+    }
+    if (App.closeModal) App.closeModal();
+  }
+
+  function init() {
+    if (App.initMapCanvas) App.initMapCanvas();
+    if (App.bindMapInteractions) App.bindMapInteractions();
+
+    // 登入流程
+    bindClick("#btnCheckAccount", App.handleCheckAccount);
+    const uInput = $("#loginUsername");
+    if (uInput) uInput.addEventListener("keydown", (e) => { if (e.key === "Enter") App.handleCheckAccount(); });
+    bindClick("#btnBackStep1", App.showAuthStep1);
+    bindClick("#btnSubmitAuth", App.handleSubmitAuth);
+    const pInput = $("#loginPassword");
+    if (pInput) pInput.addEventListener("keydown", (e) => { if (e.key === "Enter") App.handleSubmitAuth(); });
+    const pcInput = $("#loginPasswordConfirm");
+    if (pcInput) pcInput.addEventListener("keydown", (e) => { if (e.key === "Enter") App.handleSubmitAuth(); });
 
     // 頂部導覽列
-    $("#btnQuickAddUser").onclick = () => App.openAdminPanel("add_user");
-    $("#btnQuickBulkUser").onclick = () => App.openAdminPanel("bulk_users");
-    $("#btnAdminPanel").onclick = () => App.openAdminPanel("accounts");
-    $("#btnClaimIncome").onclick = App.handleClaimIncome;
-    $("#btnGuilds").onclick = () => App.openGuildsModal("my");
-    $("#btnLeaderboard").onclick = () => App.openLeaderboardModal("class");
-    $("#btnSettings").onclick = App.openSettingsModal;
-    $("#btnGuide").onclick = App.openGuideModal;
-    $("#btnChangePwd").onclick = App.openChangeOwnPassword;
-    $("#logout").onclick = App.handleLogout;
+    bindClick("#btnQuickAddUser", () => App.openAdminPanel("add_user"));
+    bindClick("#btnQuickBulkUser", () => App.openAdminPanel("bulk_users"));
+    bindClick("#btnAdminPanel", () => App.openAdminPanel("accounts"));
+    bindClick("#btnWorldList", () => App.openWorldListModal());
+    bindClick("#btnBattleLogs", () => App.openBattleLogsModal());
+    bindClick("#btnGuilds", () => App.openGuildsModal("my"));
+    bindClick("#btnLeaderboard", () => App.openLeaderboardModal("player"));
+    bindClick("#btnGuide", () => App.openGuideModal());
+    bindClick("#btnChangePwd", App.openChangeOwnPassword);
+    bindClick("#logout", App.handleLogout);
 
-    // 右上星圖控制
-    $("#btnToggleView").onclick = () => {
-      state.viewMode = state.viewMode === "tactical" ? "class" : "tactical";
-      App.updateHUD();
-      App.renderMap();
-    };
-    $("#goHome").onclick = App.centerOnHome;
-    $("#zoomIn").onclick = () => { App.view.scale = Math.min(CONFIG.ZOOM_MAX, App.view.scale * 1.15); App.renderMap(); };
-    $("#zoomOut").onclick = () => { App.view.scale = Math.max(CONFIG.ZOOM_MIN, App.view.scale / 1.15); App.renderMap(); };
+    // 資源列與快速操作
+    bindClick("#btnClaimSync", App.handleClaimSync);
+    bindClick("#btnHomeQuiz", App.openHomeQuizModal);
+    bindClick("#btnRecruitQuick", App.openRecruitQuickModal);
 
-    // 指揮官狀態卡互動
-    $("#editPlayer").onclick = () => {
-      App.openModal("修改指揮官名稱", `<div class="field"><label>顯示名稱</label><input id="newName" maxlength="30" value="${esc(state.name)}"></div><button class="primary" id="savePlayer">儲存</button>`);
-      $("#savePlayer").onclick = async () => {
-        state.name = $("#newName").value.trim() || state.username;
+    // 攻城列操作
+    bindClick("#btnSiegeQuizBoost", App.triggerSiegeQuizBoost);
+    bindClick("#btnSiegeRetreat", () => {
+      if (state.siege && confirm("確定要立即撤軍並結算已掠奪的戰利品嗎？")) {
+        App.finishSiegeEarly(true, "retreat");
+      }
+    });
+
+    // 右上地圖控制
+    bindClick("#goHome", () => { if (App.centerOnHome) App.centerOnHome(); });
+    bindClick("#btnRefreshWorld", async () => {
+      const btn = $("#btnRefreshWorld");
+      if (btn) btn.disabled = true;
+      try {
+        await App.loadWorldKingdoms();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+    bindClick("#zoomIn", () => {
+      const zMax = CONFIG.ZOOM_MAX || 1.9;
+      App.view.zoom = Math.min(zMax, App.view.zoom * 1.15);
+      if (App.renderMap) App.renderMap();
+    });
+    bindClick("#zoomOut", () => {
+      const zMin = CONFIG.ZOOM_MIN || 0.38;
+      App.view.zoom = Math.max(zMin, App.view.zoom / 1.15);
+      if (App.renderMap) App.renderMap();
+    });
+
+    // 王國名稱與旗幟顏色編輯
+    bindClick("#editPlayer", () => {
+      const curName = state.kingdom?.kingdom_name || state.kingdom?.name || state.name || state.username;
+      App.openModal("✏️ 編輯王國名稱", `
+        <div class="field"><label>王國顯示名稱</label><input id="newKingdomName" maxlength="30" value="${esc(curName)}"></div>
+        <button type="button" class="primary" id="saveKingdomName">儲存</button>
+      `);
+      bindClick("#saveKingdomName", async () => {
+        const nextName = ($("#newKingdomName")?.value || "").trim() || state.username;
+        state.name = nextName;
+        if (state.kingdom) {
+          state.kingdom.name = nextName;
+          state.kingdom.kingdom_name = nextName;
+        }
         App.updateHUD();
-        await App.savePlayerState().catch(console.error);
+        if (App.renderMap) App.renderMap();
+        try {
+          await App.api("rename_kingdom", {
+            name: nextName,
+            kingdom_name: nextName,
+            color: state.kingdom?.banner_color || state.kingdom?.color,
+            banner_color: state.kingdom?.banner_color || state.kingdom?.color
+          });
+        } catch {}
         App.closeModal();
-      };
-    };
-    $("#playerAvatar").onclick = () => {
-      state.avatar = (state.avatar + 1) % 5;
+      });
+    });
+
+    bindClick("#kingdomBannerDot", async () => {
+      if (!state.kingdom) return;
+      const cur = state.kingdom.banner_color || state.kingdom.color || BANNER_COLORS[0];
+      const idx = BANNER_COLORS.indexOf(cur);
+      const nextColor = BANNER_COLORS[(idx + 1) % BANNER_COLORS.length];
+      state.kingdom.color = nextColor;
+      state.kingdom.banner_color = nextColor;
       App.updateHUD();
-      App.savePlayerState().catch(console.error);
-    };
+      if (App.renderMap) App.renderMap();
+      try {
+        await App.api("rename_kingdom", {
+          name: state.kingdom.kingdom_name || state.kingdom.name,
+          kingdom_name: state.kingdom.kingdom_name || state.kingdom.name,
+          color: nextColor,
+          banner_color: nextColor
+        });
+      } catch {}
+    });
 
-    // 星區戰術卡 & 彈窗關閉
-    $("#closeSectorCard").onclick = App.closeSectorCard;
-    $("#closeModal").onclick = App.closeModal;
-    $("#modal").addEventListener("click", (e) => { if (e.target === $("#modal")) App.closeModal(); });
+    // 領地卡片與彈窗關閉
+    bindClick("#closeSectorCard", App.closeTileCard);
+    bindClick("#closeModal", handleCloseModalSafe);
+    const modal = $("#modal");
+    if (modal) {
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) handleCloseModalSafe();
+      });
+    }
 
-    window.addEventListener("resize", App.resizeMap);
-    App.resizeMap();
+    if (App.resizeMap) App.resizeMap();
     App.updateHUD();
     App.tryRestoreSession();
-    setInterval(App.tickEnergyAndIncome, 10000);
+    setInterval(App.tickResources, 1000);
   }
 
   if (document.readyState === "loading") {
@@ -73,4 +155,4 @@
   } else {
     init();
   }
-})(window.StarSector);
+})(window.HexRealm);

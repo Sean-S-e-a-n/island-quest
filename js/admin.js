@@ -45,14 +45,18 @@
       adminAccountsCache = res.accounts || [];
       renderAdminAccounts();
     } catch (err) {
-      $("#adminBody").innerHTML = `<p class="info-text" style="color:#fb7185">${esc(err.message)}</p>`;
+      $("#adminBody").innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
     }
   }
 
   function renderAdminAccounts(keyword = "") {
     const kw = keyword.trim().toLowerCase();
     const filtered = adminAccountsCache.filter(
-      (a) => !kw || a.username.toLowerCase().includes(kw) || (a.display_name || "").toLowerCase().includes(kw) || (a.class_name || "").toLowerCase().includes(kw)
+      (a) =>
+        !kw ||
+        a.username.toLowerCase().includes(kw) ||
+        (a.display_name || "").toLowerCase().includes(kw) ||
+        (a.class_name || "").toLowerCase().includes(kw)
     );
 
     const rowsHtml = filtered.map((a) => {
@@ -62,14 +66,17 @@
         : `<span class="pill ok">✅ 已設密碼</span>`;
       const roleBadge = a.role === "admin"
         ? `<span class="pill admin">👑 管理員</span>`
-        : `<span class="pill student">👨‍🚀 學員</span>`;
+        : `<span class="pill student">🏰 學員</span>`;
       const statusBadge = a.is_active ? "" : ` <span class="pill off">已停用</span>`;
+      const k = App.worldKingdoms?.[a.id];
+      const territories = Number(a.territories ?? (k?.tiles ? Object.keys(k.tiles).length : 0));
+      const trophies = Number(a.trophies ?? k?.trophies ?? 0);
       return `<tr>
         <td><b>${esc(a.username)}</b>${isSelf ? " <small>(你)</small>" : ""}</td>
-        <td>${esc(a.display_name || a.username)}<br><small style="color:#94a3b8">${esc(a.class_name || "未填班級")}</small></td>
+        <td>${esc(a.display_name || a.username)}<br><small style="color:#64748b">${esc(a.class_name || "未填班級")}</small></td>
         <td>${roleBadge}${statusBadge}</td>
         <td>${pwdBadge}</td>
-        <td>⬡ ${a.territories} 區<br><small>💎 ${Number(a.coins || 0).toLocaleString()}</small></td>
+        <td>⬡ ${territories} 格<br><small style="color:#b45309">🏆 ${trophies.toLocaleString()}</small></td>
         <td>
          <div class="actions-inline">
           <button class="secondary sm-btn" data-act="setpwd" data-id="${a.id}" data-user="${esc(a.username)}">🔑 改密碼</button>
@@ -86,15 +93,15 @@
        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
         <h3 style="margin:0">使用者帳號清單（共 ${adminAccountsCache.length} 位）</h3>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-         <input id="accSearch" value="${esc(keyword)}" placeholder="搜尋帳號、姓名或班級…" style="padding:6px 10px;border:1px solid rgba(148,163,184,0.4);border-radius:8px;background:rgba(2,6,23,0.7);color:#f8fafc;width:210px">
+         <input id="accSearch" value="${esc(keyword)}" placeholder="搜尋帳號、姓名或班級…" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a;width:210px">
          <button class="primary sm-btn" id="jumpAddUser">➕ 增加使用者</button>
          <button class="secondary sm-btn" id="jumpBulkUsers">📥 批量增加</button>
         </div>
        </div>
        <div class="table-wrap" style="max-height:420px">
         <table>
-         <thead><tr><th>帳號</th><th>姓名／班級</th><th>角色</th><th>密碼狀態</th><th>戰績</th><th>操作</th></tr></thead>
-         <tbody>${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:18px">沒有符合的帳號</td></tr>`}</tbody>
+         <thead><tr><th>帳號</th><th>姓名／班級</th><th>角色</th><th>密碼狀態</th><th>王國戰績</th><th>操作</th></tr></thead>
+         <tbody>${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:18px;color:#64748b">沒有符合的帳號</td></tr>`}</tbody>
         </table>
        </div>
       </div>
@@ -148,7 +155,7 @@
         <div class="field"><label>登入帳號（3～20 碼英文、數字或底線）*</label><input id="newAccUser" placeholder="例如 80805 或 s80101" maxlength="20"></div>
         <div class="field"><label>顯示姓名</label><input id="newAccName" placeholder="例如 王小明" maxlength="30"></div>
         <div class="field"><label>所屬班級（強制班級公會）</label><input id="newAccClass" placeholder="例如 808班" maxlength="30"></div>
-        <div class="field"><label>身分角色</label><select id="newAccRole"><option value="student">👨‍🚀 學員</option><option value="admin">👑 管理員</option></select></div>
+        <div class="field"><label>身分角色</label><select id="newAccRole"><option value="student">🏰 學員</option><option value="admin">👑 管理員</option></select></div>
         <div class="field"><label>初始密碼（留空＝首次登入自設）</label><input id="newAccPwd" type="password" placeholder="留空最方便" maxlength="128"></div>
        </div>
        <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap">
@@ -163,7 +170,7 @@
     $("#btnGoListAfterAdd").onclick = () => App.openAdminPanel("accounts");
     $("#btnCreateAcc").onclick = async () => {
       const msg = $("#createAccMsg");
-      msg.style.color = "#fb7185"; msg.textContent = "";
+      msg.style.color = "#dc2626"; msg.textContent = "";
       const username = $("#newAccUser").value.trim().toLowerCase();
       if (!/^[a-z0-9_]{3,20}$/.test(username)) {
         msg.textContent = "帳號必須為 3～20 個英文、數字或底線";
@@ -180,12 +187,12 @@
         });
         const acc = res.account;
         createdThisSession.unshift(acc);
-        msg.style.color = "#4ade80";
+        msg.style.color = "#16a34a";
         msg.textContent = `✅ 已建立帳號「${acc.username}」（${acc.must_set_password ? "首次登入自設密碼" : "已設初始密碼"}）`;
         $("#newAccUser").value = ""; $("#newAccName").value = ""; $("#newAccPwd").value = "";
         $("#newAccUser").focus();
         $("#recentCreatedBox").innerHTML = `
-          <div style="font-weight:800;font-size:13px;margin-bottom:6px;color:#bae6fd">本次已建立（${createdThisSession.length} 筆）：</div>
+          <div style="font-weight:800;font-size:13px;margin-bottom:6px;color:#0f172a">本次已建立（${createdThisSession.length} 筆）：</div>
           <div class="table-wrap" style="max-height:180px">
            <table>
             <thead><tr><th>帳號</th><th>姓名</th><th>班級</th><th>角色</th><th>密碼狀態</th></tr></thead>
@@ -226,7 +233,9 @@
     if (!trimmed) return [];
     if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
       const parsed = JSON.parse(trimmed);
-      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.accounts) ? parsed.accounts : Array.isArray(parsed.users) ? parsed.users : []);
+      const arr = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed.accounts) ? parsed.accounts : Array.isArray(parsed.users) ? parsed.users : []);
       return arr.filter((x) => x && typeof x === "object").map((r) => ({
         username: String(r.username ?? r.account ?? "").trim().toLowerCase(),
         display_name: String(r.display_name ?? r.name ?? "").trim(),
@@ -267,7 +276,7 @@
        </div>
        <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <button class="secondary" id="btnGenSeq">✨ 產生清單到下方預覽</button>
-        <small style="color:#94a3b8">所有帳號預設為「首次登入自行設定密碼」。</small>
+        <small style="color:#64748b">所有帳號預設為「首次登入自行設定密碼」。</small>
        </div>
       </div>
 
@@ -319,9 +328,11 @@
             <td>${err ? `<span class="pill off">${err}</span>` : `<span class="pill ok">可建立</span>`}</td>
           </tr>`;
         }).join("");
-        const more = bulkUsersDraft.length > 100 ? `<tr><td colspan="7" style="text-align:center;color:#94a3b8">… 僅預覽前 100 筆（共 ${bulkUsersDraft.length} 筆）</td></tr>` : "";
+        const more = bulkUsersDraft.length > 100
+          ? `<tr><td colspan="7" style="text-align:center;color:#64748b">… 僅預覽前 100 筆（共 ${bulkUsersDraft.length} 筆）</td></tr>`
+          : "";
         wrap.innerHTML = `
-          <div style="font-size:13px;font-weight:800;margin-bottom:6px;color:#bae6fd">
+          <div style="font-size:13px;font-weight:800;margin-bottom:6px;color:#0f172a">
            匯入預覽：共 ${bulkUsersDraft.length} 筆（格式正確 ${validCount} 筆${badCount ? `，有誤 ${badCount} 筆` : ""}）
           </div>
           <div class="table-wrap" style="max-height:190px">
@@ -330,14 +341,19 @@
         msg.textContent = "";
       } catch (err) {
         bulkUsersDraft = []; wrap.innerHTML = "";
-        msg.style.color = "#fb7185"; msg.textContent = `解析失敗：${err.message}`;
+        msg.style.color = "#dc2626"; msg.textContent = `解析失敗：${err.message}`;
       }
     }
 
     $("#btnSampleUserCsv").onclick = () => downloadBulkUserSample("csv");
     $("#btnSampleUserJson").onclick = () => downloadBulkUserSample("json");
     $("#bulkAccText").oninput = refreshBulkPreview;
-    $("#btnBulkClear").onclick = () => { $("#bulkAccText").value = ""; $("#bulkResultBox").innerHTML = ""; $("#bulkAccMsg").textContent = ""; refreshBulkPreview(); };
+    $("#btnBulkClear").onclick = () => {
+      $("#bulkAccText").value = "";
+      $("#bulkResultBox").innerHTML = "";
+      $("#bulkAccMsg").textContent = "";
+      refreshBulkPreview();
+    };
 
     $("#btnGenSeq").onclick = () => {
       const prefix = $("#genPrefix").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
@@ -358,26 +374,26 @@
       const file = e.target.files?.[0];
       if (!file) return;
       try { $("#bulkAccText").value = await file.text(); refreshBulkPreview(); }
-      catch (err) { $("#bulkAccMsg").style.color = "#fb7185"; $("#bulkAccMsg").textContent = `讀檔失敗：${err.message}`; }
+      catch (err) { $("#bulkAccMsg").style.color = "#dc2626"; $("#bulkAccMsg").textContent = `讀檔失敗：${err.message}`; }
     };
 
     $("#btnRunBulkUsers").onclick = async () => {
       const msg = $("#bulkAccMsg"), box = $("#bulkResultBox");
       refreshBulkPreview();
-      if (!bulkUsersDraft.length) { msg.style.color = "#fb7185"; msg.textContent = "請先產生、上傳或貼上使用者清單"; return; }
+      if (!bulkUsersDraft.length) { msg.style.color = "#dc2626"; msg.textContent = "請先產生、上傳或貼上使用者清單"; return; }
       $("#btnRunBulkUsers").disabled = true;
-      msg.style.color = "#fbbf24"; msg.textContent = `正在建立 ${bulkUsersDraft.length} 筆帳號…`;
+      msg.style.color = "#d97706"; msg.textContent = `正在建立 ${bulkUsersDraft.length} 筆帳號…`;
       try {
         const res = await App.api("admin_bulk_create_accounts", { accounts: bulkUsersDraft });
-        msg.style.color = "#4ade80";
+        msg.style.color = "#16a34a";
         msg.textContent = `✅ 完成！成功建立 ${res.created_count} 筆，略過 ${res.skipped_count || 0} 筆。`;
         const skipHtml = (res.skipped && res.skipped.length)
-          ? `<div style="margin-top:8px;font-size:12px;color:#fda4af"><b>略過明細：</b><br>${res.skipped.map((s) => `• ${esc(s.username)}：${esc(s.reason)}`).join("<br>")}</div>`
+          ? `<div style="margin-top:8px;font-size:12px;color:#b91c1c"><b>略過明細：</b><br>${res.skipped.map((s) => `• ${esc(s.username)}：${esc(s.reason)}`).join("<br>")}</div>`
           : "";
         box.innerHTML = `<div class="auth-hint" style="margin-top:0"><b>批量建立結果：</b>成功建立 <b>${res.created_count}</b> 位使用者！ <button class="secondary sm-btn" id="btnViewAllAfterBulk" style="margin-left:8px">前往使用者清單</button>${skipHtml}</div>`;
         $("#btnViewAllAfterBulk").onclick = () => App.openAdminPanel("accounts");
       } catch (err) {
-        msg.style.color = "#fb7185"; msg.textContent = err.message;
+        msg.style.color = "#dc2626"; msg.textContent = err.message;
       } finally {
         $("#btnRunBulkUsers").disabled = false;
       }
@@ -392,7 +408,7 @@
       state.categories = res.categories || [];
       renderAdminQuestions();
     } catch (err) {
-      $("#adminBody").innerHTML = `<p class="info-text" style="color:#fb7185">${esc(err.message)}</p>`;
+      $("#adminBody").innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
     }
   }
 
@@ -404,14 +420,14 @@
     ];
     const blob = new Blob([JSON.stringify(sample, null, 2)], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "star_sector_questions_sample.json"; a.click();
+    const a = document.createElement("a"); a.href = url; a.download = "hex_realm_questions_sample.json"; a.click();
     URL.revokeObjectURL(url);
   }
 
   function renderAdminQuestions() {
     parsedImportData = null;
     const catOptions = [`<option value="all" ${adminQCategory === "all" ? "selected" : ""}>全部分類</option>`]
-      .concat(state.categories.map((c) => `<option value="${esc(c)}" ${adminQCategory === c ? "selected" : ""}>${esc(c)}</option>`)).join("");
+      .concat((state.categories || []).map((c) => `<option value="${esc(c)}" ${adminQCategory === c ? "selected" : ""}>${esc(c)}</option>`)).join("");
 
     const letters = "ABCDEF";
     const listHtml = adminQuestionsCache.map((q) => `
@@ -420,10 +436,10 @@
         <div><span class="pill student">${esc(q.category)}</span> <span class="pill ok">${esc(q.difficulty)}</span> <b>#${q.id} ${esc(q.question)}</b></div>
         <button class="danger sm-btn" data-delq="${q.id}">刪除</button>
        </div>
-       <div style="font-size:12px;color:#cbd5e1">
-        ${(q.options || []).map((opt, idx) => `<span style="margin-right:10px;${idx === q.correct_index ? "color:#4ade80;font-weight:900" : ""}">${letters[idx] || idx}. ${esc(opt)}${idx === q.correct_index ? " ✓" : ""}</span>`).join("")}
+       <div style="font-size:12px;color:#334155">
+        ${(q.options || []).map((opt, idx) => `<span style="margin-right:10px;${idx === q.correct_index ? "color:#15803d;font-weight:900" : ""}">${letters[idx] || idx}. ${esc(opt)}${idx === q.correct_index ? " ✓" : ""}</span>`).join("")}
        </div>
-       ${q.explanation ? `<div style="font-size:12px;color:#94a3b8">解析：${esc(q.explanation)}</div>` : ""}
+       ${q.explanation ? `<div style="font-size:12px;color:#64748b">解析：${esc(q.explanation)}</div>` : ""}
       </div>
     `).join("");
 
@@ -452,12 +468,12 @@
        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <h3 style="margin:0">資料庫題庫列表（目前顯示 ${adminQuestionsCache.length} 題）</h3>
         <div style="display:flex;gap:8px;align-items:center">
-         <select id="adminQFilter" style="padding:6px 10px;border:1px solid rgba(148,163,184,0.4);border-radius:8px;background:rgba(2,6,23,0.7);color:#f8fafc">${catOptions}</select>
+         <select id="adminQFilter" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a">${catOptions}</select>
          <button class="danger sm-btn" id="btnClearQ">清空此分類</button>
         </div>
        </div>
        <div class="table-wrap" style="max-height:300px">
-        ${listHtml || `<p class="info-text" style="text-align:center;padding:18px">目前沒有題目，請使用上方 JSON 工具匯入題庫。</p>`}
+        ${listHtml || `<p class="info-text" style="text-align:center;padding:18px;color:#64748b">目前沒有題目，請使用上方 JSON 工具匯入題庫。</p>`}
        </div>
       </div>
     `;
@@ -472,10 +488,14 @@
         const text = await file.text();
         $("#jsonPasteInput").value = text;
         parsedImportData = JSON.parse(text);
-        const count = Array.isArray(parsedImportData) ? parsedImportData.length : Array.isArray(parsedImportData?.questions) ? parsedImportData.questions.length : Object.values(parsedImportData || {}).flat().length;
-        st.style.color = "#4ade80"; st.textContent = `✅ 已讀取「${file.name}」（約 ${count} 題），點「開始匯入題庫」寫入。`;
+        const count = Array.isArray(parsedImportData)
+          ? parsedImportData.length
+          : Array.isArray(parsedImportData?.questions)
+            ? parsedImportData.questions.length
+            : Object.values(parsedImportData || {}).flat().length;
+        st.style.color = "#16a34a"; st.textContent = `✅ 已讀取「${file.name}」（約 ${count} 題），點「開始匯入題庫」寫入。`;
       } catch (err) {
-        parsedImportData = null; st.style.color = "#fb7185"; st.textContent = `JSON 解析失敗：${err.message}`;
+        parsedImportData = null; st.style.color = "#dc2626"; st.textContent = `JSON 解析失敗：${err.message}`;
       }
     };
     $("#btnRunImport").onclick = async () => {
@@ -485,16 +505,21 @@
       const rawText = $("#jsonPasteInput").value.trim();
       if (!data && rawText) {
         try { data = JSON.parse(rawText); }
-        catch (err) { st.style.color = "#fb7185"; st.textContent = `JSON 格式錯誤：${err.message}`; return; }
+        catch (err) { st.style.color = "#dc2626"; st.textContent = `JSON 格式錯誤：${err.message}`; return; }
       }
-      if (!data) { st.style.color = "#fb7185"; st.textContent = "請先選擇 JSON 檔案或貼上內容"; return; }
-      st.style.color = "#fbbf24"; st.textContent = "匯入中…"; $("#btnRunImport").disabled = true;
+      if (!data) { st.style.color = "#dc2626"; st.textContent = "請先選擇 JSON 檔案或貼上內容"; return; }
+      st.style.color = "#d97706"; st.textContent = "匯入中…"; $("#btnRunImport").disabled = true;
       try {
-        const res = await App.api("admin_import_questions", { questions: data, mode, default_category: $("#importDefaultCat").value.trim() || "自訂題庫" });
+        const res = await App.api("admin_import_questions", {
+          questions: data,
+          mode,
+          default_category: $("#importDefaultCat").value.trim() || "自訂題庫"
+        });
         alert(`匯入完成！成功匯入 ${res.imported_count} 題${res.skipped_count ? `，略過 ${res.skipped_count} 題` : ""}。`);
-        adminQCategory = "all"; await loadAdminQuestions();
+        adminQCategory = "all";
+        await loadAdminQuestions();
       } catch (err) {
-        st.style.color = "#fb7185"; st.textContent = err.message;
+        st.style.color = "#dc2626"; st.textContent = err.message;
       } finally {
         $("#btnRunImport").disabled = false;
       }
@@ -600,7 +625,7 @@
       `;
       $("#btnRefreshQuota").onclick = loadAdminQuota;
     } catch (err) {
-      $("#adminBody").innerHTML = `<p class="info-text" style="color:#fb7185">${esc(err.message)}</p>`;
+      $("#adminBody").innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
     }
   }
-})(window.StarSector);
+})(window.HexRealm);

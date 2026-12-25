@@ -2,114 +2,252 @@
 
 /* ============================================================
    js/config.js — 全域命名空間、Supabase 設定、平衡數值、API 封裝
+   《六角王國｜HEX REALM》
 ============================================================ */
-window.StarSector = window.StarSector || {};
+window.HexRealm = window.HexRealm || {};
 
 (function (App) {
   App.SUPABASE_URL = "https://apkxmtgrvjumecrqsnbz.supabase.co";
   App.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Z-GVnUtVw7PDXxCIC0FnJw_SOthEHI_";
   App.API_URL = `${App.SUPABASE_URL}/functions/v1/game-auth`;
   App.SUPABASE_USAGE_URL = "https://supabase.com/dashboard/org/rydzbfydsuznrmyrbnzz/usage";
-  App.SESSION_STORAGE_KEY = "star_sector_session_v1";
-  App.WORLD_ID = "main";
+  App.SESSION_STORAGE_KEY = "hex_realm_session_v1";
 
-  App.CONFIG = {
-    WORLD_SIZE: 90,
-    WORLD_SEED: 20261219,
-    MAX_ONLINE: 200,
-    BASE_MAX_ENERGY: 200,
-    CORE_ENERGY_BONUS: 15,
-    MAX_CORE_ENERGY_BONUS: 90,
-    START_ENERGY: 200,
-    START_COINS: 600,
-    ENERGY_COST: { expand: 10, attack: 14, train: 8 },
-    ENERGY_REGEN_PER_MIN: 2,
-    CORRECT_COINS: { expand: 35, attack: 45, train: 20 },
-    ENEMY_START_HP: 2,
-    HEX_SIZE: 40,
-    ZOOM_MIN: 0.42,
-    ZOOM_MAX: 1.85,
-    QUESTIONS_PER_ACTION: { expand: 2, attack: 3, train: 1 },
-    QUESTIONS_PER_DIFFICULTY: {
-      easy: { expand: 1, attack: 2, train: 1 },
-      normal: { expand: 2, attack: 3, train: 1 },
-      hard: { expand: 3, attack: 5, train: 2 }
-    },
-    EXTRA_QUESTION_PER_ENEMY_HP: 1,
-    EXTRA_QUESTION_PER_DEFENSE_LEVEL: 1,
-    MAX_JAMMER_EXTRA_QUESTIONS: 2,
-    MAX_QUESTIONS_PER_ACTION: 8,
-    MIN_CORRECT_RATE: 0.6,
-    CHARGE_ENERGY_ON_ABANDON: false,
-    MAX_CUSTOM_GUILDS: 3,
-    GUILD_CREATE_COST: 200,
-    BUILDINGS: {
-      extractor: {
-        name: "晶礦採集站",
-        icon: "💎",
-        cost: 300,
-        rateNormal: 25,
-        rateCrystal: 40,
-        maxHours: 24,
-        desc: "每小時產 25 信用點（晶礦星帶 40/時），24h 滿倉；HP 鎖定為 1（脆皮高價值）"
-      },
-      turret: {
-        name: "軌道脈衝砲",
-        icon: "☄️",
-        cost: 450,
-        range: 2,
-        desc: "射程 2 格，每日削弱敵方星區 -1 HP（最低留 1 血、每日限一次、不傷盟友）"
-      },
-      jammer: {
-        name: "認知干擾塔",
-        icon: "📡",
-        cost: 400,
-        range: 1,
-        desc: "涵蓋自身與周圍 1 格，敵人攻擊時多答 +1 題（最多疊加 +2 題封頂）"
-      }
-    },
-    TERRAINS: {
-      habitable: { name: "宜居星區", icon: "🌌", bonus: "標準星區，可自由改造設施" },
-      asteroid: { name: "隕石防禦帶", icon: "☄️", bonus: "天然護盾：佔領時初始防禦 +1、HP +1" },
-      crystal: { name: "晶礦星帶", icon: "💎", bonus: "建造晶礦採集站產量 +60%（40 信用點/時）" },
-      core: { name: "恆星能源核", icon: "🌟", bonus: "每佔領 1 格提升能量上限 +15（最多 +90）" }
-    }
-  };
-
-  // 其他指揮官／班級高對比星際霓虹配色盤（避開己方翠綠與叛軍磚紅）
-  App.NEON_PALETTES = [
-    { fill: "#173766", border: "#38bdf8", glow: "rgba(56,189,248,0.45)", badge: "#0284c7" }, // 電光藍
-    { fill: "#381f66", border: "#a78bfa", glow: "rgba(167,139,250,0.45)", badge: "#7c3aed" }, // 星雲紫
-    { fill: "#573910", border: "#fbbf24", glow: "rgba(251,191,36,0.45)", badge: "#d97706" }, // 恆星金
-    { fill: "#591c47", border: "#f472b6", glow: "rgba(244,114,182,0.45)", badge: "#db2777" }, // 超新星粉
-    { fill: "#12494d", border: "#2dd4bf", glow: "rgba(45,212,191,0.45)", badge: "#0d9488" }, // 離子青
-    { fill: "#282e6e", border: "#818cf8", glow: "rgba(129,140,248,0.45)", badge: "#4f46e5" }, // 深空靛
-    { fill: "#5c2b14", border: "#fb923c", glow: "rgba(251,146,60,0.45)", badge: "#ea580c" }, // 烈焰橘
-    { fill: "#4b1f5c", border: "#e879f9", glow: "rgba(232,121,249,0.45)", badge: "#c026d3" }  // 量子洋紅
+  App.EDGE_DIRS = [
+    [1, 0],
+    [0, 1],
+    [-1, 1],
+    [-1, 0],
+    [0, -1],
+    [1, -1]
   ];
 
-  App.EDGE_DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+  App.BANNER_COLORS = [
+    "#2563eb",
+    "#dc2626",
+    "#7c3aed",
+    "#d97706",
+    "#0d9488",
+    "#db2777",
+    "#4f46e5",
+    "#ea580c"
+  ];
 
+  App.CONFIG = {
+    WORLD_RADIUS: 36,
+    HEX_SIZE: 44,
+    ZOOM_MIN: 0.38,
+    ZOOM_MAX: 1.9,
+    MAX_ONLINE: 200,
+    MAX_CUSTOM_GUILDS: 3,
+    GUILD_CREATE_COST: 200,
+    RECRUIT_FOOD: 12,
+    RECRUIT_GOLD: 8
+  };
+
+  App.FACILITIES = {
+    capital: {
+      name: "首都主堡",
+      icon: "👑",
+      maxLv: 3,
+      hp: [0, 220, 340, 480],
+      upgGold: [0, 0, 300, 600],
+      upgFood: [0, 0, 150, 300],
+      desc: "王國核心，提升人口上限，敵軍攻陷此處即判勝"
+    },
+    house: {
+      name: "民宅",
+      icon: "🏠",
+      maxLv: 3,
+      hp: [0, 90, 140, 200],
+      gold: 80,
+      food: 40,
+      desc: "每級提升人口上限 +15"
+    },
+    farm: {
+      name: "農田",
+      icon: "🌾",
+      maxLv: 3,
+      hp: [0, 85, 130, 180],
+      gold: 70,
+      food: 0,
+      desc: "每小時產糧食 +30/級（沃土麥田 +45/級）"
+    },
+    mine: {
+      name: "金礦",
+      icon: "⛏️",
+      maxLv: 3,
+      hp: [0, 95, 145, 210],
+      gold: 40,
+      food: 70,
+      desc: "每小時產金幣 +25/級（金礦脈 +40/級）"
+    },
+    barracks: {
+      name: "兵營",
+      icon: "⚔️",
+      maxLv: 3,
+      hp: [0, 110, 170, 240],
+      gold: 100,
+      food: 60,
+      desc: "每小時自動訓練 +6 士兵/級，並支援一鍵徵兵"
+    },
+    wall: {
+      name: "城牆",
+      icon: "🧱",
+      maxLv: 3,
+      hp: [0, 150, 250, 380],
+      gold: 60,
+      food: 20,
+      desc: "堅固白石防線，阻擋敵軍推進"
+    },
+    tower: {
+      name: "箭塔堡壘",
+      icon: "🏰",
+      maxLv: 3,
+      hp: [0, 120, 200, 300],
+      gold: 130,
+      food: 40,
+      range: 2,
+      dmg: [0, 3, 5, 7],
+      desc: "射程 2 格，敵軍攻城時自動反擊消耗其士兵"
+    }
+  };
+
+  App.TERRAINS = {
+    grass: { name: "翠綠草原", icon: "🌿", bonus: "適合自由建造各類王國設施" },
+    forest: { name: "蒼翠森林", icon: "🌲", bonus: "優美林地，可開發建設" },
+    wheat: { name: "沃土麥田", icon: "🌾", bonus: "建造農田產量提升至 +45 糧食/時/級" },
+    gold_vein: { name: "金礦脈", icon: "✨", bonus: "建造金礦產量提升至 +40 金幣/時/級" },
+    water: { name: "蔚藍海域", icon: "🌊", bonus: "天然水域屏障，無法佔領或建設" }
+  };
+
+  /* -------------------- 基礎工具函式 -------------------- */
   App.$ = (s) => document.querySelector(s);
+
   App.esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (m) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
     }[m]));
 
-  App.hashString = function (str) {
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 16777619);
+  App.tileKey = (q, r) => `${q}_${r}`;
+
+  App.parseTileKey = (key) => {
+    const parts = String(key).split("_");
+    return { q: Number(parts[0]), r: Number(parts[1]) };
+  };
+
+  App.hexDistance = (q1, r1, q2, r2) =>
+    Math.max(
+      Math.abs(q1 - q2),
+      Math.abs(r1 - r2),
+      Math.abs((q1 + r1) - (q2 + r2))
+    );
+
+  // 與後端完全一致的 32-bit 確定性雜湊
+  App.hash32 = (q, r, seed = 20261225) => {
+    let x = (Math.imul(q | 0, 374761393) + Math.imul(r | 0, 668265263) + seed) | 0;
+    x = Math.imul(x ^ (x >>> 13), 1274126177);
+    return (x ^ (x >>> 16)) >>> 0;
+  };
+
+  App.getTerrain = (q, r) => {
+    const dist = App.hexDistance(q, r, 0, 0);
+    if (dist > App.CONFIG.WORLD_RADIUS) return "water";
+    if (dist > 3 && App.hash32(q, r) % 37 === 0) return "water";
+    const m = App.hash32(q, r) % 20;
+    return m < 3 ? "wheat" : m < 5 ? "gold_vein" : m < 8 ? "forest" : "grass";
+  };
+
+  App.getUpgradeCost = (type, nextLv) => {
+    const f = App.FACILITIES[type];
+    if (!f) return { gold: 0, food: 0 };
+    if (type === "capital") {
+      return {
+        gold: f.upgGold[nextLv] || 0,
+        food: f.upgFood[nextLv] || 0
+      };
     }
-    return h >>> 0;
+    const mult = nextLv === 2 ? 1.8 : 3.2;
+    return {
+      gold: Math.round((f.gold || 0) * mult),
+      food: Math.round((f.food || 0) * mult)
+    };
   };
 
-  App.hexDistance = function (q1, r1, q2, r2) {
-    return Math.max(Math.abs(q1 - q2), Math.abs(r1 - r2), Math.abs((q1 + r1) - (q2 + r2)));
+  App.getExpandCost = (tileCount, discounted = false) => {
+    const extra = Math.max(0, (tileCount || 0) - 7);
+    const g = 50 + extra * 15;
+    const f = 30 + extra * 10;
+    if (discounted) {
+      return { gold: Math.floor(g * 0.5), food: Math.floor(f * 0.5) };
+    }
+    return { gold: g, food: f };
   };
 
-  // 全域共用狀態
+  App.computeKingdomStats = (kingdom) => {
+    const tiles = (kingdom && kingdom.tiles) ? kingdom.tiles : {};
+    const keys = Object.keys(tiles);
+    const tileCount = keys.length;
+
+    let popCap = 20;
+    let foodCap = 400 + tileCount * 40;
+    let goldCap = 400 + tileCount * 40;
+    let foodRate = 0;
+    let goldRate = 0;
+    let soldierRate = 0;
+    let hasBarracks = false;
+
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const t = tiles[k];
+      if (!t || !t.type) continue;
+      const lv = Math.max(1, Number(t.lv) || 1);
+      const { q, r } = App.parseTileKey(k);
+      const terrain = t.terrain || App.getTerrain(q, r);
+
+      switch (t.type) {
+        case "capital":
+          popCap += lv * 20;
+          foodCap += lv * 300;
+          goldCap += lv * 300;
+          foodRate += 10 * lv;
+          goldRate += 10 * lv;
+          break;
+        case "house":
+          popCap += lv * 15;
+          break;
+        case "farm":
+          foodRate += lv * (terrain === "wheat" ? 45 : 30);
+          break;
+        case "mine":
+          goldRate += lv * (terrain === "gold_vein" ? 40 : 25);
+          break;
+        case "barracks":
+          soldierRate += lv * 6;
+          hasBarracks = true;
+          break;
+        default:
+          break;
+      }
+    }
+
+    return {
+      tileCount,
+      popCap,
+      foodCap,
+      goldCap,
+      foodRate,
+      goldRate,
+      soldierRate,
+      hasBarracks
+    };
+  };
+
+  /* -------------------- 全域共用狀態 -------------------- */
   App.state = {
     token: localStorage.getItem(App.SESSION_STORAGE_KEY) || "",
     playerId: null,
@@ -117,20 +255,15 @@ window.StarSector = window.StarSector || {};
     name: "",
     className: "",
     role: "student",
-    avatar: 0,
-    energy: App.CONFIG.START_ENERGY,
-    maxEnergy: App.CONFIG.BASE_MAX_ENERGY,
-    coins: App.CONFIG.START_COINS,
-    territories: 0,
-    correctStreak: 0,
-    homeTile: null,
-    category: "all",
+    kingdom: null,
     categories: [],
-    viewMode: "tactical", // "tactical" | "class"
+    category: "all",
     selected: null,
     hovered: null,
     quiz: null,
     onlineCount: 0,
+    unreadBattles: 0,
+    siege: null,
     guilds: {
       my_guilds: [],
       ally_ids: [],
@@ -140,24 +273,46 @@ window.StarSector = window.StarSector || {};
     }
   };
 
-  App.remoteTiles = {};
-  App.remotePlayers = {};
+  App.worldKingdoms = {};
+  App.tileOwnerIndex = {};
   App.supabaseClient = null;
   App.realtimeChannel = null;
   App.presenceChannel = null;
 
+  App.rebuildTileIndex = function () {
+    const idx = {};
+    const kingdoms = App.worldKingdoms || {};
+    for (const accId in kingdoms) {
+      if (!Object.prototype.hasOwnProperty.call(kingdoms, accId)) continue;
+      const k = kingdoms[accId];
+      if (!k || !k.tiles) continue;
+      const ownerId = k.account_id || accId;
+      for (const tk in k.tiles) {
+        if (Object.prototype.hasOwnProperty.call(k.tiles, tk)) {
+          idx[tk] = ownerId;
+        }
+      }
+    }
+    App.tileOwnerIndex = idx;
+    return idx;
+  };
+
+  /* -------------------- API 與 UI 共用封裝 -------------------- */
   App.api = async function (action, payload = {}) {
     const headers = {
       "Content-Type": "application/json",
       "apikey": App.SUPABASE_PUBLISHABLE_KEY
     };
-    if (App.state.token) headers["x-game-session"] = App.state.token;
+    if (App.state.token) {
+      headers["x-game-session"] = App.state.token;
+    }
 
     const res = await fetch(App.API_URL, {
       method: "POST",
       headers,
       body: JSON.stringify({ action, ...payload })
     });
+
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error(data.error || `請求失敗 (${res.status})`);
@@ -172,23 +327,23 @@ window.StarSector = window.StarSector || {};
   App.setConnection = function (text, online = false) {
     const el = App.$("#networkStatus");
     if (!el) return;
-    App.$("#connectionText").textContent = text;
-    el.classList.toggle("online", online);
+    const txt = App.$("#connectionText");
+    if (txt) txt.textContent = text;
+    el.classList.toggle("online", !!online);
   };
 
   App.openModal = function (title, body, wide = false) {
-    App.$("#modalDialog").classList.toggle("wide", wide);
-    App.$("#modalContent").innerHTML = `<h2>${title}</h2>${body}`;
-    App.$("#modal").classList.add("show");
+    const dialog = App.$("#modalDialog");
+    const content = App.$("#modalContent");
+    const modal = App.$("#modal");
+    if (dialog) dialog.classList.toggle("wide", !!wide);
+    if (content) content.innerHTML = `<h2>${title}</h2>${body}`;
+    if (modal) modal.classList.add("show");
   };
 
   App.closeModal = function () {
-    const z = App.state.quiz;
-    if (z && !z.energyCharged && App.CONFIG.CHARGE_ENERGY_ON_ABANDON) {
-      App.state.energy = Math.max(0, App.state.energy - z.cost);
-      if (App.updateHUD) App.updateHUD();
-    }
-    App.$("#modal").classList.remove("show");
+    const modal = App.$("#modal");
+    if (modal) modal.classList.remove("show");
     App.state.quiz = null;
   };
 
@@ -200,4 +355,4 @@ window.StarSector = window.StarSector || {};
   App.allyGuildNames = function (ownerId) {
     return (App.state.guilds.ally_guild_map || {})[ownerId] || [];
   };
-})(window.StarSector);
+})(window.HexRealm);
