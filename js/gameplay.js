@@ -246,8 +246,8 @@
       countdownEl.textContent = App.formatDuration(remSec);
       const spBtn = $("#actSpeedupTile");
       if (spBtn && remSec > 0) {
-        const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
-        spBtn.textContent = `⚡ 答題加速完工（需 ${qNeed} 題 · 每題省 3 分）`;
+        const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 60)));
+        spBtn.textContent = `⚡ 答題加速完工（需 ${qNeed} 題 · 每題省 1 分）`;
       }
     }
 
@@ -379,14 +379,14 @@
       `;
 
       if (remSec > 0) {
-        const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
+        const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 60)));
         bodyHtml += `
           <div class="busy-box">
             <div class="busy-row">
               <span class="busy-label">${esc(getBusyActionLabel(tile))}</span>
               <b id="tileCountdown" class="busy-timer" data-tile-key="${esc(tk)}">${App.formatDuration(remSec)}</b>
             </div>
-            <button type="button" class="primary busy-cta" id="actSpeedupTile">⚡ 答題加速完工（需 ${qNeed} 題 · 每題省 3 分）</button>
+            <button type="button" class="primary busy-cta" id="actSpeedupTile">⚡ 答題加速完工（需 ${qNeed} 題 · 每題省 1 分）</button>
           </div>
         `;
       } else if (type === "empty") {
@@ -409,7 +409,7 @@
           const upCost = App.getUpgradeCost(type, nextLv);
           const durSec = App.getUpgradeDurationSec(type, nextLv);
           const durMin = Math.round(durSec / 60);
-          const qEst = Math.max(1, Math.ceil(durSec / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
+          const qEst = Math.max(1, Math.ceil(durSec / (CONFIG.QUIZ_SPEEDUP_SEC || 60)));
           const statRows = App.getFacilityStatRows(type, lv, terrain);
           const diffRowsHtml = statRows.map((row) => {
             const unitSuffix = row.unit ? ` ${esc(row.unit)}` : "";
@@ -568,7 +568,7 @@
         App.openTileCard(q, r);
         return;
       }
-      const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
+      const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 60)));
       const fetchCount = Math.min(5, qNeed);
       App.openModal("⚡ 答題加速完工", `<div class="quiz-clean"><p class="info-text">正在準備加速題目…</p></div>`);
       state.quiz = session;
@@ -591,7 +591,7 @@
     function renderQuestion() {
       const liveTile = getLiveTile();
       const remSec = App.getTileBusyRemaining(liveTile);
-      const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
+      const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 60)));
       const item = session.questions[session.index];
       session.answered = false;
 
@@ -607,7 +607,7 @@
             <span id="spRemMeta">剩餘 <b>${App.formatDuration(remSec)}</b> · 需 <b>${qNeed}</b> 題</span>
           </div>
           <div style="font-size:13px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-weight:600">
-            每答對 1 題立即縮短 <b>3 分鐘</b> 施工時間（答錯零懲罰）
+            每答對 1 題立即縮短 <b>1 分鐘</b> 施工時間（答錯零懲罰）
           </div>
           <div class="quiz-question">${esc(item.question)}</div>
           <div class="quiz-options">${optsHtml}</div>
@@ -694,10 +694,10 @@
                   App.openTileCard(q, r);
                 }, 1100);
               } else {
-                const newQNeed = Math.max(1, Math.ceil(newRem / (CONFIG.QUIZ_SPEEDUP_SEC || 180)));
+                const newQNeed = Math.max(1, Math.ceil(newRem / (CONFIG.QUIZ_SPEEDUP_SEC || 60)));
                 const metaEl = $("#spRemMeta");
                 if (metaEl) metaEl.innerHTML = `剩餘 <b>${App.formatDuration(newRem)}</b> · 需 <b>${newQNeed}</b> 題`;
-                fb.textContent = `⚡ 加速成功！剩餘時間 -3 分鐘（目前剩餘 ${App.formatDuration(newRem)}）`;
+                fb.textContent = `⚡ 加速成功！剩餘時間 -1 分鐘（目前剩餘 ${App.formatDuration(newRem)}）`;
                 App.openTileCard(q, r);
                 if (nextBtn) nextBtn.style.display = "inline-flex";
               }
@@ -855,7 +855,7 @@
     }
     runActionQuiz(
       `📚 答題建造 ${fCfg.icon}${fCfg.name}`,
-      `答對 1 題開工建造（🌾${needFood} 🪙${needGold} · ⏱️2分）`,
+      `答對 1 題開工建造（🌾${needFood} 🪙${needGold} · ⏱️${Math.round((CONFIG.BUILD_TIME_SEC || 300) / 60)}分）`,
       1,
       async () => {
         const res = await App.api("build_facility", { q, r, tile_key: App.tileKey(q, r), type });
@@ -2226,11 +2226,14 @@
     const triggerPostClose = () => {
       if (afterCloseRan) return;
       afterCloseRan = true;
+      if (autoOnEnter && App.maybeShowOnboarding && App.maybeShowOnboarding(180)) {
+        return;
+      }
       if (autoOnEnter && App.checkOfflineAttackAlert && Array.isArray(state.recentAttacks) && state.recentAttacks.length > 0) {
         const attacks = state.recentAttacks;
         setTimeout(() => {
           if (App.checkOfflineAttackAlert) App.checkOfflineAttackAlert(attacks);
-        }, 120);
+        }, 140);
       }
     };
 
@@ -2290,15 +2293,139 @@
     }
   };
 
-  /* -------------------- 遊戲指南 (openGuideModal) -------------------- */
+  /* -------------------- 新手互動遊戲介紹 (openOnboardingGuide / openGuideModal) -------------------- */
+  function onboardingStorageKey() {
+    return `hex_realm_seen_guide_v1_${state.playerId || "guest"}`;
+  }
+
+  App.maybeShowOnboarding = function (delayMs = 480) {
+    if (!state.playerId) return false;
+    try {
+      if (localStorage.getItem(onboardingStorageKey()) === "1") return false;
+    } catch {
+      return false;
+    }
+    setTimeout(() => {
+      App.openOnboardingGuide(true);
+    }, delayMs);
+    return true;
+  };
+
+  App.openOnboardingGuide = function (isFirstTime = false) {
+    const steps = [
+      {
+        badge: "STEP 1 / 4",
+        hero: "👑",
+        title: "歡迎來到《六角王國》",
+        items: [
+          ["🗺️", "專屬王國起點", "你在 19,441 格共享大地圖上擁有自己的 7 格起始王國，自由向外擴張版圖。"],
+          ["📐", "2D / 2.5D 自由視角", "拖曳移動、滾輪縮放，右上角可切換 2D 平面或左右拖曳調整 2.5D 傾斜透視。"],
+          ["📊", "五大核心資源", "👥 人口上限、🌾 糧食、🪙 金幣、⚔️ 士兵、🏆 國家獎盃皆於頂部即時顯示。"]
+        ]
+      },
+      {
+        badge: "STEP 2 / 4",
+        hero: "🌱",
+        title: "擴張領土 × 蓋堡壘 × 答題加速",
+        items: [
+          ["📚", "答題審批開工", "點相鄰無主地擴張（答對 1 題）、建造設施（1 題）、升級 Lv.2/Lv.3（2～3 題），答錯不扣資源。"],
+          ["🧱", "6 大設施與連續城牆", "民宅加人口、農田產糧、金礦產金、兵營增徵兵、城牆擋路（相鄰自動連成一體！）、箭塔防禦射擊。"],
+          ["⚡", "答題省 1 分鐘", "開工後進入施工倒數（越高級等越久）；不想等就點「⚡ 答題加速完工」，每答對 1 題立刻縮短 1 分鐘！"]
+        ]
+      },
+      {
+        badge: "STEP 3 / 4",
+        hero: "⚔️",
+        title: "兵營出征 × 破盾滅國搶地",
+        items: [
+          ["🚶", "自家兵營真實行軍", "點「🌍 世界」或敵國出兵，小兵會從自家兵營實際走過去！有圍牆必先拆牆、經過箭塔會被射擊、遇敵守軍會當場交鋒。"],
+          ["🛡️", "30% 知識護盾破盾", "敵方建築剩 30% 血量會開護盾，點「⚡ 答題衝鋒」答對立刻破盾重擊並空降增援！"],
+          ["🚩", "真實拆家與滅國搶地", "打爆建築不會自動修復還會搶走最多 2 格；攻陷敵國首都直接滅國，並兼併對方半數核心領土！"]
+        ]
+      },
+      {
+        badge: "STEP 4 / 4",
+        hero: "🤝",
+        title: "雙軌公會 × 聯軍聯防 × 班級作業",
+        items: [
+          ["🏫", "雙軌公會外交", "系統綁定「班級公會」參與全班爭霸；最多可再加入 3 個「自訂公會」（同公會為盟友 🤝 禁打）。"],
+          ["🛡️", "全員同意聯軍＆聯防", "公會全員同意可簽「共同防守條約（遭襲盟友自動派兵協防）」或發起「⚔️ 聯軍總攻」！"],
+          ["📝", "完成班級作業領大獎", "點頂部「📝 作業」寫老師指派的題目，達標立刻領取豐厚糧食、金幣與士兵獎勵！"]
+        ]
+      }
+    ];
+
+    let cur = 0;
+
+    function finishGuide() {
+      try { localStorage.setItem(onboardingStorageKey(), "1"); } catch {}
+      App.closeModal();
+      if (isFirstTime && App.checkOfflineAttackAlert && Array.isArray(state.recentAttacks) && state.recentAttacks.length > 0) {
+        const attacks = state.recentAttacks;
+        setTimeout(() => {
+          if (App.checkOfflineAttackAlert) App.checkOfflineAttackAlert(attacks);
+        }, 180);
+      }
+    }
+
+    function renderStep() {
+      const s = steps[cur];
+      const dotsHtml = steps.map((_, i) =>
+        `<button type="button" class="ob-dot ${i === cur ? "active" : ""}" data-ob-step="${i}" aria-label="第 ${i + 1} 步"></button>`
+      ).join("");
+      const itemsHtml = s.items.map(([ico, head, desc]) => `
+        <li class="ob-item">
+          <span class="ob-ico">${ico}</span>
+          <div><b>${esc(head)}</b><p>${esc(desc)}</p></div>
+        </li>
+      `).join("");
+
+      const isLast = cur === steps.length - 1;
+      App.openModal(
+        isFirstTime ? "📖 新手領主入門指南" : "📖 六角王國玩法教學",
+        `
+          <div class="ob-wrap">
+            <div class="ob-hero-row">
+              <div class="ob-hero-icon">${s.hero}</div>
+              <div>
+                <span class="pill student">${s.badge}</span>
+                <h3 class="ob-title">${esc(s.title)}</h3>
+              </div>
+            </div>
+            <ul class="ob-list">${itemsHtml}</ul>
+            <div class="ob-footer">
+              <button type="button" class="secondary sm-btn" id="obPrev" ${cur === 0 ? "disabled" : ""}>← 上一步</button>
+              <div class="ob-dots">${dotsHtml}</div>
+              <button type="button" class="primary sm-btn" id="obNext">${isLast ? (isFirstTime ? "🚀 開始建國！" : "✅ 完成複習") : "下一步 →"}</button>
+            </div>
+            <div class="ob-tip">隨時可點擊頂部「<b>📖 教學</b>」重新複習本指南</div>
+          </div>
+        `
+      );
+
+      const prevBtn = $("#obPrev");
+      if (prevBtn) prevBtn.onclick = () => { if (cur > 0) { cur--; App.sfx?.click?.(); renderStep(); } };
+      const nextBtn = $("#obNext");
+      if (nextBtn) {
+        nextBtn.onclick = () => {
+          App.sfx?.click?.();
+          if (cur < steps.length - 1) { cur++; renderStep(); }
+          else finishGuide();
+        };
+      }
+      document.querySelectorAll("[data-ob-step]").forEach((dot) => {
+        dot.onclick = () => {
+          cur = Number(dot.dataset.obStep) || 0;
+          App.sfx?.click?.();
+          renderStep();
+        };
+      });
+    }
+
+    renderStep();
+  };
+
   App.openGuideModal = function () {
-    App.openModal("❔ 領主速覽", `
-      <ul class="guide-list">
-        <li><span>⏱️</span><div><b>建設與答題加速</b>：擴張、建造與升級會啟動施工倒數；答對 1 題立即縮短 <b>3 分鐘</b>（答錯零懲罰）。</div></li>
-        <li><span>⚔️</span><div><b>答題徵兵</b>：每答對 1 題 +3 兵、+45 糧、+40 金；升級<b>兵營</b>可累加 +3 兵/題。</div></li>
-        <li><span>🛡️</span><div><b>破盾攻城</b>：建築剩 30% 血啟動護盾，點<b>「⚡ 答題衝鋒」</b>破盾並空降增援。</div></li>
-        <li><span>🤝</span><div><b>盟友護盾</b>：同自訂公會互不侵犯；戰敗後將獲得和平護盾保護。</div></li>
-      </ul>
-    `);
+    App.openOnboardingGuide(false);
   };
 })(window.HexRealm);

@@ -43,11 +43,11 @@ window.HexRealm = window.HexRealm || {};
     GUILD_CREATE_COST: 200,
     RECRUIT_FOOD: 12,
     RECRUIT_GOLD: 8,
-    QUIZ_SPEEDUP_SEC: 180,
-    BUILD_TIME_SEC: 120,
-    EXPAND_TIME_SEC: 180,
-    UPGRADE_TIME_SEC: { 2: 360, 3: 720 },
-    CAPITAL_UPGRADE_TIME_SEC: { 2: 540, 3: 900 }
+    QUIZ_SPEEDUP_SEC: 60,
+    BUILD_TIME_SEC: 300,
+    EXPAND_TIME_SEC: 480,
+    UPGRADE_TIME_SEC: { 2: 1200, 3: 3600 },
+    CAPITAL_UPGRADE_TIME_SEC: { 2: 1800, 3: 5400 }
   };
 
   App.FACILITIES = {
@@ -56,8 +56,8 @@ window.HexRealm = window.HexRealm || {};
       icon: "👑",
       maxLv: 3,
       hp: [0, 220, 340, 480],
-      upgGold: [0, 0, 300, 600],
-      upgFood: [0, 0, 150, 300],
+      upgGold: [0, 0, 450, 1200],
+      upgFood: [0, 0, 250, 700],
       desc: "王國核心，提升人口上限，敵軍攻陷此處即判勝"
     },
     house: {
@@ -294,7 +294,7 @@ window.HexRealm = window.HexRealm || {};
         food: f.upgFood[nextLv] || 0
       };
     }
-    const mult = nextLv === 2 ? 1.8 : 3.2;
+    const mult = nextLv === 2 ? 2.8 : 6.5;
     return {
       gold: Math.round((f.gold || 0) * mult),
       food: Math.round((f.food || 0) * mult)

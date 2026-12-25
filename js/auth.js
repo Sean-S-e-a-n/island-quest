@@ -50,12 +50,14 @@
     if (App.openAnnouncementsModal && state.announcements.length > 0) {
       setTimeout(() => {
         if (App.openAnnouncementsModal) App.openAnnouncementsModal(true);
-      }, 450);
+      }, 420);
+    } else if (App.maybeShowOnboarding && App.maybeShowOnboarding()) {
+      // 新手導覽已自動排程顯示
     } else if (App.checkOfflineAttackAlert && state.recentAttacks.length > 0) {
       const attacks = state.recentAttacks;
       setTimeout(() => {
         if (App.checkOfflineAttackAlert) App.checkOfflineAttackAlert(attacks);
-      }, 600);
+      }, 550);
     }
   };
 

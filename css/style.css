@@ -2244,3 +2244,103 @@ button:active:not(:disabled) {
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
+
+/* -------------------- 新手互動遊戲介紹 (.ob-*) -------------------- */
+.ob-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ob-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+}
+.ob-hero-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(16, 185, 129, 0.14));
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  flex-shrink: 0;
+}
+.ob-title {
+  margin: 4px 0 0 !important;
+  font-size: 1.08rem !important;
+  font-weight: 800;
+  color: #0f172a;
+}
+.ob-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ob-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+}
+.ob-ico {
+  font-size: 1.25rem;
+  line-height: 1.2;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.ob-item b {
+  display: block;
+  font-size: 0.9rem;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+.ob-item p {
+  margin: 0 !important;
+  font-size: 0.83rem;
+  color: #475569;
+  line-height: 1.5;
+}
+.ob-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+.ob-dots {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ob-dot {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  background: rgba(148, 163, 184, 0.55);
+  cursor: pointer;
+  transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+}
+.ob-dot.active {
+  width: 24px;
+  background: #2563eb;
+}
+.ob-tip {
+  text-align: center;
+  font-size: 0.76rem;
+  color: #64748b;
+}
