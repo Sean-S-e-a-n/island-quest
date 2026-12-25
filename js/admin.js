@@ -12,6 +12,7 @@
   let adminQCategory = "all";
   let parsedImportData = null;
   let bulkUsersDraft = [];
+  let adminAnnouncementsCache = [];
 
   function normalizeRole(raw) {
     const s = String(raw ?? "student").trim().toLowerCase();
@@ -31,6 +32,7 @@
         <button class="tab-btn ${tab === "questions" ? "active" : ""}" id="tabQuestions">📚 題庫管理（JSON）</button>
         <button class="tab-btn ${tab === "quota" ? "active" : ""}" id="tabQuota">📊 系統額度</button>
         <button class="tab-btn ${tab === "stats" ? "active" : ""}" id="tabStats">📈 錯題統計</button>
+        <button class="tab-btn ${tab === "announcements" ? "active" : ""}" id="tabAnnouncements">📢 公告管理</button>
        </div>
        <div id="adminBody"><p class="info-text">載入資料中…</p></div>`,
       true
@@ -41,12 +43,14 @@
     $("#tabQuestions").onclick = () => App.openAdminPanel("questions");
     $("#tabQuota").onclick = () => App.openAdminPanel("quota");
     $("#tabStats").onclick = () => App.openAdminPanel("stats");
+    $("#tabAnnouncements").onclick = () => App.openAdminPanel("announcements");
 
     if (tab === "accounts") loadAdminAccounts();
     else if (tab === "add_user") renderAdminAddUser();
     else if (tab === "bulk_users") renderAdminBulkUsers();
     else if (tab === "questions") loadAdminQuestions("#adminBody");
     else if (tab === "stats") loadQuizStats("#adminBody");
+    else if (tab === "announcements") loadAdminAnnouncements();
     else loadAdminQuota();
   };
 
@@ -834,6 +838,213 @@
     } catch (err) {
       container.innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
     }
+  }
+
+  /* -------------------- 6.5. 📢 公告管理（Markdown） -------------------- */
+  async function loadAdminAnnouncements(editItem = null) {
+    const container = $("#adminBody");
+    if (!container) return;
+    container.innerHTML = `<p class="info-text">載入系統公告中…</p>`;
+    try {
+      const res = await App.api("admin_list_announcements");
+      adminAnnouncementsCache = Array.isArray(res.announcements) ? res.announcements : [];
+      state.announcements = adminAnnouncementsCache.filter((a) => a.is_active !== false);
+      renderAdminAnnouncements(editItem);
+    } catch (err) {
+      container.innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
+    }
+  }
+
+  function renderAdminAnnouncements(editItem = null) {
+    const container = $("#adminBody");
+    if (!container) return;
+    const isEditing = Boolean(editItem && editItem.id);
+    const titleVal = isEditing ? (editItem.title || "") : "";
+    const contentVal = isEditing ? (editItem.content_md || "") : "";
+    const pinnedChecked = isEditing ? Boolean(editItem.is_pinned) : false;
+    const activeChecked = isEditing ? Boolean(editItem.is_active) : true;
+
+    const listHtml = adminAnnouncementsCache.map((a) => {
+      const dateStr = a.updated_at || a.created_at
+        ? new Date(a.updated_at || a.created_at).toLocaleString("zh-TW", {
+            year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+          })
+        : "";
+      const plainSnippet = String(a.content_md || "").replace(/\s+/g, " ").trim();
+      const snippet = plainSnippet.length > 90 ? `${plainSnippet.slice(0, 90)}…` : plainSnippet;
+      const isActive = a.is_active !== false;
+      return `
+        <div class="announce-card ${a.is_pinned ? "pinned" : ""}" style="margin-bottom:10px;padding:12px 14px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+            <div style="flex:1;min-width:220px">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                ${a.is_pinned ? `<span class="pill warn">📌 置頂</span>` : ""}
+                <span class="pill ${isActive ? "ok" : "off"}">${isActive ? "✅ 顯示中" : "隱藏"}</span>
+                <b style="font-size:15px">${esc(a.title)}</b>
+                ${dateStr ? `<span class="announce-date">${esc(dateStr)}</span>` : ""}
+              </div>
+              <p style="margin:6px 0 0;font-size:12.5px;color:#475569;line-height:1.5">${esc(snippet || "（無內文）")}</p>
+            </div>
+            <div class="actions-inline">
+              <button type="button" class="secondary sm-btn" data-ann-edit="${esc(a.id)}">✏️ 編輯</button>
+              <button type="button" class="secondary sm-btn" data-ann-toggle="${esc(a.id)}">${isActive ? "🙈 隱藏" : "👁️ 顯示"}</button>
+              <button type="button" class="danger sm-btn" data-ann-del="${esc(a.id)}">🗑️ 刪除</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.innerHTML = `
+      <div class="admin-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">${isEditing ? "✏️ 編輯 Markdown 公告" : "📢 建立 Markdown 公告"}</h3>
+          <button type="button" class="secondary sm-btn" id="btnAnnPreview">👁️ 即時預覽</button>
+        </div>
+
+        <div class="field" style="margin-bottom:10px">
+          <label for="annTitle">公告標題（最多 80 字）*</label>
+          <input id="annTitle" maxlength="80" placeholder="例如：本週期中考加分活動開跑！" value="${esc(titleVal)}">
+        </div>
+
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer">
+            <input id="annPinned" type="checkbox" ${pinnedChecked ? "checked" : ""} style="width:16px;height:16px">
+            📌 置頂
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer">
+            <input id="annActive" type="checkbox" ${activeChecked ? "checked" : ""} style="width:16px;height:16px">
+            👁️ 啟用顯示（學生進入必看）
+          </label>
+        </div>
+
+        <div class="field" style="margin-bottom:10px">
+          <label for="annContentMd">公告內文（支援 Markdown）*</label>
+          <textarea id="annContentMd" rows="6" placeholder="# 標題 / **粗體** / - 清單 / [連結](https://...)">${esc(contentVal)}</textarea>
+        </div>
+
+        <div id="annPreviewBox" class="announce-card" style="display:none;background:#f8fafc;margin-bottom:10px">
+          <div style="font-size:12px;font-weight:800;color:#64748b;margin-bottom:8px">👁️ Markdown 即時預覽</div>
+          <div id="annPreviewBody" class="md-body"></div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" class="primary" id="btnAnnSave">${isEditing ? "💾 更新公告" : "📤 發佈公告"}</button>
+          ${isEditing ? `<button type="button" class="secondary" id="btnAnnCancelEdit">取消編輯</button>` : ""}
+          <span id="annFormMsg" style="font-size:13px;font-weight:800"></span>
+        </div>
+      </div>
+
+      <div class="admin-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+          <h3 style="margin:0">📋 所有系統公告（共 ${adminAnnouncementsCache.length} 則）</h3>
+          <button type="button" class="secondary sm-btn" id="btnAnnRefresh">🔄 重新整理</button>
+        </div>
+        ${listHtml || `<p class="info-text" style="text-align:center;color:#64748b;padding:16px">目前尚未建立任何系統公告。</p>`}
+      </div>
+    `;
+
+    let previewOpen = false;
+    const syncPreview = () => {
+      if (!previewOpen) return;
+      const mdText = $("#annContentMd")?.value || "";
+      const previewBody = $("#annPreviewBody");
+      if (previewBody) {
+        previewBody.innerHTML = App.renderMarkdown(mdText) || `<p style="color:#94a3b8">（尚無內容可預覽）</p>`;
+      }
+    };
+
+    $("#btnAnnPreview").onclick = () => {
+      previewOpen = !previewOpen;
+      const box = $("#annPreviewBox");
+      if (box) box.style.display = previewOpen ? "block" : "none";
+      $("#btnAnnPreview").textContent = previewOpen ? "🙈 隱藏預覽" : "👁️ 即時預覽";
+      syncPreview();
+    };
+    $("#annContentMd").oninput = syncPreview;
+    $("#btnAnnRefresh").onclick = () => loadAdminAnnouncements(null);
+
+    if ($("#btnAnnCancelEdit")) {
+      $("#btnAnnCancelEdit").onclick = () => renderAdminAnnouncements(null);
+    }
+
+    $("#btnAnnSave").onclick = async () => {
+      const msg = $("#annFormMsg");
+      msg.style.color = "#dc2626";
+      msg.textContent = "";
+      const title = ($("#annTitle")?.value || "").trim();
+      const contentMd = ($("#annContentMd")?.value || "").trim();
+      if (!title) { msg.textContent = "請輸入公告標題"; return; }
+      if (!contentMd) { msg.textContent = "請輸入公告內文"; return; }
+
+      const btn = $("#btnAnnSave");
+      btn.disabled = true;
+      try {
+        const payload = {
+          title,
+          content_md: contentMd,
+          is_pinned: Boolean($("#annPinned")?.checked),
+          is_active: Boolean($("#annActive")?.checked)
+        };
+        if (isEditing) {
+          payload.id = editItem.id;
+          payload.announcement_id = editItem.id;
+        }
+        await App.api("admin_save_announcement", payload);
+        await loadAdminAnnouncements(null);
+      } catch (err) {
+        msg.textContent = err.message;
+        btn.disabled = false;
+      }
+    };
+
+    document.querySelectorAll("[data-ann-edit]").forEach((btn) => {
+      btn.onclick = () => {
+        const target = adminAnnouncementsCache.find((x) => String(x.id) === String(btn.dataset.annEdit));
+        if (target) {
+          renderAdminAnnouncements(target);
+          const titleInput = $("#annTitle");
+          if (titleInput) titleInput.focus();
+        }
+      };
+    });
+
+    document.querySelectorAll("[data-ann-toggle]").forEach((btn) => {
+      btn.onclick = async () => {
+        const target = adminAnnouncementsCache.find((x) => String(x.id) === String(btn.dataset.annToggle));
+        if (!target) return;
+        btn.disabled = true;
+        try {
+          await App.api("admin_save_announcement", {
+            id: target.id,
+            announcement_id: target.id,
+            title: target.title,
+            content_md: target.content_md,
+            is_pinned: Boolean(target.is_pinned),
+            is_active: !(target.is_active !== false)
+          });
+          await loadAdminAnnouncements(null);
+        } catch (err) {
+          alert(err.message);
+          btn.disabled = false;
+        }
+      };
+    });
+
+    document.querySelectorAll("[data-ann-del]").forEach((btn) => {
+      btn.onclick = async () => {
+        const id = btn.dataset.annDel;
+        if (!confirm("確定要永久刪除此則公告嗎？")) return;
+        btn.disabled = true;
+        try {
+          await App.api("admin_delete_announcement", { id, announcement_id: id });
+          await loadAdminAnnouncements(null);
+        } catch (err) {
+          alert(err.message);
+          btn.disabled = false;
+        }
+      };
+    });
   }
 
   /* -------------------- 7. 👩‍🏫 教師班級作業台 -------------------- */

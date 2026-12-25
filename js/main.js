@@ -43,6 +43,7 @@
     bindClick("#btnQuickBulkUser", () => App.openAdminPanel("bulk_users"));
     bindClick("#btnAdminPanel", () => App.openAdminPanel("accounts"));
     bindClick("#btnTeacherPanel", () => App.openTeacherPanel("assignments"));
+    bindClick("#btnAnnouncements", () => App.openAnnouncementsModal(false));
     bindClick("#btnAssignments", () => App.openAssignmentsModal());
     bindClick("#btnWorldList", () => App.openWorldListModal());
     bindClick("#btnBattleLogs", () => App.openBattleLogsModal());

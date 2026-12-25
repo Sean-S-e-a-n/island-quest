@@ -138,6 +138,121 @@ window.HexRealm = window.HexRealm || {};
       "'": "&#39;"
     }[m]));
 
+  App.renderMarkdown = function (md) {
+    const escaped = App.esc(String(md ?? "")).replace(/\r\n?/g, "\n");
+    if (!escaped.trim()) return "";
+
+    function formatInline(text) {
+      const codeSpans = [];
+      let s = text.replace(/`([^`\n]+)`/g, (_, code) => {
+        const idx = codeSpans.length;
+        codeSpans.push(`<code>${code}</code>`);
+        return `\u0000CODE${idx}\u0000`;
+      });
+      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      });
+      s = s.replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
+      s = s.replace(/~~([^~\n]+?)~~/g, "<del>$1</del>");
+      s = s.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
+      s = s.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeSpans[Number(idx)] || "");
+      return s;
+    }
+
+    const lines = escaped.split("\n");
+    const out = [];
+    let listType = null;
+    let paraLines = [];
+    let quoteLines = [];
+
+    function flushPara() {
+      if (!paraLines.length) return;
+      out.push(`<p>${paraLines.map(formatInline).join("<br>")}</p>`);
+      paraLines = [];
+    }
+    function flushList() {
+      if (!listType) return;
+      out.push(`</${listType}>`);
+      listType = null;
+    }
+    function flushQuote() {
+      if (!quoteLines.length) return;
+      out.push(`<blockquote>${quoteLines.map(formatInline).join("<br>")}</blockquote>`);
+      quoteLines = [];
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      if (!trimmed) {
+        flushPara();
+        flushList();
+        flushQuote();
+        continue;
+      }
+
+      if (/^(?:-{3,}|\*{3,})$/.test(trimmed)) {
+        flushPara();
+        flushList();
+        flushQuote();
+        out.push("<hr>");
+        continue;
+      }
+
+      const hMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
+      if (hMatch) {
+        flushPara();
+        flushList();
+        flushQuote();
+        const level = hMatch[1].length;
+        out.push(`<h${level}>${formatInline(hMatch[2])}</h${level}>`);
+        continue;
+      }
+
+      const bqMatch = trimmed.match(/^&gt;\s?(.*)$/);
+      if (bqMatch) {
+        flushPara();
+        flushList();
+        quoteLines.push(bqMatch[1]);
+        continue;
+      }
+      flushQuote();
+
+      const ulMatch = trimmed.match(/^[-*]\s+(.+)$/);
+      if (ulMatch) {
+        flushPara();
+        if (listType !== "ul") {
+          flushList();
+          out.push("<ul>");
+          listType = "ul";
+        }
+        out.push(`<li>${formatInline(ulMatch[1])}</li>`);
+        continue;
+      }
+
+      const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+      if (olMatch) {
+        flushPara();
+        if (listType !== "ol") {
+          flushList();
+          out.push("<ol>");
+          listType = "ol";
+        }
+        out.push(`<li>${formatInline(olMatch[1])}</li>`);
+        continue;
+      }
+
+      flushList();
+      paraLines.push(line);
+    }
+
+    flushPara();
+    flushList();
+    flushQuote();
+    return out.join("");
+  };
+
   App.tileKey = (q, r) => `${q}_${r}`;
 
   App.parseTileKey = (key) => {
@@ -351,6 +466,7 @@ window.HexRealm = window.HexRealm || {};
     quiz: null,
     onlineCount: 0,
     unreadBattles: 0,
+    announcements: [],
     siege: null,
     guilds: {
       my_guilds: [],

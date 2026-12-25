@@ -34,6 +34,7 @@
     state.unreadBattles = Number(res.unread_battles ?? res.kingdom?.unread_battles ?? 0);
     state.categories = Array.isArray(res.categories) ? res.categories : [];
     state.assignments = Array.isArray(res.assignments) ? res.assignments : [];
+    state.announcements = Array.isArray(res.announcements) ? res.announcements : [];
     state.pendingProposals = Number(res.pending_guild_proposals_count || 0);
     state.recentAttacks = Array.isArray(res.recent_attacks) ? res.recent_attacks : [];
     if (res.guilds) state.guilds = res.guilds;
@@ -46,7 +47,11 @@
     const overlay = $("#authOverlay");
     if (overlay) overlay.classList.add("hidden");
     if (App.updateHUD) App.updateHUD();
-    if (App.checkOfflineAttackAlert && state.recentAttacks.length > 0) {
+    if (App.openAnnouncementsModal && state.announcements.length > 0) {
+      setTimeout(() => {
+        if (App.openAnnouncementsModal) App.openAnnouncementsModal(true);
+      }, 450);
+    } else if (App.checkOfflineAttackAlert && state.recentAttacks.length > 0) {
       const attacks = state.recentAttacks;
       setTimeout(() => {
         if (App.checkOfflineAttackAlert) App.checkOfflineAttackAlert(attacks);
@@ -298,6 +303,7 @@
     state.kingdom = null;
     state.selected = null;
     state.assignments = [];
+    state.announcements = [];
     state.pendingProposals = 0;
     state.recentAttacks = [];
     localStorage.removeItem(App.SESSION_STORAGE_KEY);

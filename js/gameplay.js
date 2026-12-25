@@ -2161,6 +2161,91 @@
     }
   };
 
+  /* -------------------- 系統公告彈窗 (openAnnouncementsModal) -------------------- */
+  App.openAnnouncementsModal = async function (autoOnEnter = false) {
+    let list = Array.isArray(state.announcements) ? state.announcements : [];
+
+    if (!autoOnEnter) {
+      App.openModal("📢 王國公告", `<p class="info-text">正在載入最新公告…</p>`, true);
+      try {
+        const res = await App.api("get_announcements");
+        if (Array.isArray(res.announcements)) {
+          state.announcements = res.announcements;
+          list = res.announcements;
+        }
+      } catch {
+        // 讀取失敗時沿用 state.announcements 快取
+      }
+    }
+
+    const activeList = list.filter((a) => a && a.is_active !== false);
+
+    if (autoOnEnter && activeList.length === 0) {
+      if (App.checkOfflineAttackAlert && Array.isArray(state.recentAttacks) && state.recentAttacks.length > 0) {
+        App.checkOfflineAttackAlert(state.recentAttacks);
+      }
+      return;
+    }
+
+    const cardsHtml = activeList.map((a) => {
+      const dateRaw = a.updated_at || a.created_at;
+      const dateStr = dateRaw
+        ? new Date(dateRaw).toLocaleString("zh-TW", {
+            year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+          })
+        : "";
+      const rendered = App.renderMarkdown ? App.renderMarkdown(a.content_md || "") : `<p>${esc(a.content_md || "")}</p>`;
+      return `
+        <article class="announce-card ${a.is_pinned ? "pinned" : ""}">
+          <div class="announce-head">
+            <div class="announce-title-wrap">
+              ${a.is_pinned ? `<span class="pill warn">📌 置頂</span>` : ""}
+              <h3 class="announce-title">${esc(a.title || "系統公告")}</h3>
+            </div>
+            ${dateStr ? `<span class="announce-date">${esc(dateStr)}</span>` : ""}
+          </div>
+          <div class="md-body">${rendered}</div>
+        </article>
+      `;
+    }).join("");
+
+    App.openModal(
+      "📢 王國公告",
+      `
+        <div style="max-height:58vh;overflow-y:auto;padding-right:2px">
+          ${cardsHtml || `<p class="info-text" style="text-align:center;color:#64748b;padding:24px">目前沒有任何系統公告。</p>`}
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:14px">
+          <button type="button" class="primary" id="btnCloseAnnouncements">我知道了，開始遊戲</button>
+        </div>
+      `,
+      true
+    );
+
+    let afterCloseRan = false;
+    const triggerPostClose = () => {
+      if (afterCloseRan) return;
+      afterCloseRan = true;
+      if (autoOnEnter && App.checkOfflineAttackAlert && Array.isArray(state.recentAttacks) && state.recentAttacks.length > 0) {
+        const attacks = state.recentAttacks;
+        setTimeout(() => {
+          if (App.checkOfflineAttackAlert) App.checkOfflineAttackAlert(attacks);
+        }, 120);
+      }
+    };
+
+    state.quiz = { onClose: triggerPostClose };
+
+    const closeBtn = $("#btnCloseAnnouncements");
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        state.quiz = null;
+        App.closeModal();
+        triggerPostClose();
+      };
+    }
+  };
+
   /* -------------------- 離線遇襲彈窗 (checkOfflineAttackAlert) -------------------- */
   App.checkOfflineAttackAlert = function (attacks) {
     if (!Array.isArray(attacks) || attacks.length === 0) return;
