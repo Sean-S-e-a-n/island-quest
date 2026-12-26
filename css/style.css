@@ -3159,3 +3159,20 @@ html, body {
 .drawer-item#btnHackerConsole {
   grid-column: span 2;
 }
+
+/* -------------------- Fix #resBar horizontal offset so it NEVER overlaps top-left launcher + status orb -------------------- */
+#resBar {
+  top: calc(14px + env(safe-area-inset-top, 0px)) !important;
+  left: calc(118px + env(safe-area-inset-left, 0px)) !important;
+  right: auto !important;
+  max-width: calc(100vw - 248px) !important;
+}
+
+@media (max-width: 960px) {
+  #resBar {
+    top: calc(64px + env(safe-area-inset-top, 0px)) !important;
+    left: 12px !important;
+    right: 12px !important;
+    max-width: none !important;
+  }
+}
