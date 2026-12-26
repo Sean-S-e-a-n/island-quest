@@ -191,6 +191,13 @@
       mobMB.textContent = String(unread);
       mobMB.style.display = unread > 0 ? "inline-flex" : "none";
     }
+    const menuAlertDot = $("#menuAlertDot");
+    if (menuAlertDot) {
+      const pendingA = (state.assignments || []).filter((a) => a && !a.claimed_at).length;
+      const pendingG = Number($("#guildPendingBadge")?.textContent || 0);
+      const unreadB = Number(state.unreadBattles || 0);
+      menuAlertDot.style.display = (pendingA > 0 || pendingG > 0 || unreadB > 0) ? "block" : "none";
+    }
 
     const badge = $("#roleBadge");
     if (badge) {

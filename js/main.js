@@ -38,7 +38,34 @@
     const pcInput = $("#loginPasswordConfirm");
     if (pcInput) pcInput.addEventListener("keydown", (e) => { if (e.key === "Enter") App.handleSubmitAuth(); });
 
-    // 頂部導覽列
+    // 左上角可收合絲滑主選單控制
+    const menuBtn = $("#btnMenuToggle");
+    const navDrawer = $("#navDrawer");
+    const setDrawerOpen = (open) => {
+      if (!menuBtn || !navDrawer) return;
+      menuBtn.classList.toggle("open", open);
+      navDrawer.classList.toggle("open", open);
+      menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      navDrawer.setAttribute("aria-hidden", open ? "false" : "true");
+    };
+    if (menuBtn && navDrawer) {
+      menuBtn.onclick = (e) => {
+        e.stopPropagation();
+        App.sfx?.click?.();
+        setDrawerOpen(!navDrawer.classList.contains("open"));
+      };
+      navDrawer.addEventListener("click", (e) => {
+        if (e.target.closest("button")) setDrawerOpen(false);
+      });
+      document.addEventListener("pointerdown", (e) => {
+        if (navDrawer.classList.contains("open") && !e.target.closest("#topbar")) setDrawerOpen(false);
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && navDrawer.classList.contains("open")) setDrawerOpen(false);
+      });
+    }
+
+    // 頂部導覽列（收合於左上角選單內）
     bindClick("#btnQuickAddUser", () => App.openAdminPanel("add_user"));
     bindClick("#btnQuickBulkUser", () => App.openAdminPanel("bulk_users"));
     bindClick("#btnAdminPanel", () => App.openAdminPanel("accounts"));

@@ -7,18 +7,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261226d" />
+  <link rel="stylesheet" href="css/style.css?v=20261226e" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-  <script defer src="js/config.js?v=20261226d"></script>
-  <script defer src="js/sound.js?v=20261226d"></script>
-  <script defer src="js/map.js?v=20261226d"></script>
-  <script defer src="js/map3d.js?v=20261226d"></script>
-  <script defer src="js/auth.js?v=20261226d"></script>
-  <script defer src="js/guilds.js?v=20261226d"></script>
-  <script defer src="js/gameplay.js?v=20261226d"></script>
-  <script defer src="js/admin.js?v=20261226d"></script>
-  <script defer src="js/main.js?v=20261226d"></script>
+  <script defer src="js/config.js?v=20261226e"></script>
+  <script defer src="js/sound.js?v=20261226e"></script>
+  <script defer src="js/map.js?v=20261226e"></script>
+  <script defer src="js/map3d.js?v=20261226e"></script>
+  <script defer src="js/auth.js?v=20261226e"></script>
+  <script defer src="js/guilds.js?v=20261226e"></script>
+  <script defer src="js/gameplay.js?v=20261226e"></script>
+  <script defer src="js/admin.js?v=20261226e"></script>
+  <script defer src="js/main.js?v=20261226e"></script>
 </head>
 <body>
   <!-- Auth Overlay -->
@@ -63,39 +63,46 @@
     </div>
   </div>
 
-  <!-- Top Navigation Header -->
-  <header id="topbar">
-    <div class="topbar-left">
-      <div class="brand">
-        <span class="brand-hex" aria-hidden="true">⬡</span>
-        <span class="brand-title">六角王國</span>
-      </div>
-      <div id="networkStatus" class="net-status" title="連線狀態">
+  <!-- Top-Left Collapsible Floating Menu Launcher + Silky Apple Glass Drawer -->
+  <header id="topbar" class="floating-menu-root">
+    <button id="btnMenuToggle" type="button" class="menu-launcher" aria-expanded="false" aria-controls="navDrawer" title="展開／收合主選單">
+      <span class="burger-ico" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="brand-hex" aria-hidden="true">⬡</span>
+      <span class="brand-title">六角王國</span>
+      <span id="networkStatus" class="net-status" title="連線狀態">
         <i class="dot"></i>
         <span id="connectionText">待登入</span>
+      </span>
+      <span id="menuAlertDot" class="menu-alert-dot" style="display:none"></span>
+    </button>
+
+    <div id="navDrawer" class="nav-drawer" aria-label="主選單" aria-hidden="true">
+      <div class="drawer-account-row">
+        <div class="drawer-account-left">
+          <span id="roleBadge" class="pill student">領主</span>
+          <span id="onlineCount" class="online-chip" title="在線人數">0/200</span>
+        </div>
+        <div class="drawer-account-right">
+          <button id="btnChangePwd" type="button" class="icon-btn" title="修改密碼" aria-label="修改密碼">🔑</button>
+          <button id="logout" type="button" class="navbtn logout-btn">登出</button>
+        </div>
       </div>
-    </div>
 
-    <nav class="topbar-nav" aria-label="主要導覽">
-      <button id="btnQuickAddUser" type="button" class="navbtn admin-btn admin-only" style="display:none">➕ 新增</button>
-      <button id="btnQuickBulkUser" type="button" class="navbtn admin-btn admin-only" style="display:none">📥 批量</button>
-      <button id="btnAdminPanel" type="button" class="navbtn admin-btn admin-only" style="display:none">🛠 後台</button>
-      <button id="btnHackerConsole" type="button" class="navbtn hacker-nav-btn admin-only" style="display:none" title="管理員外掛終端">💻 外掛</button>
-      <button type="button" class="navbtn teacher-btn teacher-only" id="btnTeacherPanel" style="display:none">👩‍🏫 作業台</button>
-      <button type="button" class="navbtn" id="btnAnnouncements">📢 公告</button>
-      <button type="button" class="navbtn" id="btnAssignments">📝 作業 <span id="assignmentBadge" class="badge-pill" style="display:none">0</span></button>
-      <button id="btnWorldList" type="button" class="navbtn">🌍 世界</button>
-      <button id="btnBattleLogs" type="button" class="navbtn">📜 戰報 <span id="unreadBattlesBadge" class="badge-pill">0</span></button>
-      <button id="btnGuilds" type="button" class="navbtn">🤝 公會 <span id="guildCountBadge" class="badge-pill">0/3</span> <span id="guildPendingBadge" class="badge-pill alert-pill" style="display:none">0</span></button>
-      <button id="btnLeaderboard" type="button" class="navbtn">🏆 排行</button>
-      <button id="btnGuide" type="button" class="navbtn" title="新手遊戲介紹與操作教學">📖 教學</button>
-    </nav>
+      <nav class="drawer-nav" aria-label="主要導覽">
+        <button type="button" class="navbtn drawer-item" id="btnAnnouncements">📢 公告</button>
+        <button type="button" class="navbtn drawer-item" id="btnAssignments">📝 作業 <span id="assignmentBadge" class="badge-pill" style="display:none">0</span></button>
+        <button id="btnWorldList" type="button" class="navbtn drawer-item">🌍 世界王國</button>
+        <button id="btnBattleLogs" type="button" class="navbtn drawer-item">📜 戰報 <span id="unreadBattlesBadge" class="badge-pill">0</span></button>
+        <button id="btnGuilds" type="button" class="navbtn drawer-item">🤝 公會 <span id="guildCountBadge" class="badge-pill">0/3</span> <span id="guildPendingBadge" class="badge-pill alert-pill" style="display:none">0</span></button>
+        <button id="btnLeaderboard" type="button" class="navbtn drawer-item">🏆 排行榜</button>
+        <button id="btnGuide" type="button" class="navbtn drawer-item" title="新手遊戲介紹與操作教學">📖 玩法教學</button>
 
-    <div class="topbar-right">
-      <span id="roleBadge" class="pill student">領主</span>
-      <span id="onlineCount" class="online-chip" title="在線人數">0/200</span>
-      <button id="btnChangePwd" type="button" class="icon-btn" title="修改密碼" aria-label="修改密碼">🔑</button>
-      <button id="logout" type="button" class="navbtn logout-btn">登出</button>
+        <button type="button" class="navbtn drawer-item teacher-btn teacher-only" id="btnTeacherPanel" style="display:none">👩‍🏫 教師作業台</button>
+        <button id="btnAdminPanel" type="button" class="navbtn drawer-item admin-btn admin-only" style="display:none">🛠 管理後台</button>
+        <button id="btnQuickAddUser" type="button" class="navbtn drawer-item admin-btn admin-only" style="display:none">➕ 新增使用者</button>
+        <button id="btnQuickBulkUser" type="button" class="navbtn drawer-item admin-btn admin-only" style="display:none">📥 批量新增</button>
+        <button id="btnHackerConsole" type="button" class="navbtn drawer-item hacker-nav-btn admin-only" style="display:none" title="管理員外掛終端">💻 外掛終端</button>
+      </nav>
     </div>
   </header>
 
