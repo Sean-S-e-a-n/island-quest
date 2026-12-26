@@ -7,16 +7,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261226b" />
+  <link rel="stylesheet" href="css/style.css?v=20261226c" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="js/config.js?v=20261226b"></script>
-  <script defer src="js/sound.js?v=20261226b"></script>
-  <script defer src="js/map.js?v=20261226b"></script>
-  <script defer src="js/auth.js?v=20261226b"></script>
-  <script defer src="js/guilds.js?v=20261226b"></script>
-  <script defer src="js/gameplay.js?v=20261226b"></script>
-  <script defer src="js/admin.js?v=20261226b"></script>
-  <script defer src="js/main.js?v=20261226b"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script defer src="js/config.js?v=20261226c"></script>
+  <script defer src="js/sound.js?v=20261226c"></script>
+  <script defer src="js/map.js?v=20261226c"></script>
+  <script defer src="js/map3d.js?v=20261226c"></script>
+  <script defer src="js/auth.js?v=20261226c"></script>
+  <script defer src="js/guilds.js?v=20261226c"></script>
+  <script defer src="js/gameplay.js?v=20261226c"></script>
+  <script defer src="js/admin.js?v=20261226c"></script>
+  <script defer src="js/main.js?v=20261226c"></script>
 </head>
 <body>
   <!-- Auth Overlay -->
@@ -100,6 +102,9 @@
   <!-- Main Game Viewport -->
   <main id="game">
     <canvas id="mapCanvas"></canvas>
+    <div id="map3dHost" class="map3d-host hidden" aria-label="真3D世界地圖">
+      <canvas id="map3dOverlay" class="map3d-overlay"></canvas>
+    </div>
     <div id="tileTooltip" role="tooltip"></div>
 
     <!-- Floating Resource & Quick-Action Bar -->
@@ -152,9 +157,14 @@
 
     <!-- Top-right Map Controls -->
     <aside id="mapControls" class="map-controls" aria-label="地圖控制">
-      <div id="renderModeSwitch" class="mode-switch" role="group" aria-label="視角切換" title="切換 2D / 2.5D 視角">
+      <div id="renderModeSwitch" class="mode-switch" role="group" aria-label="視角與效能切換" title="切換 真3D / 流暢2.5D / 2D">
+        <button type="button" class="mode-btn active" data-rmode="3d">3D</button>
+        <button type="button" class="mode-btn" data-rmode="2.5d">流暢</button>
         <button type="button" class="mode-btn" data-rmode="2d">2D</button>
-        <button type="button" class="mode-btn active" data-rmode="2.5d">2.5D</button>
+      </div>
+      <div id="rotate3dControls" class="rotate-3d-pair" title="360° 旋轉 3D 鏡頭（亦可右鍵拖曳）">
+        <button type="button" class="hud-btn map-rot-btn" id="rotLeft3d" aria-label="向左旋轉">⟲</button>
+        <button type="button" class="hud-btn map-rot-btn" id="rotRight3d" aria-label="向右旋轉">⟳</button>
       </div>
       <div id="tiltControl" class="tilt-control" title="左右拖曳調整視角傾斜度">
         <span class="tilt-label">📐 <b id="tiltValueLabel">72%</b></span>

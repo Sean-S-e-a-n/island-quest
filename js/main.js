@@ -108,30 +108,34 @@
       }
     });
 
-    // 右上地圖控制（含 2D / 2.5D 視角與左右拖曳傾斜滑桿）
+    // 右上地圖控制（含 真3D / 流暢2.5D / 2D 視角與左右拖曳傾斜滑桿＋360°旋轉）
     const tiltSlider = $("#tiltSlider");
     const tiltLabel = $("#tiltValueLabel");
+    const rotPair = $("#rotate3dControls");
     const syncModeBtns = () => {
-      const cur = App.getRenderMode ? App.getRenderMode() : "2.5d";
+      const cur = App.getRenderMode ? App.getRenderMode() : "3d";
       document.querySelectorAll("[data-rmode]").forEach((b) => {
         b.classList.toggle("active", b.dataset.rmode === cur);
       });
+      if (rotPair) rotPair.style.display = cur === "3d" ? "flex" : "none";
       const ty = App.getTiltY ? App.getTiltY() : (cur === "2d" ? 1.0 : 0.72);
       const pct = Math.round(ty * 100);
       if (tiltSlider) tiltSlider.value = String(pct);
-      if (tiltLabel) tiltLabel.textContent = pct >= 99 ? "2D" : `${pct}%`;
+      if (tiltLabel) tiltLabel.textContent = cur === "2d" ? "2D" : `${pct}%`;
     };
     document.querySelectorAll("[data-rmode]").forEach((btn) => {
       btn.onclick = () => {
-        if (btn.dataset.rmode === "2.5d" && App.getTiltY && App.getTiltY() >= 0.99 && App.setTiltY) {
+        const target = btn.dataset.rmode;
+        if (target !== "2d" && App.getTiltY && App.getTiltY() >= 0.99 && App.setTiltY) {
           App.setTiltY(0.72);
-        } else if (App.setRenderMode) {
-          App.setRenderMode(btn.dataset.rmode);
         }
+        if (App.setRenderMode) App.setRenderMode(target);
         syncModeBtns();
         App.sfx?.click?.();
       };
     });
+    bindClick("#rotLeft3d", () => { App.rotateCamera3D?.(-Math.PI / 6); App.sfx?.click?.(); });
+    bindClick("#rotRight3d", () => { App.rotateCamera3D?.(Math.PI / 6); App.sfx?.click?.(); });
     if (tiltSlider) {
       tiltSlider.oninput = (e) => {
         const val = Number(e.target.value) / 100;
@@ -191,8 +195,9 @@
 
         <div class="mob-view-strip">
           <div class="mob-seg">
+            <button type="button" class="mob-seg-btn ${curMode === "3d" ? "active" : ""}" data-mob-rmode="3d">3D</button>
+            <button type="button" class="mob-seg-btn ${curMode === "2.5d" ? "active" : ""}" data-mob-rmode="2.5d">流暢</button>
             <button type="button" class="mob-seg-btn ${curMode === "2d" ? "active" : ""}" data-mob-rmode="2d">2D</button>
-            <button type="button" class="mob-seg-btn ${curMode === "2.5d" ? "active" : ""}" data-mob-rmode="2.5d">2.5D</button>
           </div>
           <label class="mob-tilt-wrap">
             <span>📐 <b id="mobTiltVal">${curTilt >= 99 ? "2D" : curTilt + "%"}</b></span>
