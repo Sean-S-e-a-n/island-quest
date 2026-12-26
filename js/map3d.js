@@ -2608,7 +2608,11 @@ window.HexRealm = window.HexRealm || {};
         syncCameraFrom2D();
       }
       if (mapCanvas) mapCanvas.style.display = "none";
-      if (hostEl) hostEl.style.display = "block";
+      if (hostEl) {
+        hostEl.classList.remove("hidden");
+        hostEl.style.display = "block";
+      }
+      bind3DInteractions();
       resize3D();
       worldCheckNeeded = true;
       start3DLoop();
@@ -2617,7 +2621,10 @@ window.HexRealm = window.HexRealm || {};
         syncCameraTo2D();
       }
       stop3DLoop();
-      if (hostEl) hostEl.style.display = "none";
+      if (hostEl) {
+        hostEl.classList.add("hidden");
+        hostEl.style.display = "none";
+      }
       if (mapCanvas) mapCanvas.style.display = "block";
       if (origSetRenderMode) origSetRenderMode(target);
       if (origResizeMap) origResizeMap();
