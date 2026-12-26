@@ -7,18 +7,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261226e" />
+  <link rel="stylesheet" href="css/style.css?v=20261226f" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-  <script defer src="js/config.js?v=20261226e"></script>
-  <script defer src="js/sound.js?v=20261226e"></script>
-  <script defer src="js/map.js?v=20261226e"></script>
-  <script defer src="js/map3d.js?v=20261226e"></script>
-  <script defer src="js/auth.js?v=20261226e"></script>
-  <script defer src="js/guilds.js?v=20261226e"></script>
-  <script defer src="js/gameplay.js?v=20261226e"></script>
-  <script defer src="js/admin.js?v=20261226e"></script>
-  <script defer src="js/main.js?v=20261226e"></script>
+  <script defer src="js/config.js?v=20261226f"></script>
+  <script defer src="js/sound.js?v=20261226f"></script>
+  <script defer src="js/map.js?v=20261226f"></script>
+  <script defer src="js/map3d.js?v=20261226f"></script>
+  <script defer src="js/auth.js?v=20261226f"></script>
+  <script defer src="js/guilds.js?v=20261226f"></script>
+  <script defer src="js/gameplay.js?v=20261226f"></script>
+  <script defer src="js/admin.js?v=20261226f"></script>
+  <script defer src="js/main.js?v=20261226f"></script>
 </head>
 <body>
   <!-- Auth Overlay -->
@@ -63,18 +63,18 @@
     </div>
   </div>
 
-  <!-- Top-Left Collapsible Floating Menu Launcher + Silky Apple Glass Drawer -->
+  <!-- Top-Left Pure Icon Menu Launcher + Independent Status Orb + Spacious Apple Glass Drawer -->
   <header id="topbar" class="floating-menu-root">
-    <button id="btnMenuToggle" type="button" class="menu-launcher" aria-expanded="false" aria-controls="navDrawer" title="展開／收合主選單">
-      <span class="burger-ico" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span class="brand-hex" aria-hidden="true">⬡</span>
-      <span class="brand-title">六角王國</span>
-      <span id="networkStatus" class="net-status" title="連線狀態">
+    <div class="launcher-row">
+      <button id="btnMenuToggle" type="button" class="menu-launcher icon-only-launcher" aria-expanded="false" aria-controls="navDrawer" title="展開／收合主選單" aria-label="主選單">
+        <span class="burger-ico" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span id="menuAlertDot" class="menu-alert-dot" style="display:none"></span>
+      </button>
+      <div id="networkStatus" class="status-orb" title="連線狀態：待登入">
         <i class="dot"></i>
-        <span id="connectionText">待登入</span>
-      </span>
-      <span id="menuAlertDot" class="menu-alert-dot" style="display:none"></span>
-    </button>
+        <span id="connectionText" class="sr-only-text">待登入</span>
+      </div>
+    </div>
 
     <div id="navDrawer" class="nav-drawer" aria-label="主選單" aria-hidden="true">
       <div class="drawer-account-row">
