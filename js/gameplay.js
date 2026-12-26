@@ -33,46 +33,12 @@
     }
   ];
 
-  const RARE_TITLES = [
-    {
-      id: "scholar",
-      label: "🎓 學霸領主",
-      condText: "連續答對 10 題",
-      check: (k) => Number(k?.streak || 0) >= 10 || Number(k?.max_streak || 0) >= 10
-    },
-    {
-      id: "bastion",
-      label: "🧱 鐵壁守護者",
-      condText: "擁有 4 座城牆或 2 座箭塔",
-      check: (k) => {
-        const tiles = Object.values(k?.tiles || {});
-        const walls = tiles.filter((t) => t && t.type === "wall").length;
-        const towers = tiles.filter((t) => t && t.type === "tower").length;
-        return walls >= 4 || towers >= 2;
-      }
-    },
-    {
-      id: "conqueror",
-      label: "👑 征服者",
-      condText: "榮譽獎盃達 50",
-      check: (k) => Number(k?.trophies || 0) >= 50
-    },
-    {
-      id: "harvest",
-      label: "🌾 豐收之王",
-      condText: "擁有 3 座農田或金礦",
-      check: (k) => {
-        const tiles = Object.values(k?.tiles || {});
-        return tiles.filter((t) => t && (t.type === "farm" || t.type === "mine")).length >= 3;
-      }
-    },
-    {
-      id: "expander",
-      label: "🏗️ 擴張大師",
-      condText: "王國領土達 12 格",
-      check: (k) => Object.keys(k?.tiles || {}).length >= 12
-    }
-  ];
+  function renderRankTierPill(accountId) {
+    if (!App.getKingdomRankTier) return "";
+    const rk = App.getKingdomRankTier(accountId);
+    if (!rk || !rk.tier) return "";
+    return `<span class="pill" style="background:${rk.tier.bg};color:${rk.tier.color};border:1px solid rgba(15,23,42,0.12);font-weight:800">${rk.tier.icon} ${esc(rk.tier.name)}</span>`;
+  }
 
   function getDailyProgress(kingdom) {
     const dp = kingdom?.daily_progress || {};
@@ -194,9 +160,10 @@
 
     if ($("#playerName")) $("#playerName").textContent = k ? kName(k) : (state.name || state.username || "尚未登入");
     if ($("#playerSubline")) {
-      const equippedTitle = k?.equipped_title || k?.title || "";
+      const rk = (k && App.getKingdomRankTier) ? App.getKingdomRankTier(state.playerId) : null;
+      const tierText = rk && rk.tier ? `${rk.tier.icon} ${rk.tier.name}` : "";
       const clsText = state.username ? (state.className || "未分班") : "—";
-      $("#playerSubline").textContent = equippedTitle ? `${equippedTitle} · ${clsText}` : clsText;
+      $("#playerSubline").textContent = tierText ? `${tierText} · ${clsText}` : clsText;
     }
     if ($("#territoryCount")) $("#territoryCount").textContent = String(res.tileCount);
     if ($("#streakCount")) $("#streakCount").textContent = String(k?.streak ?? 0);
@@ -2069,6 +2036,7 @@
           <td>
             <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(kColor(k))};margin-right:6px"></span>
             <b>${esc(kName(k))}</b>
+            ${renderRankTierPill(k.account_id)}
             ${isMe ? `<span class="pill ok">你</span>` : ""}
             ${isAlly ? `<span class="pill ok">🤝 盟友</span>` : ""}
             ${shieldMins > 0 ? `<span class="pill student">🛡️ ${shieldMins}分</span>` : ""}
@@ -2205,7 +2173,7 @@
         const allyTag = App.isAlly(p.id) ? ` <span class="pill ok">🤝 盟友</span>` : "";
         return `<tr style="${isMe ? "background:#ecfdf5;font-weight:800" : ""}">
           <td>#${idx + 1}</td>
-          <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(p.color)};margin-right:6px"></span>${esc(p.name)}${isMe ? "（你）" : ""}${allyTag}</td>
+          <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(p.color)};margin-right:6px"></span>${esc(p.name)}${isMe ? "（你）" : ""} ${renderRankTierPill(p.id)}${allyTag}</td>
           <td>${esc(p.className)}</td>
           <td><b>🏆 ${p.trophies.toLocaleString()}</b></td>
           <td>⬡ ${p.tiles} 格</td>
@@ -2603,22 +2571,21 @@
     App.openOnboardingGuide(false);
   };
 
-  /* -------------------- 每日任務 & 稀有王國稱號 (openDailyQuestsModal) -------------------- */
+  /* -------------------- 每日任務 & 王國排位系統 (openDailyQuestsModal) -------------------- */
   App.openDailyQuestsModal = function (tab = "quests") {
     const k = state.kingdom;
     const dp = getDailyProgress(k);
-    const equippedTitle = k?.equipped_title || k?.title || "";
-    const serverUnlocked = Array.isArray(k?.unlocked_titles) ? k.unlocked_titles : [];
+    const activeTab = tab === "rank" || tab === "titles" ? "rank" : "quests";
 
     const tabsHtml = `
       <div class="tabs">
-        <button type="button" class="tab-btn ${tab === "quests" ? "active" : ""}" id="dqTabQuests">🏅 每日任務</button>
-        <button type="button" class="tab-btn ${tab === "titles" ? "active" : ""}" id="dqTabTitles">✨ 王國稱號</button>
+        <button type="button" class="tab-btn ${activeTab === "quests" ? "active" : ""}" id="dqTabQuests">🏅 每日任務</button>
+        <button type="button" class="tab-btn ${activeTab === "rank" ? "active" : ""}" id="dqTabRank">🎖️ 王國排位</button>
       </div>
     `;
 
     let bodyHtml = "";
-    if (tab === "quests") {
+    if (activeTab === "quests") {
       const cardsHtml = DAILY_QUESTS.map((q) => {
         const cur = Math.max(0, Number(dp[q.field] || 0));
         const pct = Math.min(100, Math.round((cur / q.target) * 100));
@@ -2659,45 +2626,61 @@
         ${cardsHtml}
       `;
     } else {
-      const titleCards = RARE_TITLES.map((t) => {
-        const unlocked = serverUnlocked.includes(t.label) || serverUnlocked.includes(t.id) || t.check(k);
-        const isEquipped = equippedTitle === t.label;
+      const rk = App.getKingdomRankTier ? App.getKingdomRankTier(state.playerId) : { rank: 0, total: 0, percentile: 100, tier: App.RANK_TIERS[5] };
+      const curTier = rk.tier || App.RANK_TIERS[5];
+      const tiers = App.RANK_TIERS || [];
+      const curIdx = tiers.findIndex((t) => t.id === curTier.id);
+      const nextTier = curIdx > 0 ? tiers[curIdx - 1] : null;
 
-        let actionHtml = "";
-        if (isEquipped) {
-          actionHtml = `<button type="button" class="secondary sm-btn" data-equip-title="">卸下稱號</button>`;
-        } else if (unlocked) {
-          actionHtml = `<button type="button" class="emerald-btn sm-btn" data-equip-title="${esc(t.label)}">✨ 裝備稱號</button>`;
-        } else {
-          actionHtml = `<span class="pill off">🔒 未解鎖</span>`;
-        }
+      let nextHint = "👑 你目前高居全服第 1 名，傲視群雄！";
+      if (nextTier) {
+        nextHint = `距離晉升 ${nextTier.icon} ${nextTier.name} 目標：進入「${nextTier.reqText}」（多奪取獎盃與擴張領土即可提升名次）`;
+      }
 
-        return `
-          <div class="title-card ${isEquipped ? "equipped" : ""} ${unlocked ? "unlocked" : "locked"}">
-            <div class="title-card-info">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <b style="font-size:15px">${esc(t.label)}</b>
-                ${isEquipped ? `<span class="pill ok">✨ 裝備中</span>` : (unlocked ? `<span class="pill student">已解鎖</span>` : "")}
-              </div>
-              <small style="color:#64748b;margin-top:3px;display:block">解鎖條件：${esc(t.condText)}</small>
+      const heroCard = `
+        <div class="assign-card" style="margin-bottom:12px;background:${curTier.bg};border:1px solid rgba(15,23,42,0.12)">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div>
+              <div style="font-size:12px;font-weight:700;color:${curTier.color};opacity:0.85">目前即時排位</div>
+              <div style="font-size:22px;font-weight:900;color:${curTier.color};margin-top:2px">${curTier.icon} ${esc(curTier.name)}</div>
             </div>
-            <div>${actionHtml}</div>
+            <div style="text-align:right">
+              <div style="font-size:18px;font-weight:900;color:#0f172a">${rk.rank > 0 ? `#${rk.rank} / ${rk.total}` : "尚無名次"}</div>
+              <div style="font-size:12px;font-weight:700;color:#334155">${rk.rank === 1 ? "全服榜首" : (rk.rank > 0 ? `全服前 ${rk.percentile}%` : "—")}</div>
+            </div>
+          </div>
+          <div style="margin-top:8px;font-size:12.5px;color:#1e293b;font-weight:600">${esc(nextHint)}</div>
+        </div>
+      `;
+
+      const ladderRows = tiers.map((t) => {
+        const isCurrent = t.id === curTier.id;
+        return `
+          <div class="title-card ${isCurrent ? "equipped" : "unlocked"}" style="${isCurrent ? `border-color:${t.color};box-shadow:0 0 0 2px rgba(15,23,42,0.08)` : ""}">
+            <div class="title-card-info">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="pill" style="background:${t.bg};color:${t.color};font-weight:800;font-size:13px">${t.icon} ${esc(t.name)}</span>
+                ${isCurrent ? `<span class="pill ok">✨ 目前排位</span>` : ""}
+              </div>
+            </div>
+            <div style="font-size:13px;font-weight:700;color:#475569">${esc(t.reqText)}</div>
           </div>
         `;
       }).join("");
 
       bodyHtml = `
-        <p class="info-text" style="margin-top:0;font-size:13px;color:#64748b">裝備稀有王國稱號後，將立即顯示於你的王國卡片與世界地圖名牌上！</p>
-        <div style="display:flex;flex-direction:column;gap:10px">${titleCards}</div>
+        <p class="info-text" style="margin-top:0;font-size:13px;color:#64748b">排位依全服王國「榮譽獎盃 → 領土格數」即時動態計算，並自動顯示於你的王國名牌、世界清單與排行榜！</p>
+        ${heroCard}
+        <div style="display:flex;flex-direction:column;gap:8px">${ladderRows}</div>
       `;
     }
 
-    App.openModal("🏅 每日任務與王國稱號", tabsHtml + bodyHtml, true);
+    App.openModal("🏅 每日任務與王國排位", tabsHtml + bodyHtml, true);
 
     const tQuests = $("#dqTabQuests");
     if (tQuests) tQuests.onclick = () => { App.sfx?.click?.(); App.openDailyQuestsModal("quests"); };
-    const tTitles = $("#dqTabTitles");
-    if (tTitles) tTitles.onclick = () => { App.sfx?.click?.(); App.openDailyQuestsModal("titles"); };
+    const tRank = $("#dqTabRank");
+    if (tRank) tRank.onclick = () => { App.sfx?.click?.(); App.openDailyQuestsModal("rank"); };
 
     document.querySelectorAll("[data-claim-daily]").forEach((btn) => {
       btn.onclick = async () => {
@@ -2707,33 +2690,6 @@
           App.sfx?.victory?.();
           applyKingdomUpdate(res);
           App.openDailyQuestsModal("quests");
-        } catch (err) {
-          alert(err.message);
-          btn.disabled = false;
-        }
-      };
-    });
-
-    document.querySelectorAll("[data-equip-title]").forEach((btn) => {
-      btn.onclick = async () => {
-        btn.disabled = true;
-        const nextTitle = btn.dataset.equipTitle || "";
-        try {
-          const res = await App.api("equip_title", { title: nextTitle });
-          App.sfx?.click?.();
-          if (res && res.kingdom) {
-            applyKingdomUpdate(res);
-          } else if (state.kingdom) {
-            state.kingdom.equipped_title = nextTitle;
-            state.kingdom.title = nextTitle;
-            if (state.playerId && App.worldKingdoms?.[state.playerId]) {
-              App.worldKingdoms[state.playerId].equipped_title = nextTitle;
-              App.worldKingdoms[state.playerId].title = nextTitle;
-            }
-            App.updateHUD();
-            if (App.renderMap) App.renderMap();
-          }
-          App.openDailyQuestsModal("titles");
         } catch (err) {
           alert(err.message);
           btn.disabled = false;

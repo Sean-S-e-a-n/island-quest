@@ -620,6 +620,41 @@ window.HexRealm = window.HexRealm || {};
     App.state.quiz = null;
   };
 
+  App.RANK_TIERS = [
+    { id: "peerless", name: "舉世無雙", icon: "👑", reqText: "全服第 1 名", color: "#b45309", bg: "linear-gradient(135deg,#fef08a,#fde047)" },
+    { id: "overlord", name: "蓋世霸主", icon: "🔥", reqText: "全服前 5%", color: "#b91c1c", bg: "linear-gradient(135deg,#fecaca,#fca5a5)" },
+    { id: "marshal",  name: "帝國統帥", icon: "⚔️", reqText: "全服前 15%", color: "#6d28d9", bg: "linear-gradient(135deg,#e9d5ff,#d8b4fe)" },
+    { id: "lord",     name: "榮耀領主", icon: "🛡️", reqText: "全服前 35%", color: "#1d4ed8", bg: "linear-gradient(135deg,#bfdbfe,#93c5fd)" },
+    { id: "knight",   name: "黃金騎士", icon: "🌟", reqText: "全服前 65%", color: "#047857", bg: "linear-gradient(135deg,#a7f3d0,#6ee7b7)" },
+    { id: "pioneer",  name: "新銳拓荒者", icon: "🌱", reqText: "65% 以後", color: "#475569", bg: "linear-gradient(135deg,#e2e8f0,#cbd5e1)" }
+  ];
+
+  App.getKingdomRankTier = function (accountId, kingdomsMap) {
+    const map = kingdomsMap || App.worldKingdoms || {};
+    const list = Object.values(map).filter((k) => k && k.account_id);
+    list.sort((a, b) => {
+      const td = Number(b.trophies || 0) - Number(a.trophies || 0);
+      if (td !== 0) return td;
+      const ld = Object.keys(b.tiles || {}).length - Object.keys(a.tiles || {}).length;
+      if (ld !== 0) return ld;
+      return String(a.account_id).localeCompare(String(b.account_id));
+    });
+    const total = list.length;
+    const idx = list.findIndex((k) => k.account_id === accountId);
+    if (idx < 0 || total === 0) {
+      return { rank: 0, total, percentile: 100, tier: App.RANK_TIERS[5] };
+    }
+    const rank = idx + 1;
+    const pct = (rank / total) * 100;
+    let tier = App.RANK_TIERS[5];
+    if (rank === 1) tier = App.RANK_TIERS[0];
+    else if (pct <= 5) tier = App.RANK_TIERS[1];
+    else if (pct <= 15) tier = App.RANK_TIERS[2];
+    else if (pct <= 35) tier = App.RANK_TIERS[3];
+    else if (pct <= 65) tier = App.RANK_TIERS[4];
+    return { rank, total, percentile: Math.round(pct * 10) / 10, tier };
+  };
+
   App.isAlly = function (ownerId) {
     if (!ownerId || ownerId === App.state.playerId) return false;
     return (App.state.guilds.ally_ids || []).includes(ownerId);

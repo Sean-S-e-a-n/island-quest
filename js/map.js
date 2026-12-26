@@ -2224,10 +2224,11 @@ window.HexRealm = window.HexRealm || {};
 
             if (tileData.type === "capital") {
               const rawName = ownerKingdom.kingdom_name || ownerKingdom.name || "未命名王國";
-              const titleStr = ownerKingdom.title ? String(ownerKingdom.title).trim() : "";
+              const rk = App.getKingdomRankTier ? App.getKingdomRankTier(ownerId) : null;
+              const tierStr = rk && rk.tier ? `${rk.tier.icon} ${rk.tier.name}` : "";
               const isAllyFlag = App.isAlly(ownerId);
               const prefix = isMine ? "⭐ " : isAllyFlag ? "🤝 " : "";
-              const displayName = titleStr ? `${prefix}${titleStr} · ${rawName}` : rawName;
+              const displayName = tierStr ? `${prefix}${tierStr} · ${rawName}` : `${prefix}${rawName}`;
               capitalLabels.push({
                 x: pos.x,
                 y: pos.y,

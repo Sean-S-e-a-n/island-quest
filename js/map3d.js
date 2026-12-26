@@ -147,8 +147,8 @@ window.HexRealm = window.HexRealm || {};
 
   function tiltToPitchRad(tiltY) {
     const clamped = Math.max(0.5, Math.min(0.98, Number(tiltY) || 0.72));
-    const t = (clamped - 0.5) / 0.48; // 0 -> 24°, 1 -> 76°
-    return ((24 + t * 52) * Math.PI) / 180;
+    const t = (clamped - 0.5) / 0.48; // 0 -> 8° (~0.14 rad), 1 -> 76° (~1.33 rad)
+    return ((8 + t * 68) * Math.PI) / 180;
   }
 
   /* -------------------- 引擎狀態 -------------------- */
@@ -169,6 +169,7 @@ window.HexRealm = window.HexRealm || {};
   let dirLight = null;
   let oceanMesh = null;
   let nightStars = null;
+  let nightMoon = null;
   let windowGlowMat = null;
   let dirLightOffset = { x: 18, y: 26, z: 14 };
   let raycaster = null;
@@ -1122,8 +1123,8 @@ window.HexRealm = window.HexRealm || {};
     oceanMesh.receiveShadow = true;
     scene.add(oceanMesh);
 
-    // 星夜穹頂粒子（僅在 night 模式顯示並微幅閃爍）
-    const starCount = 420;
+    // 星夜全景穹頂粒子（延伸至地平線，僅在 night 模式顯示並微幅閃爍）
+    const starCount = 700;
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
     const palette = [
@@ -1134,10 +1135,10 @@ window.HexRealm = window.HexRealm || {};
     ];
     for (let i = 0; i < starCount; i++) {
       const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(0.18 + Math.random() * 0.80);
-      const radius = 68 + Math.random() * 44;
+      const phi = 0.06 + Math.random() * (Math.PI * 0.495 - 0.06);
+      const radius = 68 + Math.random() * 17;
       starPositions[i * 3] = Math.sin(phi) * Math.cos(theta) * radius;
-      starPositions[i * 3 + 1] = Math.cos(phi) * radius + 8;
+      starPositions[i * 3 + 1] = Math.cos(phi) * radius;
       starPositions[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * radius;
       const c = palette[i % palette.length];
       starColors[i * 3] = c.r;
@@ -1159,6 +1160,27 @@ window.HexRealm = window.HexRealm || {};
     nightStars = new THREE.Points(starGeo, starMat);
     nightStars.visible = false;
     scene.add(nightStars);
+
+    // 發光 3D 滿月與柔和光暈（僅在 night 模式顯示）
+    nightMoon = new THREE.Group();
+    const moonCore = new THREE.Mesh(
+      new THREE.SphereGeometry(2.6, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfef9c3, fog: false })
+    );
+    const moonHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(3.8, 24, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xfef9c3,
+        transparent: true,
+        opacity: 0.18,
+        depthWrite: false,
+        fog: false
+      })
+    );
+    nightMoon.add(moonCore, moonHalo);
+    nightMoon.position.set(-36, 22, -42);
+    nightMoon.visible = false;
+    scene.add(nightMoon);
 
     // 分層群組
     terrainGroup = new THREE.Group();
@@ -1269,8 +1291,17 @@ window.HexRealm = window.HexRealm || {};
       if (scene.background && scene.background.set) {
         scene.background.set(preset.sky);
       }
-      if (scene.fog && scene.fog.color && scene.fog.color.set) {
-        scene.fog.color.set(preset.fog);
+      if (scene.fog) {
+        if (scene.fog.color && scene.fog.color.set) {
+          scene.fog.color.set(preset.fog);
+        }
+        if (normalized === "night") {
+          scene.fog.near = 44;
+          scene.fog.far = 110;
+        } else {
+          scene.fog.near = 34;
+          scene.fog.far = 82;
+        }
       }
       if (hemiLight) {
         hemiLight.color.setHex(preset.hemiSky);
@@ -1291,6 +1322,9 @@ window.HexRealm = window.HexRealm || {};
       }
       if (nightStars) {
         nightStars.visible = !!preset.starsVisible;
+      }
+      if (nightMoon) {
+        nightMoon.visible = normalized === "night";
       }
       const glow = windowGlowMat || sharedMats.windowGlow;
       if (glow) {
@@ -2266,9 +2300,10 @@ window.HexRealm = window.HexRealm || {};
           const sp = projectToScreen(p.x, GROUND_Y + 2.85, p.z, w, h);
           if (sp) {
             const rawName = k.kingdom_name || k.name || "未命名王國";
-            const titleStr = k.title ? String(k.title).trim() : "";
+            const rk = App.getKingdomRankTier ? App.getKingdomRankTier(ownerId) : null;
+            const titleStr = rk && rk.tier ? `${rk.tier.icon} ${rk.tier.name}` : "";
             const prefix = isMine ? "⭐ " : (App.isAlly && App.isAlly(ownerId)) ? "🤝 " : "";
-            const name = titleStr ? `${prefix}${titleStr} · ${rawName}` : rawName;
+            const name = titleStr ? `${prefix}${titleStr} · ${rawName}` : `${prefix}${rawName}`;
             overlayCtx.font = "bold 12px system-ui, -apple-system, sans-serif";
             overlayCtx.textBaseline = "middle";
             const tw = overlayCtx.measureText(name).width;
@@ -2532,12 +2567,14 @@ window.HexRealm = window.HexRealm || {};
       // 更新相機與追隨光源/海洋位置
       const horiz = Math.cos(cam.pitch) * cam.dist;
       const vert = Math.sin(cam.pitch) * cam.dist;
+      const camY = Math.max(1.2, GROUND_Y + vert);
+      const lookY = Math.max(0, (0.42 - cam.pitch) * 9.5);
       camera.position.set(
         cam.x + Math.sin(cam.yaw) * horiz,
-        GROUND_Y + vert,
+        camY,
         cam.z + Math.cos(cam.yaw) * horiz
       );
-      camera.lookAt(cam.x, GROUND_Y, cam.z);
+      camera.lookAt(cam.x, GROUND_Y + lookY, cam.z);
 
       dirLight.position.set(
         cam.x + dirLightOffset.x,
@@ -2558,6 +2595,10 @@ window.HexRealm = window.HexRealm || {};
             nightStars.material.opacity = 0.76 + 0.24 * Math.sin(now * 0.0024);
           }
         }
+      }
+
+      if (nightMoon) {
+        nightMoon.position.set(cam.x - 36, 22, cam.z - 42);
       }
 
       // 3. 檢查動態地形視窗是否需要重建
@@ -2755,9 +2796,11 @@ window.HexRealm = window.HexRealm || {};
 
       if (rotDragging) {
         const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
         lastX = e.clientX;
         lastY = e.clientY;
         cam.tyaw -= dx * 0.0075;
+        cam.tpitch = Math.max(0.10, Math.min(1.33, cam.tpitch + dy * 0.0065));
         const tip = App.$("#tileTooltip");
         if (tip) tip.style.display = "none";
         return;
