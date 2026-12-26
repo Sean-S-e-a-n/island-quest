@@ -1236,4 +1236,207 @@
       container.innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
     }
   }
+
+  /* -------------------- 8. 💻 管理員駭客風外掛終端 (GOD MODE) -------------------- */
+  App.openHackerConsole = async function () {
+    if (state.role !== "admin") return;
+    if (App.loadWorldKingdoms) await App.loadWorldKingdoms().catch(() => {});
+    const kingdoms = Object.values(App.worldKingdoms || {}).sort((a, b) =>
+      String(a.name || a.kingdom_name || "").localeCompare(String(b.name || b.kingdom_name || ""))
+    );
+
+    const selQ = state.selected ? state.selected.q : (state.kingdom?.capital_q ?? 0);
+    const selR = state.selected ? state.selected.r : (state.kingdom?.capital_r ?? 0);
+    const curOwnerId = App.tileOwnerIndex?.[App.tileKey(selQ, selR)] || "";
+    const curTile = curOwnerId ? App.worldKingdoms?.[curOwnerId]?.tiles?.[App.tileKey(selQ, selR)] : null;
+
+    const kOpts = kingdoms.map((k) =>
+      `<option value="${esc(k.account_id)}">${esc(k.kingdom_name || k.name || k.username || k.account_id.slice(0, 6))} (${esc(k.class_name || "未分班")} · ⬡${Object.keys(k.tiles || {}).length})</option>`
+    ).join("");
+    const ownerOpts = `<option value="">[無主荒地 / 強制回收]</option>` + kOpts;
+
+    App.openModal(
+      "💻 ROOT@HEX-REALM :: GOD_MODE_TERMINAL",
+      `<div class="hk-terminal">
+        <div class="hk-banner">
+          [ACCESS GRANTED :: ADMIN OVERRIDE] 直接寫入 Supabase 資料庫，修改後即時同步全服大地圖。
+        </div>
+
+        <div class="hk-box">
+          <h3 style="margin-top:0">01 // 竄改玩家資源與王國狀態</h3>
+          <div class="field" style="margin-bottom:8px">
+            <label>TARGET_KINGDOM（選擇目標玩家王國）</label>
+            <select id="hkPlayerSel">${kOpts || `<option value="">尚無王國</option>`}</select>
+          </div>
+          <div class="row-grid">
+            <div class="field"><label>🪙 金幣 (gold)</label><input id="hkGold" type="number" min="0" value="0"></div>
+            <div class="field"><label>🌾 糧食 (food)</label><input id="hkFood" type="number" min="0" value="0"></div>
+            <div class="field"><label>⚔️ 士兵 (soldiers)</label><input id="hkSoldiers" type="number" min="0" value="0"></div>
+            <div class="field"><label>🏆 獎盃 (trophies)</label><input id="hkTrophies" type="number" min="0" value="0"></div>
+            <div class="field"><label>🔥 連勝 (streak)</label><input id="hkStreak" type="number" min="0" value="0"></div>
+            <div class="field"><label>🛡️ 護盾分鐘 (0=移除)</label><input id="hkShield" type="number" min="0" placeholder="留空不改"></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button type="button" class="hk-btn solid" id="hkApplyPlayer">⚡ 寫入資源修改</button>
+            <button type="button" class="hk-btn" id="hkPresetRich">+9999 糧金</button>
+            <button type="button" class="hk-btn" id="hkPresetArmy">+200 士兵</button>
+            <button type="button" class="hk-btn" id="hkInstantAll">⏱️ 全建築瞬間完工</button>
+            <button type="button" class="hk-btn" id="hkClearShield">🧹 清除護盾</button>
+            <button type="button" class="hk-btn danger" id="hkWipeKingdom">☢️ 直接滅國</button>
+          </div>
+        </div>
+
+        <div class="hk-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <h3 style="margin:0">02 // 竄改任意土地座標狀態 (HEX_OVERRIDE)</h3>
+            <button type="button" class="hk-btn" id="hkUseSelected">🎯 帶入地圖選中格 (${selQ}, ${selR})</button>
+          </div>
+          <div class="row-grid">
+            <div class="field"><label>座標 Q</label><input id="hkTileQ" type="number" value="${selQ}"></div>
+            <div class="field"><label>座標 R</label><input id="hkTileR" type="number" value="${selR}"></div>
+            <div class="field"><label>擁有者 (owner)</label><select id="hkTileOwner">${ownerOpts}</select></div>
+            <div class="field"><label>建築類型 (type)</label>
+              <select id="hkTileType">
+                <option value="empty">🌿 空地 (empty)</option>
+                <option value="capital">👑 首都主堡 (capital)</option>
+                <option value="house">🏠 民宅 (house)</option>
+                <option value="farm">🌾 農田 (farm)</option>
+                <option value="mine">⛏️ 金礦 (mine)</option>
+                <option value="barracks">⚔️ 兵營 (barracks)</option>
+                <option value="wall">🧱 城牆 (wall)</option>
+                <option value="tower">🏰 箭塔堡壘 (tower)</option>
+              </select>
+            </div>
+            <div class="field"><label>建築等級 (lv)</label>
+              <select id="hkTileLv"><option value="1">Lv.1</option><option value="2">Lv.2</option><option value="3">Lv.3</option></select>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button type="button" class="hk-btn solid" id="hkApplyTile">🗺️ 立即覆寫此格狀態</button>
+            <button type="button" class="hk-btn" id="hkJumpTile">📍 鏡頭飛到此座標</button>
+          </div>
+        </div>
+
+        <div class="hk-log" id="hkLog">
+          <div>[SYS] GOD_MODE_TERMINAL READY. Awaiting root command...</div>
+        </div>
+      </div>`,
+      true
+    );
+
+    const logLine = (msg, isErr = false) => {
+      const box = $("#hkLog");
+      if (!box) return;
+      const ts = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+      const div = document.createElement("div");
+      if (isErr) div.className = "err";
+      div.textContent = `[${ts}] ${msg}`;
+      box.prepend(div);
+    };
+
+    const fillPlayerFields = (accId) => {
+      const k = App.worldKingdoms?.[accId];
+      if (!k) return;
+      if ($("#hkGold")) $("#hkGold").value = String(Math.round(k.gold || 0));
+      if ($("#hkFood")) $("#hkFood").value = String(Math.round(k.food || 0));
+      if ($("#hkSoldiers")) $("#hkSoldiers").value = String(Math.round(k.soldiers || 0));
+      if ($("#hkTrophies")) $("#hkTrophies").value = String(Math.round(k.trophies || 0));
+      if ($("#hkStreak")) $("#hkStreak").value = String(Math.round(k.streak || 0));
+      if ($("#hkShield")) $("#hkShield").value = "";
+    };
+
+    const fillTileFields = (q, r) => {
+      const tk = App.tileKey(q, r);
+      const oid = App.tileOwnerIndex?.[tk] || "";
+      const t = oid ? App.worldKingdoms?.[oid]?.tiles?.[tk] : null;
+      if ($("#hkTileQ")) $("#hkTileQ").value = String(q);
+      if ($("#hkTileR")) $("#hkTileR").value = String(r);
+      if ($("#hkTileOwner")) $("#hkTileOwner").value = oid;
+      if ($("#hkTileType")) $("#hkTileType").value = t?.type && t.type !== "expanding" ? t.type : "empty";
+      if ($("#hkTileLv")) $("#hkTileLv").value = String(Math.max(1, Math.min(3, Number(t?.lv || 1))));
+    };
+
+    if ($("#hkPlayerSel")) {
+      if (state.playerId && App.worldKingdoms?.[state.playerId]) $("#hkPlayerSel").value = state.playerId;
+      fillPlayerFields($("#hkPlayerSel").value);
+      $("#hkPlayerSel").onchange = (e) => fillPlayerFields(e.target.value);
+    }
+    fillTileFields(selQ, selR);
+
+    $("#hkUseSelected").onclick = () => {
+      const q = state.selected ? state.selected.q : 0;
+      const r = state.selected ? state.selected.r : 0;
+      fillTileFields(q, r);
+      logLine(`LOADED_TILE (${q}, ${r})`);
+    };
+
+    $("#hkJumpTile").onclick = () => {
+      const q = Number($("#hkTileQ").value || 0);
+      const r = Number($("#hkTileR").value || 0);
+      App.closeModal();
+      if (App.centerOnTile) App.centerOnTile(q, r);
+    };
+
+    const runGodKingdom = async (payload, desc) => {
+      const accId = $("#hkPlayerSel")?.value;
+      if (!accId) { logLine("ERR: 未選擇目標王國", true); return; }
+      try {
+        const t0 = performance.now();
+        await App.api("admin_god_update_kingdom", { account_id: accId, ...payload });
+        if (App.loadWorldKingdoms) await App.loadWorldKingdoms();
+        fillPlayerFields(accId);
+        logLine(`OK :: ${desc} (${Math.round(performance.now() - t0)}ms)`);
+        App.sfx?.correct?.();
+      } catch (err) {
+        logLine(`ERR :: ${err.message}`, true);
+      }
+    };
+
+    $("#hkApplyPlayer").onclick = () => {
+      const payload = {
+        gold: Number($("#hkGold").value),
+        food: Number($("#hkFood").value),
+        soldiers: Number($("#hkSoldiers").value),
+        trophies: Number($("#hkTrophies").value),
+        streak: Number($("#hkStreak").value)
+      };
+      if ($("#hkShield").value.trim() !== "") payload.shield_minutes = Number($("#hkShield").value);
+      runGodKingdom(payload, `SET gold=${payload.gold} food=${payload.food} soldiers=${payload.soldiers} trophies=${payload.trophies}`);
+    };
+
+    $("#hkPresetRich").onclick = () => {
+      const g = Number($("#hkGold").value || 0) + 9999;
+      const f = Number($("#hkFood").value || 0) + 9999;
+      runGodKingdom({ gold: g, food: f }, `INJECT +9999 gold/food -> (${g}, ${f})`);
+    };
+
+    $("#hkPresetArmy").onclick = () => {
+      const s = Number($("#hkSoldiers").value || 0) + 200;
+      runGodKingdom({ soldiers: s }, `INJECT +200 soldiers -> ${s}`);
+    };
+
+    $("#hkInstantAll").onclick = () => runGodKingdom({ instant_finish_all: true }, "INSTANT_COMPLETE all busy tiles");
+    $("#hkClearShield").onclick = () => runGodKingdom({ shield_minutes: 0 }, "CLEAR shield_until");
+    $("#hkWipeKingdom").onclick = () => {
+      if (!confirm("⚠️ 確定要直接滅掉此玩家的王國嗎？")) return;
+      runGodKingdom({ wipe_kingdom: true }, "WIPE_KINGDOM executed");
+    };
+
+    $("#hkApplyTile").onclick = async () => {
+      const q = Number($("#hkTileQ").value);
+      const r = Number($("#hkTileR").value);
+      const owner_id = $("#hkTileOwner").value;
+      const type = $("#hkTileType").value;
+      const lv = Number($("#hkTileLv").value || 1);
+      try {
+        const t0 = performance.now();
+        await App.api("admin_god_edit_tile", { q, r, owner_id, type, lv, clear_busy: true });
+        if (App.loadWorldKingdoms) await App.loadWorldKingdoms();
+        logLine(`OK :: TILE (${q},${r}) -> owner=${owner_id ? owner_id.slice(0, 6) : "NEUTRAL"} type=${type} lv=${lv} (${Math.round(performance.now() - t0)}ms)`);
+        App.sfx?.build?.();
+      } catch (err) {
+        logLine(`ERR :: ${err.message}`, true);
+      }
+    };
+  };
 })(window.HexRealm);

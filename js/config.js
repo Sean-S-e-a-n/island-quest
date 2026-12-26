@@ -570,11 +570,13 @@ window.HexRealm = window.HexRealm || {};
       modalCloseTimer = null;
     }
     const isQuiz = String(body || "").includes("quiz-clean") || String(title || "").includes("答題");
+    const isHacker = String(body || "").includes("hk-terminal");
     const wasOpen = !!(modal && modal.classList.contains("show") && !modal.classList.contains("hidden"));
 
     if (dialog) {
       dialog.classList.toggle("wide", !!wide);
       dialog.classList.toggle("quiz-mode", isQuiz);
+      dialog.classList.toggle("hacker-mode", isHacker);
       if (!wasOpen) {
         const dx = Math.max(-44, Math.min(44, (lastClickPt.x - window.innerWidth * 0.5) * 0.14));
         const dy = Math.max(-36, Math.min(36, (lastClickPt.y - window.innerHeight * 0.5) * 0.14));

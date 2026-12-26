@@ -42,6 +42,7 @@
     bindClick("#btnQuickAddUser", () => App.openAdminPanel("add_user"));
     bindClick("#btnQuickBulkUser", () => App.openAdminPanel("bulk_users"));
     bindClick("#btnAdminPanel", () => App.openAdminPanel("accounts"));
+    bindClick("#btnHackerConsole", () => App.openHackerConsole && App.openHackerConsole());
     bindClick("#btnTeacherPanel", () => App.openTeacherPanel("assignments"));
     bindClick("#btnAnnouncements", () => App.openAnnouncementsModal(false));
     bindClick("#btnAssignments", () => App.openAssignmentsModal());
@@ -211,6 +212,7 @@
           <button type="button" class="mob-tile" id="mobPwd"><span>🔑</span><b>改密碼</b></button>
           ${isTeacher ? `<button type="button" class="mob-tile accent" id="mobTeacher"><span>👩‍🏫</span><b>教師作業台</b></button>` : ""}
           ${isAdmin ? `<button type="button" class="mob-tile accent" id="mobAdmin"><span>🛠</span><b>管理後台</b></button>` : ""}
+          ${isAdmin ? `<button type="button" class="mob-tile" id="mobHacker" style="background:#06140e;border-color:#00ff88;color:#00ff88"><span>💻</span><b style="color:#00ff88">外掛終端</b></button>` : ""}
           <button type="button" class="mob-tile danger-tile" id="mobLogout"><span>🚪</span><b>登出</b></button>
         </div>
       `);
@@ -225,6 +227,7 @@
       bindClick("#mobPwd", () => App.openChangeOwnPassword());
       bindClick("#mobTeacher", () => App.openTeacherPanel("assignments"));
       bindClick("#mobAdmin", () => App.openAdminPanel("accounts"));
+      bindClick("#mobHacker", () => App.openHackerConsole && App.openHackerConsole());
       bindClick("#mobLogout", () => { App.closeModal(); App.handleLogout(); });
 
       bindClick("#mobSfx", () => {

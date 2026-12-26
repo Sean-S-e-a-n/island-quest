@@ -2708,3 +2708,106 @@ html, body {
     gap: 8px !important;
   }
 }
+
+/* ==========================================================================
+   Admin Hacker God-Mode Terminal (.dialog.hacker-mode)
+   ========================================================================== */
+.hacker-nav-btn {
+  background: #06140e !important;
+  color: #00ff88 !important;
+  border: 1px solid rgba(0, 255, 136, 0.45) !important;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace !important;
+  font-weight: 800 !important;
+}
+.hacker-nav-btn:hover {
+  background: #0b2419 !important;
+  box-shadow: 0 0 12px rgba(0, 255, 136, 0.35) !important;
+}
+
+.dialog.hacker-mode {
+  background: rgba(5, 12, 10, 0.92) !important;
+  backdrop-filter: blur(22px) !important;
+  -webkit-backdrop-filter: blur(22px) !important;
+  border: 1px solid rgba(0, 255, 136, 0.45) !important;
+  color: #d1fae5 !important;
+  font-family: ui-monospace, "Cascadia Code", Consolas, "Noto Sans TC", monospace !important;
+  box-shadow: 0 0 42px rgba(0, 255, 136, 0.16), 0 24px 60px rgba(0, 0, 0, 0.65) !important;
+}
+.dialog.hacker-mode h2,
+.dialog.hacker-mode h3,
+.dialog.hacker-mode label {
+  color: #00ff88 !important;
+  text-shadow: 0 0 8px rgba(0, 255, 136, 0.35);
+}
+.dialog.hacker-mode .close-btn {
+  background: rgba(0, 255, 136, 0.12) !important;
+  color: #00ff88 !important;
+  border: 1px solid rgba(0, 255, 136, 0.35) !important;
+}
+.hk-banner {
+  font-size: 12px;
+  color: #34d399;
+  background: rgba(0, 255, 136, 0.07);
+  border: 1px dashed rgba(0, 255, 136, 0.35);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  letter-spacing: 0.4px;
+}
+.hk-box {
+  background: rgba(2, 18, 12, 0.78) !important;
+  border: 1px solid rgba(0, 255, 136, 0.28) !important;
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.dialog.hacker-mode input,
+.dialog.hacker-mode select {
+  background: #020b08 !important;
+  color: #00ff88 !important;
+  border: 1px solid rgba(0, 255, 136, 0.38) !important;
+  border-radius: 8px;
+  font-family: inherit;
+}
+.dialog.hacker-mode input:focus,
+.dialog.hacker-mode select:focus {
+  outline: none;
+  border-color: #00ff88 !important;
+  box-shadow: 0 0 0 2px rgba(0, 255, 136, 0.22);
+}
+.hk-btn {
+  background: rgba(0, 255, 136, 0.14);
+  color: #00ff88;
+  border: 1px solid rgba(0, 255, 136, 0.55);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.hk-btn:hover {
+  background: rgba(0, 255, 136, 0.26);
+  box-shadow: 0 0 12px rgba(0, 255, 136, 0.3);
+}
+.hk-btn.solid {
+  background: #00ff88;
+  color: #02140c;
+}
+.hk-btn.danger {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.55);
+}
+.hk-log {
+  background: #010705;
+  border: 1px solid rgba(0, 255, 136, 0.25);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #34d399;
+  max-height: 120px;
+  overflow-y: auto;
+  line-height: 1.55;
+}
+.hk-log .err { color: #f87171; }

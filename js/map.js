@@ -992,42 +992,7 @@ window.HexRealm = window.HexRealm || {};
     g.fillText(stars, cx, pillY + 6.1);
   }
 
-  function getWallMask(ownerKingdom, q, r) {
-    if (!ownerKingdom || !ownerKingdom.tiles) return 0;
-    let mask = 0;
-    for (let d = 0; d < 6; d++) {
-      const nk = App.tileKey(q + App.EDGE_DIRS[d][0], r + App.EDGE_DIRS[d][1]);
-      const nt = ownerKingdom.tiles[nk];
-      if (nt && (nt.type === "wall" || nt.type === "tower" || nt.type === "capital")) {
-        mask |= (1 << d);
-      }
-    }
-    return mask;
-  }
-
-  function bake2DBuilding(g, cx, cy, type, col, colDark, colLight, lv, wallMask = 0) {
-    // 2D 連續城牆石道銜接（在圓形徽章底層繪製）
-    if (type === "wall" && wallMask) {
-      const s = (App.CONFIG && App.CONFIG.HEX_SIZE) || 44;
-      const reach = s * 0.88;
-      g.save();
-      g.lineCap = "round";
-      g.beginPath();
-      for (let d = 0; d < 6; d++) {
-        if (!(wallMask & (1 << d))) continue;
-        const ang = (Math.PI / 180) * (60 * d);
-        g.moveTo(cx, cy);
-        g.lineTo(cx + Math.cos(ang) * reach, cy + Math.sin(ang) * reach);
-      }
-      g.strokeStyle = "#64748b";
-      g.lineWidth = 14;
-      g.stroke();
-      g.strokeStyle = "#cbd5e1";
-      g.lineWidth = 10.5;
-      g.stroke();
-      g.restore();
-    }
-
+  function bake2DBuilding(g, cx, cy, type, col, colDark, colLight, lv) {
     // 2D 清爽戰棋圓形徽章＋經典直覺圖標（預烘焙於離屏快取，零幀率負擔）
     const ICONS_2D = {
       capital: "👑",
@@ -1067,7 +1032,7 @@ window.HexRealm = window.HexRealm || {};
     drawLevelPillOn(g, cx, cy + (isCap ? 5 : 3), lv);
   }
 
-  function bake25DBuilding(g, cx, cy, type, col, colDark, colLight, lv, wallMask = 0) {
+  function bake25DBuilding(g, cx, cy, type, col, colDark, colLight, lv) {
     switch (type) {
       case "capital": {
         // 寬大地表陰影（最高最宏偉：總高 ~76px + 皇家燕尾旗）
@@ -1157,145 +1122,13 @@ window.HexRealm = window.HexRealm || {};
       }
 
       case "wall": {
-        if (!wallMask) {
-          // 獨立單格厚實石砌城牆（無相鄰牆/塔/主堡時）
-          drawIsoShadow(g, cx, cy + 4, 25, 10);
-          isoBox(g, cx, cy, 38, 14, 16, "#f8fafc", "#e2e8f0", "#94a3b8", 0);
-
-          g.strokeStyle = "rgba(71, 85, 105, 0.35)";
-          g.lineWidth = 0.85;
-          for (let z = 5.5; z <= 11; z += 5.5) {
-            const p1 = isoPt(cx, cy, -19, 7.1, z);
-            const p2 = isoPt(cx, cy,  19, 7.1, z);
-            g.beginPath();
-            g.moveTo(p1.x, p1.y);
-            g.lineTo(p2.x, p2.y);
-            g.stroke();
-          }
-          for (let x = -11; x <= 11; x += 11) {
-            const a = isoPt(cx, cy, x, 7.1, 5.5);
-            const b = isoPt(cx, cy, x, 7.1, 11);
-            g.beginPath();
-            g.moveTo(a.x, a.y);
-            g.lineTo(b.x, b.y);
-            g.stroke();
-          }
-
-          const merlonXs = [-14.5, -5, 4.5, 14];
-          for (let i = 0; i < merlonXs.length; i++) {
-            const mp = isoPt(cx, cy, merlonXs[i], 3.5, 16);
-            isoBox(g, mp.x, mp.y, 6.2, 5.5, 5, "#ffffff", "#e2e8f0", "#94a3b8", 0);
-          }
-          break;
-        }
-
-        // 自動連接連續 3D 城牆段（wallMask 0..63，由後往前繪製）
-        drawIsoShadow(g, cx, cy + 4, 22, 11);
-        const s = (App.CONFIG && App.CONFIG.HEX_SIZE) || 44;
-        const reach = s * 0.88;
-        const myScale = 0.78;
-        const wallW = 9;
-        const wallH = 16;
-
-        const drawWallArm = (d) => {
-          const ang = (Math.PI / 180) * (60 * d);
-          const ex = cx + Math.cos(ang) * reach;
-          const ey = cy + Math.sin(ang) * reach * myScale;
-          const dx = ex - cx;
-          const dy = ey - cy;
-          const len = Math.hypot(dx, dy) || 1;
-          const nx = (-dy / len) * (wallW * 0.5);
-          const ny = (dx / len) * (wallW * 0.5);
-
-          const b0L = { x: cx + nx, y: cy + ny };
-          const b0R = { x: cx - nx, y: cy - ny };
-          const b1R = { x: ex - nx, y: ey - ny };
-          const b1L = { x: ex + nx, y: ey + ny };
-
-          const t0L = { x: b0L.x, y: b0L.y - wallH };
-          const t0R = { x: b0R.x, y: b0R.y - wallH };
-          const t1R = { x: b1R.x, y: b1R.y - wallH };
-          const t1L = { x: b1L.x, y: b1L.y - wallH };
-
-          // 選擇面向鏡頭（外法線 y >= 0）的垂直石牆立面
-          let fB0, fB1, fT1, fT0, faceNx;
-          if (ny >= 0) {
-            fB0 = b0L; fB1 = b1L; fT1 = t1L; fT0 = t0L;
-            faceNx = nx;
-          } else {
-            fB0 = b0R; fB1 = b1R; fT1 = t1R; fT0 = t0R;
-            faceNx = -nx;
-          }
-          const sideCol = faceNx > 0.6 ? "#94a3b8" : "#cbd5e1";
-
-          // 若牆段朝下延伸，補繪端面避免接縫缺口
-          if (dy > 2) {
-            fillPoly(g, [t1L, t1R, b1R, b1L], "#94a3b8", "rgba(15, 23, 42, 0.16)", 0.7);
-          }
-
-          // 垂直石牆立面
-          fillPoly(g, [fT0, fT1, fB1, fB0], sideCol, "rgba(15, 23, 42, 0.22)", 0.8);
-
-          // 石牆磚縫中線
-          g.strokeStyle = "rgba(71, 85, 105, 0.32)";
-          g.lineWidth = 0.75;
-          g.beginPath();
-          g.moveTo(fB0.x, fB0.y - wallH * 0.5);
-          g.lineTo(fB1.x, fB1.y - wallH * 0.5);
-          g.stroke();
-
-          // 頂部走道面
-          fillPoly(g, [t0L, t1L, t1R, t0R], "#f8fafc", "rgba(15, 23, 42, 0.18)", 0.8);
-
-          // 兩座潔白立體垛口齒（沿走道中後段均勻排列）
-          const mFracs = [0.42, 0.78];
-          const ux = dx / len;
-          const uy = dy / len;
-          const ml = 2.6;
-          const mw = wallW * 0.34;
-          const mh = 4.2;
-          const pnx = (-dy / len) * mw;
-          const pny = (dx / len) * mw;
-          for (let i = 0; i < mFracs.length; i++) {
-            const mx = cx + dx * mFracs[i];
-            const my = cy + dy * mFracs[i] - wallH;
-            const mb1 = { x: mx - ux * ml + pnx, y: my - uy * ml + pny };
-            const mb2 = { x: mx + ux * ml + pnx, y: my + uy * ml + pny };
-            const mb3 = { x: mx + ux * ml - pnx, y: my + uy * ml - pny };
-            const mb4 = { x: mx - ux * ml - pnx, y: my - uy * ml - pny };
-            const mt1 = { x: mb1.x, y: mb1.y - mh };
-            const mt2 = { x: mb2.x, y: mb2.y - mh };
-            const mt3 = { x: mb3.x, y: mb3.y - mh };
-            const mt4 = { x: mb4.x, y: mb4.y - mh };
-            if (ny >= 0) {
-              fillPoly(g, [mt1, mt2, mb2, mb1], sideCol, "rgba(15, 23, 42, 0.18)", 0.65);
-            } else {
-              fillPoly(g, [mt4, mt3, mb3, mb4], sideCol, "rgba(15, 23, 42, 0.18)", 0.65);
-            }
-            fillPoly(g, [mt1, mt2, mt3, mt4], "#ffffff", "rgba(15, 23, 42, 0.16)", 0.65);
-          }
-        };
-
-        // 1. 先繪製上方延伸牆段 (d = 4, 5, 3)
-        const upperDirs = [4, 5, 3];
-        for (let i = 0; i < upperDirs.length; i++) {
-          const d = upperDirs[i];
-          if (wallMask & (1 << d)) drawWallArm(d);
-        }
-
-        // 2. 中央轉角棱堡墩台 (h: 17 + 頂部垛齒 -> 總高 ~22px)
+        // 中央 3D 石砌棱堡墩台（連續城牆橫樑改由螢幕空間即時投射，任何傾斜角度皆 100% 無縫銜接）
+        drawIsoShadow(g, cx, cy + 4, 18, 9);
         isoBox(g, cx, cy, 18, 18, 17, "#f8fafc", "#e2e8f0", "#94a3b8", 0);
         const hubMerlons = [[-5.5, -5.5], [5.5, -5.5], [-5.5, 5.5], [5.5, 5.5]];
         for (let i = 0; i < hubMerlons.length; i++) {
           const hp = isoPt(cx, cy, hubMerlons[i][0], hubMerlons[i][1], 17);
           isoBox(g, hp.x, hp.y, 4.6, 4.6, 4.2, "#ffffff", "#e2e8f0", "#94a3b8", 0);
-        }
-
-        // 3. 後繪製下方延伸牆段 (d = 0, 2, 1)
-        const lowerDirs = [0, 2, 1];
-        for (let i = 0; i < lowerDirs.length; i++) {
-          const d = lowerDirs[i];
-          if (wallMask & (1 << d)) drawWallArm(d);
         }
         break;
       }
@@ -1581,27 +1414,121 @@ window.HexRealm = window.HexRealm || {};
     drawLevelPillOn(g, cx, cy, lv);
   }
 
-  function getBuildingSprite(mode, type, bannerColor, lv, wallMask = 0) {
+  function getBuildingSprite(mode, type, bannerColor, lv) {
     const cleanLv = Math.max(1, Math.min(3, Number(lv) || 1));
     const col = bannerColor || "#2563eb";
-    const cleanMask = type === "wall" ? (Number(wallMask) || 0) : 0;
-    const key = type === "wall"
-      ? `${mode}_wall_${col}_${cleanLv}_${cleanMask}`
-      : `${mode}_${type}_${col}_${cleanLv}`;
+    const key = `${mode}_${type}_${col}_${cleanLv}`;
     let spr = buildingSpriteCache.get(key);
     if (!spr) {
       const { c, g } = createOffscreen(BLD_W, BLD_H);
       const colDark = shadeHex(col, 0.72);
       const colLight = shadeHex(col, 1.15);
       if (mode === "2d") {
-        bake2DBuilding(g, BLD_AX, BLD_AY, type, col, colDark, colLight, cleanLv, cleanMask);
+        bake2DBuilding(g, BLD_AX, BLD_AY, type, col, colDark, colLight, cleanLv);
       } else {
-        bake25DBuilding(g, BLD_AX, BLD_AY, type, col, colDark, colLight, cleanLv, cleanMask);
+        bake25DBuilding(g, BLD_AX, BLD_AY, type, col, colDark, colLight, cleanLv);
       }
       buildingSpriteCache.set(key, c);
       spr = c;
     }
     return spr;
+  }
+
+  /* -------------------- 螢幕空間連續城牆橫樑（鎖定六角投影中心） -------------------- */
+  function drawConnectedWallBeam(spA, spB, mode) {
+    const dx = spB.x - spA.x;
+    const dy = spB.y - spA.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.5) return;
+
+    const avgScale = (spA.scale + spB.scale) * 0.5;
+
+    if (mode === "2d") {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(spA.x, spA.y);
+      ctx.lineTo(spB.x, spB.y);
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 13 * avgScale;
+      ctx.stroke();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 10 * avgScale;
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    const wallH = 16 * avgScale;
+    const halfW = 4.6 * avgScale;
+    const nx = (-dy / len) * halfW;
+    const ny = (dx / len) * halfW;
+    const strokeW = Math.max(0.7, 0.85 * avgScale);
+
+    const bAL = { x: spA.x + nx, y: spA.y + ny };
+    const bAR = { x: spA.x - nx, y: spA.y - ny };
+    const bBL = { x: spB.x + nx, y: spB.y + ny };
+    const bBR = { x: spB.x - nx, y: spB.y - ny };
+
+    const tAL = { x: bAL.x, y: bAL.y - wallH };
+    const tAR = { x: bAR.x, y: bAR.y - wallH };
+    const tBL = { x: bBL.x, y: bBL.y - wallH };
+    const tBR = { x: bBR.x, y: bBR.y - wallH };
+
+    // 選擇朝向螢幕下方（面對觀察者）的垂直石牆立面
+    let fB0, fB1, fT1, fT0, faceNx;
+    if (ny >= 0) {
+      fB0 = bAL; fB1 = bBL; fT1 = tBL; fT0 = tAL;
+      faceNx = nx;
+    } else {
+      fB0 = bAR; fB1 = bBR; fT1 = tBR; fT0 = tAR;
+      faceNx = -nx;
+    }
+    const sideCol = faceNx > 0.35 * avgScale ? "#94a3b8" : "#cbd5e1";
+
+    // 1. 垂直陰影石牆立面 + 灰漿邊框與中線磚縫
+    fillPoly(ctx, [fT0, fT1, fB1, fB0], sideCol, "#64748b", strokeW);
+    ctx.strokeStyle = "rgba(100, 116, 139, 0.55)";
+    ctx.lineWidth = Math.max(0.6, 0.75 * avgScale);
+    ctx.beginPath();
+    ctx.moveTo(fB0.x, fB0.y - wallH * 0.5);
+    ctx.lineTo(fB1.x, fB1.y - wallH * 0.5);
+    ctx.stroke();
+
+    // 2. 向陽頂部石砌走道面
+    fillPoly(ctx, [tAL, tBL, tBR, tAR], "#f8fafc", "#94a3b8", strokeW);
+
+    // 3. 沿走道中段繪製 2 座潔白立體垛口齒
+    const ux = dx / len;
+    const uy = dy / len;
+    const ml = 2.8 * avgScale;
+    const mw = 3.1 * avgScale;
+    const mh = 4.2 * avgScale;
+    const pnx = (-dy / len) * mw;
+    const pny = (dx / len) * mw;
+    const merlonStroke = Math.max(0.6, 0.7 * avgScale);
+    const mFracs = [0.38, 0.62];
+
+    for (let i = 0; i < mFracs.length; i++) {
+      const f = mFracs[i];
+      const mx = spA.x + dx * f;
+      const my = spA.y + dy * f - wallH;
+      const mb1 = { x: mx - ux * ml + pnx, y: my - uy * ml + pny };
+      const mb2 = { x: mx + ux * ml + pnx, y: my + uy * ml + pny };
+      const mb3 = { x: mx + ux * ml - pnx, y: my + uy * ml - pny };
+      const mb4 = { x: mx - ux * ml - pnx, y: my - uy * ml - pny };
+      const mt1 = { x: mb1.x, y: mb1.y - mh };
+      const mt2 = { x: mb2.x, y: mb2.y - mh };
+      const mt3 = { x: mb3.x, y: mb3.y - mh };
+      const mt4 = { x: mb4.x, y: mb4.y - mh };
+
+      if (ny >= 0) {
+        fillPoly(ctx, [mt1, mt2, mb2, mb1], sideCol, "#64748b", merlonStroke);
+      } else {
+        fillPoly(ctx, [mt4, mt3, mb3, mb4], sideCol, "#64748b", merlonStroke);
+      }
+      fillPoly(ctx, [mt1, mt2, mt3, mt4], "#ffffff", "#94a3b8", merlonStroke);
+    }
   }
 
   function getBrokenSprite(mode) {
@@ -2144,6 +2071,8 @@ window.HexRealm = window.HexRealm || {};
     const capitalLabels = [];
     const busyLabels = [];
     const siegeOverlays = [];
+    const wallBeams = [];
+    const buildingDraws = [];
     let selectedTowerPos = null;
 
     const br = s - 1.5;
@@ -2246,7 +2175,7 @@ window.HexRealm = window.HexRealm || {};
             ctx.stroke();
           }
 
-          // 單次 drawImage 繪製直立 2.5D 真立體建築或廢墟精靈（自然近大遠小）
+          // 收集直立 2.5D/2D 建築精靈與螢幕空間連續城牆橫樑（於地面層之後依深度排序繪製）
           if (hasFacility) {
             const isBroken = !!(
               isSiegeTarget &&
@@ -2254,19 +2183,44 @@ window.HexRealm = window.HexRealm || {};
                 (siege.tileHp && typeof siege.tileHp[key] === "number" && siege.tileHp[key] <= 0))
             );
 
-            const wallMask = (!isBroken && tileData.type === "wall")
-              ? getWallMask(ownerKingdom, q, r)
-              : 0;
+            if (!isBroken && tileData.type === "wall") {
+              for (let d = 0; d < 6; d++) {
+                const nq = q + App.EDGE_DIRS[d][0];
+                const nr = r + App.EDGE_DIRS[d][1];
+                const nk = App.tileKey(nq, nr);
+                const nt = ownerKingdom.tiles[nk];
+                if (!nt || !nt.type) continue;
+                const isWallNeighbor = nt.type === "wall";
+                if (isWallNeighbor && d >= 3) continue;
+                if (!isWallNeighbor && nt.type !== "tower" && nt.type !== "capital") continue;
+
+                const nIsBroken = !!(
+                  isSiegeTarget &&
+                  ((siege.brokenTiles && siege.brokenTiles[nk]) ||
+                    (siege.tileHp && typeof siege.tileHp[nk] === "number" && siege.tileHp[nk] <= 0))
+                );
+                if (nIsBroken) continue;
+
+                const posB = hexToPixel(nq, nr);
+                const spB = worldToScreen(posB.x, posB.y);
+                wallBeams.push({
+                  kind: 0,
+                  spA: sp,
+                  spB,
+                  sortY: Math.max(sp.y, spB.y)
+                });
+              }
+            }
+
             const bSpr = isBroken
               ? getBrokenSprite(mode)
-              : getBuildingSprite(mode, tileData.type, bannerCol, tileData.lv, wallMask);
-            ctx.drawImage(
-              bSpr,
-              sp.x - BLD_AX * sp.scale,
-              sp.y - BLD_AY * sp.scale,
-              BLD_W * sp.scale,
-              BLD_H * sp.scale
-            );
+              : getBuildingSprite(mode, tileData.type, bannerCol, tileData.lv);
+            buildingDraws.push({
+              kind: 1,
+              spr: bSpr,
+              sp,
+              sortY: sp.y
+            });
 
             if (tileData.type === "capital") {
               capitalLabels.push({
@@ -2356,6 +2310,54 @@ window.HexRealm = window.HexRealm || {};
           ctx.strokeStyle = "#facc15";
           ctx.lineWidth = 3.2 * sp.scale;
           ctx.stroke();
+        }
+      }
+    }
+
+    // 1.5 繪製連續城牆橫樑與直立建築精靈（100% 鎖定即時投影中心，任何傾斜角皆無縫銜接）
+    if (mode === "2d") {
+      if (wallBeams.length > 0) {
+        wallBeams.sort((a, b) => a.sortY - b.sortY);
+        for (let i = 0; i < wallBeams.length; i++) {
+          drawConnectedWallBeam(wallBeams[i].spA, wallBeams[i].spB, mode);
+        }
+      }
+      for (let i = 0; i < buildingDraws.length; i++) {
+        const bd = buildingDraws[i];
+        ctx.drawImage(
+          bd.spr,
+          bd.sp.x - BLD_AX * bd.sp.scale,
+          bd.sp.y - BLD_AY * bd.sp.scale,
+          BLD_W * bd.sp.scale,
+          BLD_H * bd.sp.scale
+        );
+      }
+    } else if (wallBeams.length === 0) {
+      for (let i = 0; i < buildingDraws.length; i++) {
+        const bd = buildingDraws[i];
+        ctx.drawImage(
+          bd.spr,
+          bd.sp.x - BLD_AX * bd.sp.scale,
+          bd.sp.y - BLD_AY * bd.sp.scale,
+          BLD_W * bd.sp.scale,
+          BLD_H * bd.sp.scale
+        );
+      }
+    } else {
+      const renderItems = wallBeams.concat(buildingDraws);
+      renderItems.sort((a, b) => (a.sortY - b.sortY) || (a.kind - b.kind));
+      for (let i = 0; i < renderItems.length; i++) {
+        const item = renderItems[i];
+        if (item.kind === 0) {
+          drawConnectedWallBeam(item.spA, item.spB, mode);
+        } else {
+          ctx.drawImage(
+            item.spr,
+            item.sp.x - BLD_AX * item.sp.scale,
+            item.sp.y - BLD_AY * item.sp.scale,
+            BLD_W * item.sp.scale,
+            BLD_H * item.sp.scale
+          );
         }
       }
     }
