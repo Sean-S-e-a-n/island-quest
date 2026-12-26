@@ -2,21 +2,21 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>六角王國｜HEX REALM</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261225n" />
+  <link rel="stylesheet" href="css/style.css?v=20261226a" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="js/config.js?v=20261225n"></script>
-  <script defer src="js/sound.js?v=20261225n"></script>
-  <script defer src="js/map.js?v=20261225n"></script>
-  <script defer src="js/auth.js?v=20261225n"></script>
-  <script defer src="js/guilds.js?v=20261225n"></script>
-  <script defer src="js/gameplay.js?v=20261225n"></script>
-  <script defer src="js/admin.js?v=20261225n"></script>
-  <script defer src="js/main.js?v=20261225n"></script>
+  <script defer src="js/config.js?v=20261226a"></script>
+  <script defer src="js/sound.js?v=20261226a"></script>
+  <script defer src="js/map.js?v=20261226a"></script>
+  <script defer src="js/auth.js?v=20261226a"></script>
+  <script defer src="js/guilds.js?v=20261226a"></script>
+  <script defer src="js/gameplay.js?v=20261226a"></script>
+  <script defer src="js/admin.js?v=20261226a"></script>
+  <script defer src="js/main.js?v=20261226a"></script>
 </head>
 <body>
   <!-- Auth Overlay -->
@@ -190,6 +190,28 @@
       <button id="closeSectorCard" type="button" class="close-btn" aria-label="關閉">×</button>
       <div id="sectorCardBody"></div>
     </section>
+
+    <!-- Mobile & Tablet Floating Bottom Dock (<= 960px) -->
+    <nav id="mobileDock" class="mobile-dock" aria-label="行動快捷列">
+      <button type="button" class="mob-dock-btn primary-dock" id="mobQuiz">
+        <span class="mob-ico">📚</span><span class="mob-txt">答題</span>
+      </button>
+      <button type="button" class="mob-dock-btn" id="mobAssign">
+        <span class="mob-ico">📝</span><span class="mob-txt">作業</span>
+        <span id="mobAssignBadge" class="mob-badge" style="display:none">0</span>
+      </button>
+      <button type="button" class="mob-dock-btn" id="mobWorld">
+        <span class="mob-ico">🌍</span><span class="mob-txt">世界</span>
+      </button>
+      <button type="button" class="mob-dock-btn" id="mobGuild">
+        <span class="mob-ico">🤝</span><span class="mob-txt">公會</span>
+        <span id="mobGuildBadge" class="mob-badge alert" style="display:none">0</span>
+      </button>
+      <button type="button" class="mob-dock-btn" id="mobMore">
+        <span class="mob-ico">☰</span><span class="mob-txt">選單</span>
+        <span id="mobMoreBadge" class="mob-badge alert" style="display:none">0</span>
+      </button>
+    </nav>
   </main>
 
   <!-- Modal Dialog -->

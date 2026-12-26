@@ -172,6 +172,24 @@
       }
       guildPendingBadge.textContent = String(pendingCount);
       guildPendingBadge.style.display = pendingCount > 0 ? "inline-flex" : "none";
+      const mobGB = $("#mobGuildBadge");
+      if (mobGB) {
+        mobGB.textContent = String(pendingCount);
+        mobGB.style.display = pendingCount > 0 ? "inline-flex" : "none";
+      }
+    }
+
+    const mobAB = $("#mobAssignBadge");
+    if (mobAB) {
+      const pendingAssign = (state.assignments || []).filter((a) => a && !a.claimed_at).length;
+      mobAB.textContent = String(pendingAssign);
+      mobAB.style.display = pendingAssign > 0 ? "inline-flex" : "none";
+    }
+    const mobMB = $("#mobMoreBadge");
+    if (mobMB) {
+      const unread = Number(state.unreadBattles || 0);
+      mobMB.textContent = String(unread);
+      mobMB.style.display = unread > 0 ? "inline-flex" : "none";
     }
 
     const badge = $("#roleBadge");

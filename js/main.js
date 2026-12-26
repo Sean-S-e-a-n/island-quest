@@ -163,6 +163,111 @@
       if (App.renderMap) App.renderMap();
     });
 
+    // 手機／平板底部懸浮 Dock 與蘋果風九宮格選單
+    bindClick("#mobQuiz", () => { App.sfx?.click?.(); App.openHomeQuizModal(); });
+    bindClick("#mobAssign", () => { App.sfx?.click?.(); App.openAssignmentsModal(); });
+    bindClick("#mobWorld", () => { App.sfx?.click?.(); App.openWorldListModal(); });
+    bindClick("#mobGuild", () => { App.sfx?.click?.(); App.openGuildsModal("my"); });
+    bindClick("#mobMore", () => {
+      App.sfx?.click?.();
+      const isAdmin = state.role === "admin";
+      const isTeacher = state.role === "teacher" || isAdmin;
+      const muted = Boolean(App.sfx?.isMuted?.());
+      const bgmOn = Boolean(App.bgm?.isOn?.());
+      const curMode = App.getRenderMode ? App.getRenderMode() : "2.5d";
+      const curTilt = Math.round((App.getTiltY ? App.getTiltY() : 0.72) * 100);
+      const unread = Number(state.unreadBattles || 0);
+      const myName = state.kingdom?.kingdom_name || state.kingdom?.name || state.name || state.username || "領主";
+
+      App.openModal("☰ 王國選單", `
+        <div class="mob-profile-strip">
+          <div>
+            <b>${esc(myName)}</b>
+            <small>${esc(state.className || "未分班")} · ⬡ ${Object.keys(state.kingdom?.tiles || {}).length} 格 · 🔥 ${Number(state.kingdom?.streak || 0)}</small>
+          </div>
+          <button type="button" class="secondary sm-btn" id="mobEditName">✏️ 改名</button>
+        </div>
+
+        <div class="mob-view-strip">
+          <div class="mob-seg">
+            <button type="button" class="mob-seg-btn ${curMode === "2d" ? "active" : ""}" data-mob-rmode="2d">2D</button>
+            <button type="button" class="mob-seg-btn ${curMode === "2.5d" ? "active" : ""}" data-mob-rmode="2.5d">2.5D</button>
+          </div>
+          <label class="mob-tilt-wrap">
+            <span>📐 <b id="mobTiltVal">${curTilt >= 99 ? "2D" : curTilt + "%"}</b></span>
+            <input id="mobTiltSlider" type="range" min="50" max="100" step="1" value="${curTilt}" />
+          </label>
+        </div>
+
+        <div class="mob-grid">
+          <button type="button" class="mob-tile" id="mobGoHome"><span>👑</span><b>回首都</b></button>
+          <button type="button" class="mob-tile" id="mobRefresh"><span>🔄</span><b>刷新地圖</b></button>
+          <button type="button" class="mob-tile" id="mobAnnounce"><span>📢</span><b>公告</b></button>
+          <button type="button" class="mob-tile" id="mobBattles"><span>📜</span><b>戰報${unread > 0 ? ` (${unread})` : ""}</b></button>
+          <button type="button" class="mob-tile" id="mobLeader"><span>🏆</span><b>排行榜</b></button>
+          <button type="button" class="mob-tile" id="mobGuide"><span>📖</span><b>玩法教學</b></button>
+          <button type="button" class="mob-tile" id="mobSfx"><span>${muted ? "🔇" : "🔊"}</span><b>${muted ? "已靜音" : "音效開"}</b></button>
+          <button type="button" class="mob-tile" id="mobBgm"><span>${bgmOn ? "🎵" : "🔕"}</span><b>${bgmOn ? "音樂開" : "音樂關"}</b></button>
+          <button type="button" class="mob-tile" id="mobPwd"><span>🔑</span><b>改密碼</b></button>
+          ${isTeacher ? `<button type="button" class="mob-tile accent" id="mobTeacher"><span>👩‍🏫</span><b>教師作業台</b></button>` : ""}
+          ${isAdmin ? `<button type="button" class="mob-tile accent" id="mobAdmin"><span>🛠</span><b>管理後台</b></button>` : ""}
+          <button type="button" class="mob-tile danger-tile" id="mobLogout"><span>🚪</span><b>登出</b></button>
+        </div>
+      `);
+
+      bindClick("#mobEditName", () => { App.closeModal(); setTimeout(() => $("#editPlayer")?.click(), 170); });
+      bindClick("#mobGoHome", () => { App.closeModal(); App.centerOnHome?.(); });
+      bindClick("#mobRefresh", async () => { App.closeModal(); await App.loadWorldKingdoms?.().catch(() => {}); });
+      bindClick("#mobAnnounce", () => App.openAnnouncementsModal(false));
+      bindClick("#mobBattles", () => App.openBattleLogsModal());
+      bindClick("#mobLeader", () => App.openLeaderboardModal("player"));
+      bindClick("#mobGuide", () => App.openGuideModal());
+      bindClick("#mobPwd", () => App.openChangeOwnPassword());
+      bindClick("#mobTeacher", () => App.openTeacherPanel("assignments"));
+      bindClick("#mobAdmin", () => App.openAdminPanel("accounts"));
+      bindClick("#mobLogout", () => { App.closeModal(); App.handleLogout(); });
+
+      bindClick("#mobSfx", () => {
+        App.sfx?.toggleMute?.();
+        const m = Boolean(App.sfx?.isMuted?.());
+        const el = $("#mobSfx");
+        if (el) el.innerHTML = `<span>${m ? "🔇" : "🔊"}</span><b>${m ? "已靜音" : "音效開"}</b>`;
+        if ($("#btnToggleMute")) $("#btnToggleMute").textContent = m ? "🔇" : "🔊";
+      });
+      bindClick("#mobBgm", () => {
+        App.bgm?.toggle?.();
+        const on = Boolean(App.bgm?.isOn?.());
+        const el = $("#mobBgm");
+        if (el) el.innerHTML = `<span>${on ? "🎵" : "🔕"}</span><b>${on ? "音樂開" : "音樂關"}</b>`;
+        if ($("#btnToggleBgm")) $("#btnToggleBgm").textContent = on ? "🎵" : "🔕";
+      });
+
+      document.querySelectorAll("[data-mob-rmode]").forEach((b) => {
+        b.onclick = () => {
+          const m = b.dataset.mobRmode;
+          if (m === "2.5d" && App.getTiltY?.() >= 0.99) App.setTiltY?.(0.72);
+          else App.setRenderMode?.(m);
+          syncModeBtns();
+          const curM = App.getRenderMode?.() || m;
+          const pct = Math.round((App.getTiltY?.() || 0.72) * 100);
+          document.querySelectorAll("[data-mob-rmode]").forEach((x) => x.classList.toggle("active", x.dataset.mobRmode === curM));
+          if ($("#mobTiltSlider")) $("#mobTiltSlider").value = String(pct);
+          if ($("#mobTiltVal")) $("#mobTiltVal").textContent = pct >= 99 ? "2D" : `${pct}%`;
+        };
+      });
+      const mSlider = $("#mobTiltSlider");
+      if (mSlider) {
+        mSlider.oninput = (e) => {
+          const pct = Number(e.target.value);
+          App.setTiltY?.(pct / 100);
+          syncModeBtns();
+          const curM = App.getRenderMode?.() || "2.5d";
+          document.querySelectorAll("[data-mob-rmode]").forEach((x) => x.classList.toggle("active", x.dataset.mobRmode === curM));
+          if ($("#mobTiltVal")) $("#mobTiltVal").textContent = pct >= 99 ? "2D" : `${pct}%`;
+        };
+      }
+    });
+
     // 王國名稱與旗幟顏色編輯
     bindClick("#editPlayer", () => {
       const curName = state.kingdom?.kingdom_name || state.kingdom?.name || state.name || state.username;
