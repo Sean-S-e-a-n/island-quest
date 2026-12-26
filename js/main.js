@@ -73,6 +73,7 @@
     bindClick("#btnTeacherPanel", () => App.openTeacherPanel("assignments"));
     bindClick("#btnAnnouncements", () => App.openAnnouncementsModal(false));
     bindClick("#btnAssignments", () => App.openAssignmentsModal());
+    bindClick("#btnDailyQuests", () => App.openDailyQuestsModal("quests"));
     bindClick("#btnWorldList", () => App.openWorldListModal());
     bindClick("#btnBattleLogs", () => App.openBattleLogsModal());
     bindClick("#btnGuilds", () => App.openGuildsModal("my"));
@@ -135,21 +136,44 @@
       }
     });
 
-    // 右上地圖控制（含 真3D / 流暢2.5D / 2D 視角與左右拖曳傾斜滑桿＋360°旋轉）
+    // 右上地圖控制（含 真3D / 流暢2.5D / 2D 視角與左右拖曳傾斜滑桿＋360°旋轉＋日夜光影＋拍王國）
     const tiltSlider = $("#tiltSlider");
     const tiltLabel = $("#tiltValueLabel");
     const rotPair = $("#rotate3dControls");
+    const btn3dTime = $("#btn3dTime");
+    const getTimeIcon = () => {
+      const tod = App.get3DTimeOfDay ? App.get3DTimeOfDay() : "day";
+      if (tod === "sunset" || tod === "dusk") return "🌇";
+      if (tod === "night") return "🌙";
+      return "☀️";
+    };
+    const sync3dTimeIcon = () => {
+      if (btn3dTime) btn3dTime.textContent = getTimeIcon();
+    };
     const syncModeBtns = () => {
       const cur = App.getRenderMode ? App.getRenderMode() : "3d";
       document.querySelectorAll("[data-rmode]").forEach((b) => {
         b.classList.toggle("active", b.dataset.rmode === cur);
       });
       if (rotPair) rotPair.style.display = cur === "3d" ? "flex" : "none";
+      if (btn3dTime) btn3dTime.style.display = cur === "3d" ? "" : "none";
+      sync3dTimeIcon();
       const ty = App.getTiltY ? App.getTiltY() : (cur === "2d" ? 1.0 : 0.72);
       const pct = Math.round(ty * 100);
       if (tiltSlider) tiltSlider.value = String(pct);
       if (tiltLabel) tiltLabel.textContent = cur === "2d" ? "2D" : `${pct}%`;
     };
+    if (btn3dTime) {
+      btn3dTime.onclick = () => {
+        App.cycle3DTimeOfDay?.();
+        sync3dTimeIcon();
+        App.sfx?.click?.();
+      };
+    }
+    bindClick("#btnPhotoShot", () => {
+      App.captureKingdomPhoto?.();
+      App.sfx?.click?.();
+    });
     document.querySelectorAll("[data-rmode]").forEach((btn) => {
       btn.onclick = () => {
         const target = btn.dataset.rmode;
@@ -209,6 +233,8 @@
       const curMode = App.getRenderMode ? App.getRenderMode() : "2.5d";
       const curTilt = Math.round((App.getTiltY ? App.getTiltY() : 0.72) * 100);
       const unread = Number(state.unreadBattles || 0);
+      const dailyClaimable = Number($("#dailyQuestBadge")?.textContent || 0);
+      const timeIcon = getTimeIcon();
       const myName = state.kingdom?.kingdom_name || state.kingdom?.name || state.name || state.username || "領主";
 
       App.openModal("☰ 王國選單", `
@@ -233,6 +259,9 @@
         </div>
 
         <div class="mob-grid">
+          <button type="button" class="mob-tile" id="mobDailyQuests"><span>🏅</span><b>每日任務${dailyClaimable > 0 ? ` (${dailyClaimable})` : ""}</b></button>
+          ${curMode === "3d" ? `<button type="button" class="mob-tile" id="mob3dTime"><span>${timeIcon}</span><b>光影</b></button>` : ""}
+          <button type="button" class="mob-tile" id="mobPhotoShot"><span>📷</span><b>拍王國</b></button>
           <button type="button" class="mob-tile" id="mobGoHome"><span>👑</span><b>回首都</b></button>
           <button type="button" class="mob-tile" id="mobRefresh"><span>🔄</span><b>刷新地圖</b></button>
           <button type="button" class="mob-tile" id="mobAnnounce"><span>📢</span><b>公告</b></button>
@@ -249,6 +278,19 @@
         </div>
       `);
 
+      bindClick("#mobDailyQuests", () => App.openDailyQuestsModal("quests"));
+      bindClick("#mob3dTime", () => {
+        App.cycle3DTimeOfDay?.();
+        sync3dTimeIcon();
+        App.sfx?.click?.();
+        const el = $("#mob3dTime");
+        if (el) el.innerHTML = `<span>${getTimeIcon()}</span><b>光影</b>`;
+      });
+      bindClick("#mobPhotoShot", () => {
+        App.closeModal();
+        App.sfx?.click?.();
+        setTimeout(() => App.captureKingdomPhoto?.(), 160);
+      });
       bindClick("#mobEditName", () => { App.closeModal(); setTimeout(() => $("#editPlayer")?.click(), 170); });
       bindClick("#mobGoHome", () => { App.closeModal(); App.centerOnHome?.(); });
       bindClick("#mobRefresh", async () => { App.closeModal(); await App.loadWorldKingdoms?.().catch(() => {}); });

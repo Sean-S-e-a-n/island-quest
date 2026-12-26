@@ -124,6 +124,21 @@
         </div>
         ${proposalsHtml}
        </div>
+       <details class="guild-chat-details" data-gchat="${esc(g.id)}">
+        <summary>💬 公會戰術留言板（最新 30 則）</summary>
+        <div class="gchat-list" id="gchatList_${esc(g.id)}">
+         <div class="gchat-empty">展開以載入最新戰術留言…</div>
+        </div>
+        <div class="gchat-quick">
+         <button type="button" class="secondary sm-btn" data-gchat-quick="${esc(g.id)}" data-msg="📣 大家快同意聯軍！">📣 大家快同意聯軍！</button>
+         <button type="button" class="secondary sm-btn" data-gchat-quick="${esc(g.id)}" data-msg="🛡️ 請求支援聯防！">🛡️ 請求支援聯防！</button>
+        </div>
+        <div class="gchat-bar">
+         <input type="text" class="gchat-input" data-gchat-input="${esc(g.id)}" maxlength="200" placeholder="輸入戰術留言…" />
+         <button type="button" class="primary sm-btn" data-gchat-send="${esc(g.id)}">發送</button>
+         <button type="button" class="secondary sm-btn" data-gchat-refresh="${esc(g.id)}" title="重新整理留言" aria-label="重新整理留言">🔄</button>
+        </div>
+       </details>
       </div>
     `;
     }).join("");
@@ -234,6 +249,107 @@
         const bonusSoldiers = Math.max(0, Number(btn.dataset.bonus || 0));
         App.closeModal();
         if (App.startSiege) App.startSiege(targetId, { coalitionId, bonusSoldiers });
+      };
+    });
+
+    function formatChatTime(ts) {
+      if (!ts) return "";
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return "";
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mi = String(d.getMinutes()).padStart(2, "0");
+      return `${mm}/${dd} ${hh}:${mi}`;
+    }
+
+    function renderGuildMessages(guildId, messages) {
+      const box = document.getElementById(`gchatList_${guildId}`);
+      if (!box) return;
+      const list = Array.isArray(messages) ? messages : [];
+      if (!list.length) {
+        box.innerHTML = `<div class="gchat-empty">尚無戰術留言，發第一則訊息與盟友討論吧！</div>`;
+        return;
+      }
+      box.innerHTML = list.map((m) => {
+        const isMe = m.sender_id && m.sender_id === state.playerId;
+        const sender = m.sender_name || getKingdomName(m.sender_id) || "盟友";
+        const timeStr = formatChatTime(m.created_at);
+        return `
+          <div class="gchat-msg ${isMe ? "mine" : ""}">
+            <div class="gchat-head">
+              <b>${esc(sender)}</b>
+              <small>${esc(timeStr)}</small>
+            </div>
+            <div class="gchat-text">${esc(m.message || "")}</div>
+          </div>
+        `;
+      }).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function loadGuildMessages(guildId) {
+      const box = document.getElementById(`gchatList_${guildId}`);
+      if (box) box.innerHTML = `<div class="gchat-empty">載入留言中…</div>`;
+      try {
+        const res = await App.api("get_guild_messages", { guild_id: guildId });
+        renderGuildMessages(guildId, res.messages || []);
+      } catch (err) {
+        if (box) box.innerHTML = `<div class="gchat-empty" style="color:#dc2626">${esc(err.message)}</div>`;
+      }
+    }
+
+    async function sendGuildMessage(guildId, rawText, inputEl) {
+      const text = String(rawText || "").trim();
+      if (!text) return;
+      try {
+        const res = await App.api("post_guild_message", { guild_id: guildId, message: text });
+        App.sfx?.click?.();
+        if (inputEl) inputEl.value = "";
+        if (Array.isArray(res.messages)) renderGuildMessages(guildId, res.messages);
+        else await loadGuildMessages(guildId);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    document.querySelectorAll("details.guild-chat-details[data-gchat]").forEach((det) => {
+      const gid = det.dataset.gchat;
+      det.addEventListener("toggle", () => {
+        if (det.open) loadGuildMessages(gid);
+      });
+    });
+
+    document.querySelectorAll("[data-gchat-refresh]").forEach((btn) => {
+      btn.onclick = () => {
+        App.sfx?.click?.();
+        loadGuildMessages(btn.dataset.gchatRefresh);
+      };
+    });
+
+    document.querySelectorAll("[data-gchat-send]").forEach((btn) => {
+      const gid = btn.dataset.gchatSend;
+      const inputEl = document.querySelector(`[data-gchat-input="${CSS.escape(gid)}"]`);
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try { await sendGuildMessage(gid, inputEl?.value, inputEl); }
+        finally { btn.disabled = false; }
+      };
+      if (inputEl) {
+        inputEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            btn.click();
+          }
+        });
+      }
+    });
+
+    document.querySelectorAll("[data-gchat-quick]").forEach((btn) => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try { await sendGuildMessage(btn.dataset.gchatQuick, btn.dataset.msg, null); }
+        finally { btn.disabled = false; }
       };
     });
 

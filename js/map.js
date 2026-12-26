@@ -2223,14 +2223,19 @@ window.HexRealm = window.HexRealm || {};
             });
 
             if (tileData.type === "capital") {
+              const rawName = ownerKingdom.kingdom_name || ownerKingdom.name || "未命名王國";
+              const titleStr = ownerKingdom.title ? String(ownerKingdom.title).trim() : "";
+              const isAllyFlag = App.isAlly(ownerId);
+              const prefix = isMine ? "⭐ " : isAllyFlag ? "🤝 " : "";
+              const displayName = titleStr ? `${prefix}${titleStr} · ${rawName}` : rawName;
               capitalLabels.push({
                 x: pos.x,
                 y: pos.y,
                 yOff: mode === "2d" ? -34 : -84,
-                name: ownerKingdom.kingdom_name || ownerKingdom.name || "未命名王國",
+                name: displayName,
                 color: bannerCol,
                 isMine,
-                isAlly: App.isAlly(ownerId)
+                isAlly: isAllyFlag
               });
             }
 

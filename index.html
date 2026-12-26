@@ -7,18 +7,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261226g" />
+  <link rel="stylesheet" href="css/style.css?v=20261226h" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-  <script defer src="js/config.js?v=20261226g"></script>
-  <script defer src="js/sound.js?v=20261226g"></script>
-  <script defer src="js/map.js?v=20261226g"></script>
-  <script defer src="js/map3d.js?v=20261226g"></script>
-  <script defer src="js/auth.js?v=20261226g"></script>
-  <script defer src="js/guilds.js?v=20261226g"></script>
-  <script defer src="js/gameplay.js?v=20261226g"></script>
-  <script defer src="js/admin.js?v=20261226g"></script>
-  <script defer src="js/main.js?v=20261226g"></script>
+  <script defer src="js/config.js?v=20261226h"></script>
+  <script defer src="js/sound.js?v=20261226h"></script>
+  <script defer src="js/map.js?v=20261226h"></script>
+  <script defer src="js/map3d.js?v=20261226h"></script>
+  <script defer src="js/auth.js?v=20261226h"></script>
+  <script defer src="js/guilds.js?v=20261226h"></script>
+  <script defer src="js/gameplay.js?v=20261226h"></script>
+  <script defer src="js/admin.js?v=20261226h"></script>
+  <script defer src="js/main.js?v=20261226h"></script>
 </head>
 <body>
   <!-- Auth Overlay -->
@@ -91,6 +91,7 @@
       <nav class="drawer-nav" aria-label="主要導覽">
         <button type="button" class="navbtn drawer-item" id="btnAnnouncements">📢 公告</button>
         <button type="button" class="navbtn drawer-item" id="btnAssignments">📝 作業 <span id="assignmentBadge" class="badge-pill" style="display:none">0</span></button>
+        <button type="button" class="navbtn drawer-item" id="btnDailyQuests">🏅 每日任務 <span id="dailyQuestBadge" class="badge-pill alert-pill" style="display:none">0</span></button>
         <button id="btnWorldList" type="button" class="navbtn drawer-item">🌍 世界王國</button>
         <button id="btnBattleLogs" type="button" class="navbtn drawer-item">📜 戰報 <span id="unreadBattlesBadge" class="badge-pill">0</span></button>
         <button id="btnGuilds" type="button" class="navbtn drawer-item">🤝 公會 <span id="guildCountBadge" class="badge-pill">0/3</span> <span id="guildPendingBadge" class="badge-pill alert-pill" style="display:none">0</span></button>
@@ -183,6 +184,8 @@
       <button id="zoomOut" type="button" class="hud-btn map-sq-btn" title="縮小" aria-label="縮小">－</button>
       <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btnToggleMute" title="音效開關" aria-label="音效開關">🔊</button>
       <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btnToggleBgm" title="背景音樂開關" aria-label="背景音樂開關">🎵</button>
+      <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btn3dTime" title="切換日夜光影（日光／夕陽／星夜）" aria-label="切換日夜光影">☀️</button>
+      <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btnPhotoShot" title="一鍵拍下我的王國" aria-label="拍下王國">📷</button>
     </aside>
     <div id="bgmPlayerHost" style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;right:0;overflow:hidden" aria-hidden="true"></div>
 

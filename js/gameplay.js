@@ -9,6 +9,93 @@
 
   const BUILDABLE_TYPES = ["house", "farm", "mine", "barracks", "wall", "tower"];
 
+  const DAILY_QUESTS = [
+    {
+      id: "quiz_10",
+      field: "quiz",
+      target: 10,
+      title: "📚 今日答對 10 題",
+      rewards: "🌾+150 🪙+150 ⚔️+10"
+    },
+    {
+      id: "expand_1",
+      field: "expand",
+      target: 1,
+      title: "🌱 今日擴張 1 格領土",
+      rewards: "🌾+120 🪙+120 ⚔️+6"
+    },
+    {
+      id: "build_1",
+      field: "build_upg",
+      target: 1,
+      title: "🔨 今日建造或升級 1 次",
+      rewards: "🌾+120 🪙+120 ⚔️+6"
+    }
+  ];
+
+  const RARE_TITLES = [
+    {
+      id: "scholar",
+      label: "🎓 學霸領主",
+      condText: "連續答對 10 題",
+      check: (k) => Number(k?.streak || 0) >= 10 || Number(k?.max_streak || 0) >= 10
+    },
+    {
+      id: "bastion",
+      label: "🧱 鐵壁守護者",
+      condText: "擁有 4 座城牆或 2 座箭塔",
+      check: (k) => {
+        const tiles = Object.values(k?.tiles || {});
+        const walls = tiles.filter((t) => t && t.type === "wall").length;
+        const towers = tiles.filter((t) => t && t.type === "tower").length;
+        return walls >= 4 || towers >= 2;
+      }
+    },
+    {
+      id: "conqueror",
+      label: "👑 征服者",
+      condText: "榮譽獎盃達 50",
+      check: (k) => Number(k?.trophies || 0) >= 50
+    },
+    {
+      id: "harvest",
+      label: "🌾 豐收之王",
+      condText: "擁有 3 座農田或金礦",
+      check: (k) => {
+        const tiles = Object.values(k?.tiles || {});
+        return tiles.filter((t) => t && (t.type === "farm" || t.type === "mine")).length >= 3;
+      }
+    },
+    {
+      id: "expander",
+      label: "🏗️ 擴張大師",
+      condText: "王國領土達 12 格",
+      check: (k) => Object.keys(k?.tiles || {}).length >= 12
+    }
+  ];
+
+  function getDailyProgress(kingdom) {
+    const dp = kingdom?.daily_progress || {};
+    return {
+      quiz: Number(dp.quiz || 0),
+      expand: Number(dp.expand || 0),
+      build_upg: Number(dp.build_upg || 0),
+      claimed: Array.isArray(dp.claimed) ? dp.claimed : []
+    };
+  }
+
+  function getDailyClaimableCount(kingdom) {
+    if (!kingdom) return 0;
+    const dp = getDailyProgress(kingdom);
+    let count = 0;
+    for (const q of DAILY_QUESTS) {
+      if (!dp.claimed.includes(q.id) && Number(dp[q.field] || 0) >= q.target) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   function kName(k) {
     return k?.kingdom_name || k?.name || "未命名王國";
   }
@@ -107,9 +194,9 @@
 
     if ($("#playerName")) $("#playerName").textContent = k ? kName(k) : (state.name || state.username || "尚未登入");
     if ($("#playerSubline")) {
-      $("#playerSubline").textContent = state.username
-        ? (state.className || "未分班")
-        : "—";
+      const equippedTitle = k?.equipped_title || k?.title || "";
+      const clsText = state.username ? (state.className || "未分班") : "—";
+      $("#playerSubline").textContent = equippedTitle ? `${equippedTitle} · ${clsText}` : clsText;
     }
     if ($("#territoryCount")) $("#territoryCount").textContent = String(res.tileCount);
     if ($("#streakCount")) $("#streakCount").textContent = String(k?.streak ?? 0);
@@ -156,6 +243,13 @@
       assignBadge.style.display = unclaimed > 0 ? "inline-flex" : "none";
     }
 
+    const dailyClaimable = getDailyClaimableCount(k);
+    const dailyQuestBadge = $("#dailyQuestBadge");
+    if (dailyQuestBadge) {
+      dailyQuestBadge.textContent = String(dailyClaimable);
+      dailyQuestBadge.style.display = dailyClaimable > 0 ? "inline-flex" : "none";
+    }
+
     const guildPendingBadge = $("#guildPendingBadge");
     if (guildPendingBadge) {
       const myGuilds = state.guilds?.my_guilds;
@@ -188,15 +282,16 @@
     const mobMB = $("#mobMoreBadge");
     if (mobMB) {
       const unread = Number(state.unreadBattles || 0);
-      mobMB.textContent = String(unread);
-      mobMB.style.display = unread > 0 ? "inline-flex" : "none";
+      const moreTotal = unread + dailyClaimable;
+      mobMB.textContent = String(moreTotal);
+      mobMB.style.display = moreTotal > 0 ? "inline-flex" : "none";
     }
     const menuAlertDot = $("#menuAlertDot");
     if (menuAlertDot) {
       const pendingA = (state.assignments || []).filter((a) => a && !a.claimed_at).length;
       const pendingG = Number($("#guildPendingBadge")?.textContent || 0);
       const unreadB = Number(state.unreadBattles || 0);
-      menuAlertDot.style.display = (pendingA > 0 || pendingG > 0 || unreadB > 0) ? "block" : "none";
+      menuAlertDot.style.display = (pendingA > 0 || pendingG > 0 || unreadB > 0 || dailyClaimable > 0) ? "block" : "none";
     }
 
     const badge = $("#roleBadge");
@@ -2506,5 +2601,144 @@
 
   App.openGuideModal = function () {
     App.openOnboardingGuide(false);
+  };
+
+  /* -------------------- 每日任務 & 稀有王國稱號 (openDailyQuestsModal) -------------------- */
+  App.openDailyQuestsModal = function (tab = "quests") {
+    const k = state.kingdom;
+    const dp = getDailyProgress(k);
+    const equippedTitle = k?.equipped_title || k?.title || "";
+    const serverUnlocked = Array.isArray(k?.unlocked_titles) ? k.unlocked_titles : [];
+
+    const tabsHtml = `
+      <div class="tabs">
+        <button type="button" class="tab-btn ${tab === "quests" ? "active" : ""}" id="dqTabQuests">🏅 每日任務</button>
+        <button type="button" class="tab-btn ${tab === "titles" ? "active" : ""}" id="dqTabTitles">✨ 王國稱號</button>
+      </div>
+    `;
+
+    let bodyHtml = "";
+    if (tab === "quests") {
+      const cardsHtml = DAILY_QUESTS.map((q) => {
+        const cur = Math.max(0, Number(dp[q.field] || 0));
+        const pct = Math.min(100, Math.round((cur / q.target) * 100));
+        const isClaimed = dp.claimed.includes(q.id);
+        const canClaim = !isClaimed && cur >= q.target;
+
+        let btnHtml = "";
+        if (isClaimed) {
+          btnHtml = `<span class="pill ok">✅ 今日已領</span>`;
+        } else if (canClaim) {
+          btnHtml = `<button type="button" class="emerald-btn sm-btn" data-claim-daily="${esc(q.id)}">🎁 領取獎勵</button>`;
+        } else {
+          btnHtml = `<button type="button" class="secondary sm-btn" disabled>⏳ 進行中 (${cur}/${q.target})</button>`;
+        }
+
+        return `
+          <div class="assign-card" style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <div>
+                <b style="font-size:15px">${esc(q.title)}</b>
+                <div style="margin-top:6px"><span class="pill ok">${esc(q.rewards)}</span></div>
+              </div>
+              <div>${btnHtml}</div>
+            </div>
+            <div style="margin-top:10px">
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:#475569;margin-bottom:4px">
+                <span>今日進度</span>
+                <b>${Math.min(cur, q.target)} / ${q.target} (${pct}%)</b>
+              </div>
+              <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      bodyHtml = `
+        <p class="info-text" style="margin-top:0;font-size:13px;color:#64748b">每日完成答題、擴張與建設任務即可領取豐厚物資與兵力！</p>
+        ${cardsHtml}
+      `;
+    } else {
+      const titleCards = RARE_TITLES.map((t) => {
+        const unlocked = serverUnlocked.includes(t.label) || serverUnlocked.includes(t.id) || t.check(k);
+        const isEquipped = equippedTitle === t.label;
+
+        let actionHtml = "";
+        if (isEquipped) {
+          actionHtml = `<button type="button" class="secondary sm-btn" data-equip-title="">卸下稱號</button>`;
+        } else if (unlocked) {
+          actionHtml = `<button type="button" class="emerald-btn sm-btn" data-equip-title="${esc(t.label)}">✨ 裝備稱號</button>`;
+        } else {
+          actionHtml = `<span class="pill off">🔒 未解鎖</span>`;
+        }
+
+        return `
+          <div class="title-card ${isEquipped ? "equipped" : ""} ${unlocked ? "unlocked" : "locked"}">
+            <div class="title-card-info">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <b style="font-size:15px">${esc(t.label)}</b>
+                ${isEquipped ? `<span class="pill ok">✨ 裝備中</span>` : (unlocked ? `<span class="pill student">已解鎖</span>` : "")}
+              </div>
+              <small style="color:#64748b;margin-top:3px;display:block">解鎖條件：${esc(t.condText)}</small>
+            </div>
+            <div>${actionHtml}</div>
+          </div>
+        `;
+      }).join("");
+
+      bodyHtml = `
+        <p class="info-text" style="margin-top:0;font-size:13px;color:#64748b">裝備稀有王國稱號後，將立即顯示於你的王國卡片與世界地圖名牌上！</p>
+        <div style="display:flex;flex-direction:column;gap:10px">${titleCards}</div>
+      `;
+    }
+
+    App.openModal("🏅 每日任務與王國稱號", tabsHtml + bodyHtml, true);
+
+    const tQuests = $("#dqTabQuests");
+    if (tQuests) tQuests.onclick = () => { App.sfx?.click?.(); App.openDailyQuestsModal("quests"); };
+    const tTitles = $("#dqTabTitles");
+    if (tTitles) tTitles.onclick = () => { App.sfx?.click?.(); App.openDailyQuestsModal("titles"); };
+
+    document.querySelectorAll("[data-claim-daily]").forEach((btn) => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          const res = await App.api("claim_daily_quest", { quest_id: btn.dataset.claimDaily });
+          App.sfx?.victory?.();
+          applyKingdomUpdate(res);
+          App.openDailyQuestsModal("quests");
+        } catch (err) {
+          alert(err.message);
+          btn.disabled = false;
+        }
+      };
+    });
+
+    document.querySelectorAll("[data-equip-title]").forEach((btn) => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        const nextTitle = btn.dataset.equipTitle || "";
+        try {
+          const res = await App.api("equip_title", { title: nextTitle });
+          App.sfx?.click?.();
+          if (res && res.kingdom) {
+            applyKingdomUpdate(res);
+          } else if (state.kingdom) {
+            state.kingdom.equipped_title = nextTitle;
+            state.kingdom.title = nextTitle;
+            if (state.playerId && App.worldKingdoms?.[state.playerId]) {
+              App.worldKingdoms[state.playerId].equipped_title = nextTitle;
+              App.worldKingdoms[state.playerId].title = nextTitle;
+            }
+            App.updateHUD();
+            if (App.renderMap) App.renderMap();
+          }
+          App.openDailyQuestsModal("titles");
+        } catch (err) {
+          alert(err.message);
+          btn.disabled = false;
+        }
+      };
+    });
   };
 })(window.HexRealm);

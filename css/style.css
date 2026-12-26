@@ -3176,3 +3176,154 @@ html, body {
     max-width: none !important;
   }
 }
+
+/* -------------------- Guild Tactical Chat Board & Rare Kingdom Titles -------------------- */
+.guild-chat-details {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(248, 250, 252, 0.78);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(203, 213, 225, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.guild-chat-details > summary {
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--ink);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.guild-chat-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.guild-chat-details > summary::after {
+  content: "▾";
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  transition: transform 0.18s ease;
+}
+
+.guild-chat-details[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.gchat-list {
+  margin-top: 10px;
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.gchat-empty {
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  padding: 14px 8px;
+}
+
+.gchat-msg {
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: rgba(241, 245, 249, 0.9);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.gchat-msg.mine {
+  background: rgba(239, 246, 255, 0.92);
+  border-color: rgba(147, 197, 253, 0.65);
+}
+
+.gchat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.gchat-head b {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.gchat-head small {
+  font-size: 0.71rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gchat-text {
+  word-break: break-word;
+  color: var(--ink-2);
+}
+
+.gchat-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.gchat-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.gchat-bar .gchat-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.title-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+  border: 1px solid rgba(203, 213, 225, 0.8);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.title-card.locked {
+  opacity: 0.78;
+  background: rgba(248, 250, 252, 0.74);
+}
+
+.title-card.equipped {
+  background: linear-gradient(135deg, rgba(236, 253, 245, 0.95) 0%, rgba(254, 249, 195, 0.72) 100%);
+  border-color: rgba(16, 185, 129, 0.55);
+  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
