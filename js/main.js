@@ -142,13 +142,24 @@
     const rotPair = $("#rotate3dControls");
     const btn3dTime = $("#btn3dTime");
     const getTimeIcon = () => {
-      const tod = App.get3DTimeOfDay ? App.get3DTimeOfDay() : "day";
+      const tod = App.get3DTimeOfDay ? App.get3DTimeOfDay() : "cycle";
+      if (tod === "cycle") return "🔄";
       if (tod === "sunset" || tod === "dusk") return "🌇";
       if (tod === "night") return "🌙";
       return "☀️";
     };
+    const getTimeTitle = () => {
+      const tod = App.get3DTimeOfDay ? App.get3DTimeOfDay() : "cycle";
+      if (tod === "cycle") return "目前：20分鐘自動日夜循環（點擊可固定為日光／夕陽／星夜）";
+      if (tod === "sunset" || tod === "dusk") return "目前固定：黃金夕陽（點擊切換）";
+      if (tod === "night") return "目前固定：星夜城堡（點擊切換）";
+      return "目前固定：晴朗日光（點擊切換）";
+    };
     const sync3dTimeIcon = () => {
-      if (btn3dTime) btn3dTime.textContent = getTimeIcon();
+      if (btn3dTime) {
+        btn3dTime.textContent = getTimeIcon();
+        btn3dTime.title = getTimeTitle();
+      }
     };
     const syncModeBtns = () => {
       const cur = App.getRenderMode ? App.getRenderMode() : "3d";

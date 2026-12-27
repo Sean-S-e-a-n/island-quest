@@ -19,35 +19,36 @@ window.HexRealm = window.HexRealm || {};
   const RENDER_MODE_PREF_KEY = "hex_realm_render_mode_pref";
   const TILT_STORAGE_KEY = "hex_realm_tilt_y";
   const TIME_OF_DAY_KEY = "hex_realm_3d_time";
-  const TIME_OF_DAY_ORDER = ["day", "sunset", "night"];
+  const CYCLE_DURATION_MS = 20 * 60 * 1000; // 20 分鐘完整日夜循環
+  const TIME_OF_DAY_ORDER = ["cycle", "day", "sunset", "night"];
   const TIME_OF_DAY_PRESETS = {
     day: {
-      sky: "#a5d8ff",
-      fog: "#bae6fd",
-      hemiSky: 0xf0f9ff,
-      hemiGround: 0x3b82f6,
-      hemiIntensity: 0.78,
-      dirColor: 0xfffbeb,
-      dirIntensity: 1.05,
+      sky: "#8ecae6",
+      fog: "#a8d8f0",
+      hemiSky: 0xdbeafe,
+      hemiGround: 0x3b6ea5,
+      hemiIntensity: 0.54,
+      dirColor: 0xfff1d0,
+      dirIntensity: 0.84,
       sunOffset: { x: 18, y: 26, z: 14 },
-      ocean: 0x38bdf8,
+      ocean: 0x2ea8e6,
       starsVisible: false,
       winEmissive: 0xfacc15,
-      winIntensity: 0.05
+      winIntensity: 0.04
     },
     sunset: {
-      sky: "#fb923c",
-      fog: "#fed7aa",
+      sky: "#f97316",
+      fog: "#fdba74",
       hemiSky: 0xffedd5,
       hemiGround: 0x7c2d12,
-      hemiIntensity: 0.65,
-      dirColor: 0xffb74d,
-      dirIntensity: 1.25,
+      hemiIntensity: 0.56,
+      dirColor: 0xffa73b,
+      dirIntensity: 1.02,
       sunOffset: { x: 28, y: 12, z: 18 },
       ocean: 0x0284c7,
       starsVisible: false,
       winEmissive: 0xfacc15,
-      winIntensity: 0.45
+      winIntensity: 0.55
     },
     night: {
       sky: "#0b1120",
@@ -61,7 +62,7 @@ window.HexRealm = window.HexRealm || {};
       ocean: 0x0c2442,
       starsVisible: true,
       winEmissive: 0xfde047,
-      winIntensity: 1.8
+      winIntensity: 1.85
     }
   };
 
@@ -276,15 +277,8 @@ window.HexRealm = window.HexRealm || {};
   let activeMode = resolveInitialMode();
   let lastNon2DMode = activeMode === "2.5d" ? "2.5d" : "3d";
 
-  function loadTimeOfDay() {
-    try {
-      const saved = localStorage.getItem(TIME_OF_DAY_KEY);
-      if (saved === "day" || saved === "sunset" || saved === "night") return saved;
-    } catch (_) {}
-    return "day";
-  }
-
-  let currentTimeOfDay = loadTimeOfDay();
+  // 每次進入網站預設皆啟用 20 分鐘日夜循環；使用者可隨時點擊按鈕固定為日光／夕陽／星夜
+  let currentTimeOfDay = "cycle";
 
   function persistMode(mode) {
     try {
@@ -394,14 +388,14 @@ window.HexRealm = window.HexRealm || {};
       side: THREE.DoubleSide
     });
     sharedMats.stoneLight = new THREE.MeshStandardMaterial({
-      color: 0xfaf7f2,
-      roughness: 0.74,
+      color: 0xdcd3c4,
+      roughness: 0.78,
       metalness: 0.05,
       flatShading: true
     });
     sharedMats.stoneMid = new THREE.MeshStandardMaterial({
-      color: 0xd6d3d1,
-      roughness: 0.80,
+      color: 0xbdb4a5,
+      roughness: 0.82,
       metalness: 0.06,
       flatShading: true
     });
@@ -440,8 +434,8 @@ window.HexRealm = window.HexRealm || {};
       flatShading: true
     });
     sharedMats.cream = new THREE.MeshStandardMaterial({
-      color: 0xfff8e7,
-      roughness: 0.82,
+      color: 0xead9b5,
+      roughness: 0.84,
       flatShading: true
     });
     sharedMats.terracotta = new THREE.MeshStandardMaterial({
@@ -508,8 +502,8 @@ window.HexRealm = window.HexRealm || {};
       flatShading: true
     });
     sharedMats.whiteCanvas = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
-      roughness: 0.82,
+      color: 0xe2e5ea,
+      roughness: 0.84,
       flatShading: true
     });
     sharedMats.silver = new THREE.MeshStandardMaterial({
@@ -1420,6 +1414,14 @@ window.HexRealm = window.HexRealm || {};
         child.material = bannerMat;
       } else if (matName === "WindowGlow") {
         child.material = sharedMats.windowGlow;
+      } else if (matName === "StoneIvory") {
+        child.material = sharedMats.stoneLight;
+      } else if (matName === "StoneLimestone") {
+        child.material = sharedMats.stoneMid;
+      } else if (matName === "CreamPlaster") {
+        child.material = sharedMats.cream;
+      } else if (matName === "WhiteCanvas") {
+        child.material = sharedMats.whiteCanvas;
       }
     });
     return cloned;
@@ -1584,7 +1586,7 @@ window.HexRealm = window.HexRealm || {};
       renderer.outputEncoding = THREE.sRGBEncoding || renderer.outputEncoding;
       if (THREE.ACESFilmicToneMapping !== undefined) {
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.06;
+        renderer.toneMappingExposure = 0.88;
       }
       renderer.domElement.style.cssText =
         "position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;";
@@ -1799,67 +1801,124 @@ window.HexRealm = window.HexRealm || {};
     return true;
   }
 
-  /* -------------------- 3D 日照 / 夕陽 / 星夜大氣系統 -------------------- */
-  function apply3DTimeOfDay(mode) {
-    const normalized = (mode === "sunset" || mode === "night") ? mode : "day";
-    currentTimeOfDay = normalized;
-    try {
-      localStorage.setItem(TIME_OF_DAY_KEY, normalized);
-    } catch (_) {}
+  /* -------------------- 3D 20分鐘日夜循環 / 固定光影大氣系統 -------------------- */
+  let tmpColA = null;
+  let tmpColB = null;
+  function lerpAtmosphere(presetA, presetB, t, now) {
+    if (!initialized3D || !scene) return;
+    const THREE = window.THREE;
+    if (!tmpColA) tmpColA = new THREE.Color();
+    if (!tmpColB) tmpColB = new THREE.Color();
+    const k = Math.max(0, Math.min(1, t));
 
-    const preset = TIME_OF_DAY_PRESETS[normalized] || TIME_OF_DAY_PRESETS.day;
-    dirLightOffset = {
-      x: preset.sunOffset.x,
-      y: preset.sunOffset.y,
-      z: preset.sunOffset.z
-    };
-
-    if (initialized3D && scene) {
-      if (scene.background && scene.background.set) {
-        scene.background.set(preset.sky);
-      }
-      if (scene.fog) {
-        if (scene.fog.color && scene.fog.color.set) {
-          scene.fog.color.set(preset.fog);
-        }
-        if (normalized === "night") {
-          scene.fog.near = 44;
-          scene.fog.far = 110;
-        } else {
-          scene.fog.near = 34;
-          scene.fog.far = 82;
-        }
-      }
-      if (hemiLight) {
-        hemiLight.color.setHex(preset.hemiSky);
-        hemiLight.groundColor.setHex(preset.hemiGround);
-        hemiLight.intensity = preset.hemiIntensity;
-      }
-      if (dirLight) {
-        dirLight.color.setHex(preset.dirColor);
-        dirLight.intensity = preset.dirIntensity;
-        dirLight.position.set(
-          cam.x + dirLightOffset.x,
-          dirLightOffset.y,
-          cam.z + dirLightOffset.z
-        );
-      }
-      if (oceanMesh && oceanMesh.material && oceanMesh.material.color) {
-        oceanMesh.material.color.setHex(preset.ocean);
-      }
-      if (nightStars) {
-        nightStars.visible = !!preset.starsVisible;
-      }
-      if (nightMoon) {
-        nightMoon.visible = normalized === "night";
-      }
-      const glow = windowGlowMat || sharedMats.windowGlow;
-      if (glow) {
-        glow.emissive.setHex(preset.winEmissive);
-        glow.emissiveIntensity = preset.winIntensity;
-      }
+    if (scene.background && scene.background.set) {
+      tmpColA.set(presetA.sky);
+      tmpColB.set(presetB.sky);
+      scene.background.copy(tmpColA).lerp(tmpColB, k);
+    }
+    if (scene.fog && scene.fog.color) {
+      tmpColA.set(presetA.fog);
+      tmpColB.set(presetB.fog);
+      scene.fog.color.copy(tmpColA).lerp(tmpColB, k);
+      const isNightA = presetA === TIME_OF_DAY_PRESETS.night ? 1 : 0;
+      const isNightB = presetB === TIME_OF_DAY_PRESETS.night ? 1 : 0;
+      const nightAmt = isNightA + (isNightB - isNightA) * k;
+      scene.fog.near = 34 + nightAmt * 10;
+      scene.fog.far = 82 + nightAmt * 28;
+    }
+    if (hemiLight) {
+      tmpColA.setHex(presetA.hemiSky);
+      tmpColB.setHex(presetB.hemiSky);
+      hemiLight.color.copy(tmpColA).lerp(tmpColB, k);
+      tmpColA.setHex(presetA.hemiGround);
+      tmpColB.setHex(presetB.hemiGround);
+      hemiLight.groundColor.copy(tmpColA).lerp(tmpColB, k);
+      hemiLight.intensity = presetA.hemiIntensity + (presetB.hemiIntensity - presetA.hemiIntensity) * k;
+    }
+    if (dirLight) {
+      tmpColA.setHex(presetA.dirColor);
+      tmpColB.setHex(presetB.dirColor);
+      dirLight.color.copy(tmpColA).lerp(tmpColB, k);
+      dirLight.intensity = presetA.dirIntensity + (presetB.dirIntensity - presetA.dirIntensity) * k;
+      dirLightOffset.x = presetA.sunOffset.x + (presetB.sunOffset.x - presetA.sunOffset.x) * k;
+      dirLightOffset.y = presetA.sunOffset.y + (presetB.sunOffset.y - presetA.sunOffset.y) * k;
+      dirLightOffset.z = presetA.sunOffset.z + (presetB.sunOffset.z - presetA.sunOffset.z) * k;
+    }
+    if (oceanMesh && oceanMesh.material && oceanMesh.material.color) {
+      tmpColA.setHex(presetA.ocean);
+      tmpColB.setHex(presetB.ocean);
+      oceanMesh.material.color.copy(tmpColA).lerp(tmpColB, k);
     }
 
+    const starA = presetA.starsVisible ? 1 : 0;
+    const starB = presetB.starsVisible ? 1 : 0;
+    const starAmt = starA + (starB - starA) * k;
+    if (nightStars) {
+      nightStars.visible = starAmt > 0.04;
+      if (nightStars.visible && nightStars.material) {
+        const twinkle = 0.78 + 0.22 * Math.sin((now || performance.now()) * 0.0024);
+        nightStars.material.opacity = starAmt * twinkle;
+      }
+    }
+    if (nightMoon) {
+      nightMoon.visible = starAmt > 0.25;
+    }
+    const glow = windowGlowMat || sharedMats.windowGlow;
+    if (glow) {
+      tmpColA.setHex(presetA.winEmissive);
+      tmpColB.setHex(presetB.winEmissive);
+      glow.emissive.copy(tmpColA).lerp(tmpColB, k);
+      glow.emissiveIntensity = presetA.winIntensity + (presetB.winIntensity - presetA.winIntensity) * k;
+    }
+  }
+
+  function updateCycleAtmosphere(now) {
+    if (currentTimeOfDay !== "cycle" || !initialized3D) return;
+    // 20 分鐘完整循環：0.00~0.08 黎明 -> 0.08~0.54 白天 -> 0.54~0.68 黃昏 -> 0.68~0.92 星夜 -> 0.92~1.00 破曉
+    const phase = (Date.now() % CYCLE_DURATION_MS) / CYCLE_DURATION_MS;
+    const D = TIME_OF_DAY_PRESETS.day;
+    const S = TIME_OF_DAY_PRESETS.sunset;
+    const N = TIME_OF_DAY_PRESETS.night;
+
+    if (phase < 0.08) {
+      lerpAtmosphere(S, D, phase / 0.08, now);
+    } else if (phase < 0.54) {
+      lerpAtmosphere(D, D, 0, now);
+      // 白天太陽隨時間緩慢劃過天空
+      const sunT = (phase - 0.08) / 0.46;
+      const ang = (sunT - 0.5) * 1.6;
+      dirLightOffset.x = Math.sin(ang) * 26;
+      dirLightOffset.y = 18 + Math.cos(ang) * 11;
+      dirLightOffset.z = 14 + Math.cos(ang) * 6;
+    } else if (phase < 0.62) {
+      lerpAtmosphere(D, S, (phase - 0.54) / 0.08, now);
+    } else if (phase < 0.70) {
+      lerpAtmosphere(S, N, (phase - 0.62) / 0.08, now);
+    } else if (phase < 0.92) {
+      lerpAtmosphere(N, N, 0, now);
+    } else {
+      lerpAtmosphere(N, S, (phase - 0.92) / 0.08, now);
+    }
+  }
+
+  function apply3DTimeOfDay(mode) {
+    const normalized = (mode === "cycle" || mode === "day" || mode === "sunset" || mode === "night") ? mode : "cycle";
+    currentTimeOfDay = normalized;
+
+    if (normalized === "cycle") {
+      updateCycleAtmosphere(performance.now());
+      return currentTimeOfDay;
+    }
+
+    const preset = TIME_OF_DAY_PRESETS[normalized] || TIME_OF_DAY_PRESETS.day;
+    lerpAtmosphere(preset, preset, 0, performance.now());
+    if (initialized3D && dirLight) {
+      dirLight.position.set(
+        cam.x + dirLightOffset.x,
+        dirLightOffset.y,
+        cam.z + dirLightOffset.z
+      );
+    }
     return currentTimeOfDay;
   }
 
@@ -2470,13 +2529,59 @@ window.HexRealm = window.HexRealm || {};
     return g;
   }
 
-  function pickCitizenWaypoint(tileInfo) {
-    // 避開建築正中央，沿著地塊周邊小徑與庭院散步
+  function getBuildingKeepOutRadius(type) {
+    if (type === "capital") return 0.90;
+    if (type === "wall") return 0.58;
+    if (type === "tower") return 0.62;
+    if (type === "house" || type === "farm" || type === "mine" || type === "barracks") return 0.80;
+    return 0;
+  }
+
+  function pushOutOfBuildings(x, z, tileMap, centerTile) {
+    let px = x;
+    let pz = z;
+    // 檢查當前格與相鄰 6 格的所有建築，將人民平滑推出建築半徑外，確保零穿模
+    const checkTiles = [centerTile];
+    for (let d = 0; d < 6; d++) {
+      const nt = tileMap.get(`${centerTile.q + App.EDGE_DIRS[d][0]}_${centerTile.r + App.EDGE_DIRS[d][1]}`);
+      if (nt) checkTiles.push(nt);
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < checkTiles.length; i++) {
+        const bt = checkTiles[i];
+        if (!bt || bt.keepOutR <= 0) continue;
+        const dx = px - bt.x;
+        const dz = pz - bt.z;
+        const dist = Math.hypot(dx, dz);
+        const minR = bt.keepOutR;
+        if (dist < minR) {
+          if (dist < 0.001) {
+            const ang = ((i + 1) * 1.047) % (Math.PI * 2);
+            px = bt.x + Math.cos(ang) * (minR + 0.03);
+            pz = bt.z + Math.sin(ang) * (minR + 0.03);
+          } else {
+            const scale = (minR + 0.03) / dist;
+            px = bt.x + dx * scale;
+            pz = bt.z + dz * scale;
+          }
+        }
+      }
+    }
+    return { x: px, z: pz };
+  }
+
+  function pickCitizenWaypoint(tileInfo, tileMap) {
+    // 建築格只沿著六角外圍寬敞步道散步；空地可在草地自由走動
     const ang = Math.random() * Math.PI * 2;
-    const rad = tileInfo.hasBuilding ? (0.46 + Math.random() * 0.24) : (0.10 + Math.random() * 0.50);
+    const rad = tileInfo.keepOutR > 0
+      ? Math.min(0.95, tileInfo.keepOutR + 0.05 + Math.random() * 0.07)
+      : (0.10 + Math.random() * 0.56);
+    const rawX = tileInfo.x + Math.cos(ang) * rad;
+    const rawZ = tileInfo.z + Math.sin(ang) * rad;
+    const safe = tileMap ? pushOutOfBuildings(rawX, rawZ, tileMap, tileInfo) : { x: rawX, z: rawZ };
     return {
-      x: tileInfo.x + Math.cos(ang) * rad,
-      z: tileInfo.z + Math.sin(ang) * rad,
+      x: safe.x,
+      z: safe.z,
       y: tileInfo.y
     };
   }
@@ -2507,6 +2612,7 @@ window.HexRealm = window.HexRealm || {};
         const h32 = App.hash32(q, r);
         const yJitter = ((h32 % 5) - 2) * 0.008;
         const td = k.tiles[key];
+        const bType = td && td.type && App.FACILITIES[td.type] ? td.type : "";
         const info = {
           q,
           r,
@@ -2514,7 +2620,8 @@ window.HexRealm = window.HexRealm || {};
           x: pos.x,
           y: GROUND_Y + yJitter,
           z: pos.z,
-          hasBuilding: !!(td && td.type && App.FACILITIES[td.type])
+          hasBuilding: !!bType,
+          keepOutR: getBuildingKeepOutRadius(bType)
         };
         if (!kingdomTiles.has(ownerId)) kingdomTiles.set(ownerId, new Map());
         kingdomTiles.get(ownerId).set(key, info);
@@ -2545,7 +2652,7 @@ window.HexRealm = window.HexRealm || {};
       const count = Math.min(targetCount, MAX_TOTAL_CITIZENS - citizensList.length);
       for (let i = 0; i < count; i++) {
         const startTile = tileArr[(i * 7 + seedCounter) % tileArr.length];
-        const startPt = pickCitizenWaypoint(startTile);
+        const startPt = pickCitizenWaypoint(startTile, tileMap);
         const mesh = createCitizenMesh(bannerColor, seedCounter++);
         mesh.position.set(startPt.x, startPt.y, startPt.z);
         citizensGroup.add(mesh);
@@ -2581,25 +2688,27 @@ window.HexRealm = window.HexRealm || {};
       const dz = c.tz - c.z;
       const dist = Math.hypot(dx, dz);
 
-      if (dist < 0.04) {
+      if (dist < 0.05) {
         if (now < c.pauseUntil) {
-          // 停下來聊天／觀望的微幅呼吸動作
           c.mesh.position.set(c.x, c.y, c.z);
           c.mesh.rotation.z = Math.sin(now * 0.003 + c.phase) * 0.04;
           if (c.mesh.userData.footL) c.mesh.userData.footL.position.z = 0;
           if (c.mesh.userData.footR) c.mesh.userData.footR.position.z = 0;
           continue;
         }
-        // 挑一格相鄰（或同格）且屬於同一王國的領土作為下一個散步目標
+        // 挑一格相鄰（優先空地或鄰近步道）且屬於同一王國的領土作為下一個散步目標
         const neighbors = [c.curTile];
         for (let d = 0; d < 6; d++) {
           const nk = `${c.curTile.q + App.EDGE_DIRS[d][0]}_${c.curTile.r + App.EDGE_DIRS[d][1]}`;
           const nt = c.tileMap.get(nk);
-          if (nt) neighbors.push(nt);
+          if (nt) {
+            neighbors.push(nt);
+            if (!nt.hasBuilding) neighbors.push(nt); // 空地加權讓散步路線更自然寬敞
+          }
         }
         const nextTile = neighbors[Math.floor(Math.random() * neighbors.length)];
         c.curTile = nextTile;
-        const wp = pickCitizenWaypoint(nextTile);
+        const wp = pickCitizenWaypoint(nextTile, c.tileMap);
         c.tx = wp.x;
         c.ty = wp.y;
         c.tz = wp.z;
@@ -2608,12 +2717,28 @@ window.HexRealm = window.HexRealm || {};
       }
 
       const step = Math.min(dist, c.speed * dt);
-      c.x += (dx / dist) * step;
-      c.z += (dz / dist) * step;
+      const nextX = c.x + (dx / dist) * step;
+      const nextZ = c.z + (dz / dist) * step;
+      // 即時碰撞防穿模：若路線擦過建築本體，平滑沿外牆繞行絕不穿進建築！
+      const safe = pushOutOfBuildings(nextX, nextZ, c.tileMap, c.curTile);
+      const movedX = safe.x - c.x;
+      const movedZ = safe.z - c.z;
+      c.x = safe.x;
+      c.z = safe.z;
       c.y += (c.ty - c.y) * Math.min(1, dt * 6);
 
-      // 平滑轉向行進方向
-      const targetYaw = Math.atan2(dx, dz);
+      // 若被建築擋住幾乎原地打轉，直接換一個空曠目標點
+      if (Math.hypot(movedX, movedZ) < step * 0.25) {
+        const wp = pickCitizenWaypoint(c.curTile, c.tileMap);
+        c.tx = wp.x;
+        c.ty = wp.y;
+        c.tz = wp.z;
+      }
+
+      // 平滑轉向實際行進方向
+      const faceDx = Math.hypot(movedX, movedZ) > 0.001 ? movedX : dx;
+      const faceDz = Math.hypot(movedX, movedZ) > 0.001 ? movedZ : dz;
+      const targetYaw = Math.atan2(faceDx, faceDz);
       let diff = targetYaw - c.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
@@ -3370,6 +3495,11 @@ window.HexRealm = window.HexRealm || {};
       );
       camera.lookAt(cam.x, GROUND_Y + lookY, cam.z);
 
+      // 2.5 更新 20 分鐘自動日夜循環（若為 cycle 模式）
+      if (currentTimeOfDay === "cycle") {
+        updateCycleAtmosphere(now);
+      }
+
       dirLight.position.set(
         cam.x + dirLightOffset.x,
         dirLightOffset.y,
@@ -3385,7 +3515,7 @@ window.HexRealm = window.HexRealm || {};
         nightStars.position.set(cam.x, 0, cam.z);
         if (nightStars.visible) {
           nightStars.rotation.y = now * 0.000018;
-          if (nightStars.material) {
+          if (currentTimeOfDay !== "cycle" && nightStars.material) {
             nightStars.material.opacity = 0.76 + 0.24 * Math.sin(now * 0.0024);
           }
         }
