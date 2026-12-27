@@ -1447,6 +1447,16 @@ window.HexRealm = window.HexRealm || {};
   }
 
   let glbLoadStarted = false;
+  let glbRebuildTimer = null;
+  function scheduleGLBRebuild() {
+    if (glbRebuildTimer) clearTimeout(glbRebuildTimer);
+    glbRebuildTimer = setTimeout(() => {
+      glbRebuildTimer = null;
+      lastWorldSig = "";
+      worldCheckNeeded = true;
+    }, 160);
+  }
+
   function loadExternalGLBModels() {
     if (glbLoadStarted) return;
     glbLoadStarted = true;
@@ -1454,7 +1464,7 @@ window.HexRealm = window.HexRealm || {};
     if (window.location && window.location.protocol === "file:") return;
 
     const loader = new window.THREE.GLTFLoader();
-    const ver = "20261227c";
+    const ver = "20261227e";
     const manifest = [
       { type: "capital",  url: `models/capital.glb?v=${ver}` },
       { type: "house",    url: `models/house.glb?v=${ver}` },
@@ -1464,19 +1474,33 @@ window.HexRealm = window.HexRealm || {};
       { type: "tower",    url: `models/tower.glb?v=${ver}` },
       { type: "wall",     url: `models/wall.glb?v=${ver}` }
     ];
+    let pending = manifest.length;
+    const onDone = () => {
+      pending--;
+      if (pending <= 0) {
+        if (glbRebuildTimer) clearTimeout(glbRebuildTimer);
+        glbRebuildTimer = null;
+        lastWorldSig = "";
+        worldCheckNeeded = true;
+      } else {
+        scheduleGLBRebuild();
+      }
+    };
     for (let i = 0; i < manifest.length; i++) {
       const item = manifest[i];
       loader.load(
         item.url,
         (gltf) => {
           if (gltf && gltf.scene) {
-            register3DModel(item.type, gltf.scene);
+            customModels[item.type] = gltf.scene;
+            for (const k of Array.from(buildingTemplateCache.keys())) {
+              if (k.startsWith(item.type + "_")) buildingTemplateCache.delete(k);
+            }
           }
+          onDone();
         },
         undefined,
-        (err) => {
-          console.warn(`[map3d] Failed to load ${item.url}, keeping built-in model:`, err);
-        }
+        () => { onDone(); }
       );
     }
   }
@@ -1625,8 +1649,8 @@ window.HexRealm = window.HexRealm || {};
     dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
     dirLight.position.set(18, 26, 14);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 2048;
-    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
     dirLight.shadow.camera.near = 5;
     dirLight.shadow.camera.far = 95;
     dirLight.shadow.camera.left = -24;
@@ -1797,7 +1821,7 @@ window.HexRealm = window.HexRealm || {};
     apply3DTimeOfDay(currentTimeOfDay);
     resize3D();
     bind3DInteractions();
-    loadExternalGLBModels();
+    setTimeout(loadExternalGLBModels, 220);
     return true;
   }
 

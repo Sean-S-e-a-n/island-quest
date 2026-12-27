@@ -2,24 +2,28 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="六角王國 HEX REALM — 結合獨立六角領土經營、3D微縮城堡建築、即時行軍攻城、公會聯軍與乾淨答題加速的策略教學網頁遊戲。" />
   <title>六角王國｜HEX REALM</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='32,3 59,18 59,46 32,61 5,46 5,18' fill='%232563eb' stroke='%23facc15' stroke-width='4'/%3E%3Ctext x='32' y='42' font-size='28' text-anchor='middle' fill='%23fef08a'%3E%E2%99%9B%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261227d" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
-  <script defer src="js/config.js?v=20261227d"></script>
-  <script defer src="js/sound.js?v=20261227d"></script>
-  <script defer src="js/map.js?v=20261227d"></script>
-  <script defer src="js/map3d.js?v=20261227d"></script>
-  <script defer src="js/auth.js?v=20261227d"></script>
-  <script defer src="js/guilds.js?v=20261227d"></script>
-  <script defer src="js/gameplay.js?v=20261227d"></script>
-  <script defer src="js/admin.js?v=20261227d"></script>
-  <script defer src="js/main.js?v=20261227d"></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="css/style.css?v=20261227e" />
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script defer src="js/config.js?v=20261227e"></script>
+  <script defer src="js/sound.js?v=20261227e"></script>
+  <script defer src="js/map.js?v=20261227e"></script>
+  <script defer src="js/map3d.js?v=20261227e"></script>
+  <script defer src="js/auth.js?v=20261227e"></script>
+  <script defer src="js/guilds.js?v=20261227e"></script>
+  <script defer src="js/gameplay.js?v=20261227e"></script>
+  <script defer src="js/admin.js?v=20261227e"></script>
+  <script defer src="js/main.js?v=20261227e"></script>
 </head>
 <body>
   <!-- Auth Overlay -->
@@ -77,7 +81,7 @@
       </div>
     </div>
 
-    <div id="navDrawer" class="nav-drawer" aria-label="主選單" aria-hidden="true">
+    <div id="navDrawer" class="nav-drawer" aria-hidden="true">
       <div class="drawer-account-row">
         <div class="drawer-account-left">
           <span id="roleBadge" class="pill student">領主</span>
@@ -111,7 +115,7 @@
   <!-- Main Game Viewport -->
   <main id="game">
     <canvas id="mapCanvas"></canvas>
-    <div id="map3dHost" class="map3d-host hidden" aria-label="真3D世界地圖">
+    <div id="map3dHost" class="map3d-host hidden" role="region" aria-label="真3D世界地圖">
       <canvas id="map3dOverlay" class="map3d-overlay"></canvas>
     </div>
     <div id="tileTooltip" role="tooltip"></div>
@@ -237,7 +241,7 @@
   </main>
 
   <!-- Modal Dialog -->
-  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="遊戲對話視窗">
     <section class="dialog" id="modalDialog">
       <button id="closeModal" type="button" class="close-btn modal-close" aria-label="關閉視窗">×</button>
       <div id="modalContent"></div>

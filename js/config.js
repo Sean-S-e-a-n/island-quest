@@ -588,17 +588,17 @@ window.HexRealm = window.HexRealm || {};
       content.innerHTML = `<h2>${title}</h2>${body}`;
       if (wasOpen) {
         content.classList.remove("content-swap");
-        void content.offsetWidth;
-        content.classList.add("content-swap");
+        requestAnimationFrame(() => content.classList.add("content-swap"));
       }
     }
     if (modal) {
       modal.classList.remove("closing", "hidden");
       if (!wasOpen) {
         modal.classList.remove("show");
-        void modal.offsetWidth;
+        requestAnimationFrame(() => modal.classList.add("show"));
+      } else {
+        modal.classList.add("show");
       }
-      modal.classList.add("show");
     }
   };
 
