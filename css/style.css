@@ -52,6 +52,7 @@
 
 *, *::before, *::after {
   box-sizing: border-box;
+  corner-shape: squircle;
 }
 
 html, body {
@@ -3326,4 +3327,87 @@ html, body {
   background: linear-gradient(135deg, rgba(236, 253, 245, 0.95) 0%, rgba(254, 249, 195, 0.72) 100%);
   border-color: rgba(16, 185, 129, 0.55);
   box-shadow: 0 8px 22px rgba(16, 185, 129, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* ==========================================================================
+   Apple Continuous Curvature Squircle (G2/G3 超橢圓連續圓角系統)
+   ========================================================================== */
+@supports (corner-shape: squircle) {
+  :root {
+    --radius-sm: 13px;
+    --radius-md: 20px;
+    --radius-lg: 28px;
+  }
+
+  /* 保留純圓形微點與狀態球體，其餘全面採用超橢圓 */
+  .status-orb,
+  .status-orb .dot,
+  .banner-dot,
+  .menu-alert-dot,
+  .close-btn {
+    corner-shape: round;
+  }
+
+  /* 大型玻璃面板與視窗（Apple Liquid Glass 經典超橢圓曲率） */
+  .dialog,
+  .auth-card,
+  .nav-drawer,
+  .sector-card {
+    border-radius: 32px;
+    corner-shape: squircle;
+  }
+
+  .hud-panel,
+  .mobile-dock,
+  .player-card,
+  .table-wrap {
+    border-radius: 24px;
+    corner-shape: squircle;
+  }
+
+  /* 中型卡片、清單列與答題選項 */
+  .guild-card,
+  .assign-card,
+  .title-card,
+  .build-card,
+  .quota-box,
+  .q-item,
+  .kingdom-row,
+  .battle-row,
+  .quiz-opt,
+  .gchat-box,
+  .mob-tile {
+    border-radius: 20px;
+    corner-shape: squircle;
+  }
+
+  /* 按鈕、輸入框與方形圖示鍵（iOS App Icon 超橢圓比例） */
+  .primary,
+  .secondary,
+  .danger,
+  .emerald-btn,
+  .sm-btn,
+  .navbtn,
+  .tab-btn,
+  .mode-btn,
+  .hud-btn,
+  .map-sq-btn,
+  .menu-launcher,
+  .gchat-msg,
+  .gchat-input,
+  .invite-code-box,
+  #tileTooltip,
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  select,
+  textarea {
+    border-radius: 15px;
+    corner-shape: squircle;
+  }
+
+  .menu-launcher.icon-only-launcher {
+    border-radius: 18px !important;
+    corner-shape: squircle;
+  }
 }
