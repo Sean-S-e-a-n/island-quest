@@ -237,23 +237,30 @@ window.HexRealm = window.HexRealm || {};
 })(window.HexRealm);
 
 /* ============================================================
-   YouTube 雙情境背景音樂引擎 (App.bgm)
-   和平建設：AwcnUFQi2mI ｜ 出兵攻城：9gBTKiVqprE
+   雙引擎背景音樂系統 (App.bgm)
+   1. 本地 MP3 原生無廣告引擎（優先）：audio/peace.mp3、audio/battle.mp3
+      - 100% 零廣告、100% 單曲無縫循環絕不跳歌、切換曲目 0.6s 淡入淡出
+   2. YouTube 鎖歌備援引擎（放入 MP3 前自動過渡）：
+      - 單曲清單鎖定 + 每 800ms 曲目守衛 + 片尾前 1.8 秒無縫重播防跳歌
 ============================================================ */
 (function (App) {
-  const TRACKS = {
+  // 放入 audio/peace.mp3 與 audio/battle.mp3 後設為 true，即完全改走原生零廣告 MP3 引擎
+  const USE_LOCAL_MP3 = false;
+
+  const MP3_TRACKS = {
+    peace: "audio/peace.mp3",
+    battle: "audio/battle.mp3"
+  };
+  const YT_TRACKS = {
     peace: "AwcnUFQi2mI",
     battle: "9gBTKiVqprE"
   };
   const BGM_STORAGE_KEY = "hex_realm_bgm_on";
+  const TARGET_VOLUME = 0.38;
 
-  let ytPlayer = null;
-  let apiLoading = false;
-  let playerReady = false;
   let wantPlaying = true;
   let playing = false;
   let currentMode = "peace";
-  let loadedMode = null;
   const listeners = [];
 
   try {
@@ -266,9 +273,88 @@ window.HexRealm = window.HexRealm || {};
     listeners.forEach((fn) => { try { fn(playing, wantPlaying, currentMode); } catch (_) {} });
   }
 
+  /* ---------- 引擎一：原生 HTML5 Audio MP3 無廣告無縫循環引擎 ---------- */
+  const mp3Players = { peace: null, battle: null };
+  let fadeRaf = 0;
+
+  function ensureMp3Audio(mode) {
+    if (mp3Players[mode]) return mp3Players[mode];
+    const audio = new Audio(MP3_TRACKS[mode]);
+    audio.loop = true;
+    audio.preload = "auto";
+    audio.volume = 0;
+    audio.addEventListener("playing", () => {
+      if (mode === currentMode) {
+        playing = true;
+        notify();
+      }
+    });
+    audio.addEventListener("pause", () => {
+      if (mode === currentMode && !wantPlaying) {
+        playing = false;
+        notify();
+      }
+    });
+    mp3Players[mode] = audio;
+    return audio;
+  }
+
+  function crossfadeMp3(targetMode) {
+    if (fadeRaf) {
+      cancelAnimationFrame(fadeRaf);
+      fadeRaf = 0;
+    }
+    const active = ensureMp3Audio(targetMode);
+    const otherMode = targetMode === "battle" ? "peace" : "battle";
+    const other = mp3Players[otherMode];
+
+    if (!wantPlaying) {
+      try { active.pause(); } catch (_) {}
+      if (other) try { other.pause(); } catch (_) {}
+      playing = false;
+      notify();
+      return;
+    }
+
+    if (active.paused) {
+      active.play().catch(() => {});
+    }
+
+    const startVolActive = active.volume;
+    const startVolOther = other ? other.volume : 0;
+    const startTime = performance.now();
+    const duration = 600;
+
+    function step(now) {
+      const p = Math.min(1, (now - startTime) / duration);
+      active.volume = Math.min(TARGET_VOLUME, startVolActive + (TARGET_VOLUME - startVolActive) * p);
+      if (other) {
+        const ov = Math.max(0, startVolOther * (1 - p));
+        other.volume = ov;
+        if (p >= 1 && ov <= 0.001) {
+          try { other.pause(); } catch (_) {}
+        }
+      }
+      if (p < 1 && wantPlaying) {
+        fadeRaf = requestAnimationFrame(step);
+      } else {
+        fadeRaf = 0;
+      }
+    }
+    fadeRaf = requestAnimationFrame(step);
+  }
+
+  /* ---------- 引擎二：YouTube 嚴格鎖歌防跳歌備援引擎 ---------- */
+  let ytPlayer = null;
+  let apiLoading = false;
+  let playerReady = false;
+  let loadedMode = null;
+  let guardTimer = null;
+
   function ensureYouTubeApi() {
+    if (USE_LOCAL_MP3) return;
     if (window.YT && window.YT.Player) {
-      createPlayer();
+      createYtPlayer();
       return;
     }
     if (apiLoading) return;
@@ -276,7 +362,7 @@ window.HexRealm = window.HexRealm || {};
     const prev = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = function () {
       if (typeof prev === "function") try { prev(); } catch (_) {}
-      createPlayer();
+      createYtPlayer();
     };
     const tag = document.createElement("script");
     tag.src = "https://www.youtube.com/iframe_api";
@@ -284,22 +370,57 @@ window.HexRealm = window.HexRealm || {};
     document.head.appendChild(tag);
   }
 
-  function playCurrentTrack() {
+  function startYtGuard() {
+    if (guardTimer) return;
+    guardTimer = setInterval(() => {
+      if (USE_LOCAL_MP3 || !playerReady || !ytPlayer || !wantPlaying) return;
+      try {
+        const expectedVid = YT_TRACKS[currentMode] || YT_TRACKS.peace;
+        const data = typeof ytPlayer.getVideoData === "function" ? ytPlayer.getVideoData() : null;
+        const actualVid = data && data.video_id ? String(data.video_id) : "";
+
+        // 1. 偵測到跳到別首歌時，立刻強制鎖回目標單曲清單
+        if (actualVid && actualVid !== expectedVid) {
+          loadedMode = currentMode;
+          ytPlayer.loadPlaylist([expectedVid], 0, 0);
+          ytPlayer.setLoop(true);
+          return;
+        }
+
+        // 2. 距離片尾剩不到 1.8 秒時提前無縫重播，阻止 YouTube 自動推薦跳下一首
+        const dur = typeof ytPlayer.getDuration === "function" ? Number(ytPlayer.getDuration() || 0) : 0;
+        const cur = typeof ytPlayer.getCurrentTime === "function" ? Number(ytPlayer.getCurrentTime() || 0) : 0;
+        if (dur > 6 && cur >= dur - 1.8) {
+          ytPlayer.seekTo(0, true);
+          ytPlayer.playVideo();
+        }
+      } catch (_) {}
+    }, 800);
+  }
+
+  function playCurrentYtTrack() {
     if (!playerReady || !ytPlayer) return;
-    const vid = TRACKS[currentMode] || TRACKS.peace;
+    const vid = YT_TRACKS[currentMode] || YT_TRACKS.peace;
     try {
       ytPlayer.setVolume(35);
       if (loadedMode !== currentMode) {
         loadedMode = currentMode;
-        ytPlayer.loadVideoById(vid);
+        // 使用單曲 loadPlaylist + setLoop(true)，避免 loadVideoById 遺失單曲循環清單
+        if (typeof ytPlayer.loadPlaylist === "function") {
+          ytPlayer.loadPlaylist([vid], 0, 0);
+          if (typeof ytPlayer.setLoop === "function") ytPlayer.setLoop(true);
+        } else {
+          ytPlayer.loadVideoById(vid);
+        }
       } else {
         ytPlayer.playVideo();
       }
+      startYtGuard();
     } catch (_) {}
   }
 
-  function createPlayer() {
-    if (ytPlayer) return;
+  function createYtPlayer() {
+    if (ytPlayer || USE_LOCAL_MP3) return;
     const host = document.getElementById("bgmPlayerHost");
     if (!host) return;
     const inner = document.createElement("div");
@@ -307,7 +428,7 @@ window.HexRealm = window.HexRealm || {};
     host.innerHTML = "";
     host.appendChild(inner);
 
-    const initVid = TRACKS[currentMode] || TRACKS.peace;
+    const initVid = YT_TRACKS[currentMode] || YT_TRACKS.peace;
     ytPlayer = new window.YT.Player("ytBgmFrame", {
       width: "1",
       height: "1",
@@ -318,7 +439,8 @@ window.HexRealm = window.HexRealm || {};
         loop: 1,
         playlist: initVid,
         playsinline: 1,
-        rel: 0
+        rel: 0,
+        disablekb: 1
       },
       events: {
         onReady: (e) => {
@@ -326,17 +448,24 @@ window.HexRealm = window.HexRealm || {};
           loadedMode = currentMode;
           try {
             e.target.setVolume(35);
-            if (wantPlaying) playCurrentTrack();
+            if (typeof e.target.setLoop === "function") e.target.setLoop(true);
+            if (wantPlaying) playCurrentYtTrack();
           } catch (_) {}
         },
         onStateChange: (e) => {
           if (e.data === window.YT.PlayerState.PLAYING) {
             playing = true;
+            startYtGuard();
             notify();
           } else if (e.data === window.YT.PlayerState.ENDED) {
-            // 單曲無縫循環播放
             if (wantPlaying) {
-              try { e.target.seekTo(0); e.target.playVideo(); } catch (_) {}
+              const expectedVid = YT_TRACKS[currentMode] || YT_TRACKS.peace;
+              try {
+                e.target.seekTo(0, true);
+                e.target.playVideo();
+              } catch (_) {
+                try { e.target.loadPlaylist([expectedVid], 0, 0); } catch (__) {}
+              }
             }
           } else if (e.data === window.YT.PlayerState.PAUSED) {
             playing = false;
@@ -347,17 +476,25 @@ window.HexRealm = window.HexRealm || {};
     });
   }
 
+  function triggerStart() {
+    if (!wantPlaying) return;
+    if (USE_LOCAL_MP3) {
+      crossfadeMp3(currentMode);
+    } else {
+      ensureYouTubeApi();
+      if (playerReady && ytPlayer && !playing) playCurrentYtTrack();
+    }
+  }
+
   let firstGestureDone = false;
   window.addEventListener("pointerdown", () => {
     if (firstGestureDone) return;
     firstGestureDone = true;
-    if (wantPlaying) {
-      ensureYouTubeApi();
-      if (playerReady && ytPlayer && !playing) playCurrentTrack();
-    }
+    triggerStart();
   }, { capture: true, passive: true });
 
   App.bgm = {
+    isUsingLocalMp3: () => USE_LOCAL_MP3,
     isOn: () => wantPlaying,
     isPlaying: () => playing,
     getMode: () => currentMode,
@@ -367,17 +504,23 @@ window.HexRealm = window.HexRealm || {};
       if (currentMode === next) return;
       currentMode = next;
       if (wantPlaying) {
-        ensureYouTubeApi();
-        if (playerReady && ytPlayer) playCurrentTrack();
+        if (USE_LOCAL_MP3) {
+          crossfadeMp3(currentMode);
+        } else {
+          ensureYouTubeApi();
+          if (playerReady && ytPlayer) playCurrentYtTrack();
+        }
       }
       notify();
     },
     toggle: () => {
       wantPlaying = !wantPlaying;
       try { localStorage.setItem(BGM_STORAGE_KEY, wantPlaying ? "1" : "0"); } catch (_) {}
-      if (wantPlaying) {
+      if (USE_LOCAL_MP3) {
+        crossfadeMp3(currentMode);
+      } else if (wantPlaying) {
         ensureYouTubeApi();
-        if (playerReady && ytPlayer) playCurrentTrack();
+        if (playerReady && ytPlayer) playCurrentYtTrack();
       } else {
         playing = false;
         if (playerReady && ytPlayer) {
