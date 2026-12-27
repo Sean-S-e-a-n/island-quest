@@ -205,9 +205,10 @@ window.HexRealm = window.HexRealm || {};
   let selectedRingMesh = null;
   let towerRangeMesh = null;
 
-  // 建築動畫清單（風車葉片與旗幟）
+  // 建築動畫清單（風車葉片、旗幟、宇宙能量塔星核動態零件）
   let animatedWindmills = [];
   let animatedFlags = [];
+  let animatedCosmic = [];
 
   // 3D 攻城實體與特效
   let attackerSquadGroup = null;
@@ -1464,15 +1465,16 @@ window.HexRealm = window.HexRealm || {};
     if (window.location && window.location.protocol === "file:") return;
 
     const loader = new window.THREE.GLTFLoader();
-    const ver = "20261227e";
+    const ver = "20261227h";
     const manifest = [
-      { type: "capital",  url: `models/capital.glb?v=${ver}` },
-      { type: "house",    url: `models/house.glb?v=${ver}` },
-      { type: "farm",     url: `models/farm.glb?v=${ver}` },
-      { type: "mine",     url: `models/mine.glb?v=${ver}` },
-      { type: "barracks", url: `models/barracks.glb?v=${ver}` },
-      { type: "tower",    url: `models/tower.glb?v=${ver}` },
-      { type: "wall",     url: `models/wall.glb?v=${ver}` }
+      { type: "capital",        url: `models/capital.glb?v=${ver}` },
+      { type: "capital_cosmic", url: `models/capital_cosmic.glb?v=${ver}` },
+      { type: "house",          url: `models/house.glb?v=${ver}` },
+      { type: "farm",           url: `models/farm.glb?v=${ver}` },
+      { type: "mine",           url: `models/mine.glb?v=${ver}` },
+      { type: "barracks",       url: `models/barracks.glb?v=${ver}` },
+      { type: "tower",          url: `models/tower.glb?v=${ver}` },
+      { type: "wall",           url: `models/wall.glb?v=${ver}` }
     ];
     let pending = manifest.length;
     const onDone = () => {
@@ -2087,6 +2089,9 @@ window.HexRealm = window.HexRealm || {};
         const t = k && k.tiles && k.tiles[key];
         if (t && t.type) {
           mix(t.type.charCodeAt(0) * 17 + (t.lv || 1));
+          if (t.type === "capital" && k && k.equipped_capital_skin) {
+            mix(String(k.equipped_capital_skin).length * 131 + String(k.equipped_capital_skin).charCodeAt(0));
+          }
         }
         if (siege && siege.brokenTiles && siege.brokenTiles[key]) {
           mix(7777);
@@ -2225,8 +2230,15 @@ window.HexRealm = window.HexRealm || {};
               (siege.tileHp && typeof siege.tileHp[key] === "number" && siege.tileHp[key] <= 0))
           );
 
+          const effectiveType =
+            tileData.type === "capital" &&
+            ownerKingdom &&
+            ownerKingdom.equipped_capital_skin === "cosmic_void_citadel"
+              ? "capital_cosmic"
+              : tileData.type;
+
           buildingJobs.push({
-            type: tileData.type,
+            type: effectiveType,
             lv: tileData.lv || 1,
             bannerColor,
             isBroken,
@@ -2457,25 +2469,39 @@ window.HexRealm = window.HexRealm || {};
     clearGroup(buildingsGroup);
     animatedWindmills = [];
     animatedFlags = [];
+    animatedCosmic = [];
 
     for (let i = 0; i < buildingJobs.length; i++) {
       const bj = buildingJobs[i];
       const tpl = bj.isBroken
         ? getBrokenTemplate()
-        : getBuildingTemplate(bj.type, bj.bannerColor, bj.lv);
+        : getBuildingTemplate(bj.type === "capital_cosmic" && !customModels.capital_cosmic ? "capital" : bj.type, bj.bannerColor, bj.lv);
       const inst = tpl.clone();
       inst.position.set(bj.x, bj.y, bj.z);
       inst.rotation.y = bj.rotY;
 
-      // 蒐集風車葉片與旗幟供每幀動畫
-      if (!bj.isBroken && (bj.type === "farm" || bj.type === "capital" || bj.type === "barracks")) {
-        inst.traverse((child) => {
-          if (child.userData && child.userData.anim === "windmill") {
-            animatedWindmills.push(child);
-          } else if (child.userData && child.userData.anim === "flag") {
-            animatedFlags.push(child);
-          }
-        });
+      // 蒐集風車葉片、旗幟與宇宙能量塔動態零件供每幀動畫
+      if (!bj.isBroken) {
+        if (bj.type === "capital_cosmic") {
+          const rig = { orb: null, ring1: null, ring2: null, orbitals: null, pulse1: null, pulse2: null, seed: i * 1.7 };
+          inst.traverse((child) => {
+            if (child.name === "CosmicOrbCore") rig.orb = child;
+            else if (child.name === "CosmicRing1") rig.ring1 = child;
+            else if (child.name === "CosmicRing2") rig.ring2 = child;
+            else if (child.name === "CosmicOrbitals") rig.orbitals = child;
+            else if (child.name === "CosmicPulseRing1") rig.pulse1 = child;
+            else if (child.name === "CosmicPulseRing2") rig.pulse2 = child;
+          });
+          if (rig.orb || rig.ring1) animatedCosmic.push(rig);
+        } else if (bj.type === "farm" || bj.type === "capital" || bj.type === "barracks") {
+          inst.traverse((child) => {
+            if (child.userData && child.userData.anim === "windmill") {
+              animatedWindmills.push(child);
+            } else if (child.userData && child.userData.anim === "flag") {
+              animatedFlags.push(child);
+            }
+          });
+        }
       }
       buildingsGroup.add(inst);
     }
@@ -3561,12 +3587,55 @@ window.HexRealm = window.HexRealm || {};
         }
       }
 
-      // 4. 建築微動畫（風車旋轉、王國旗幟飄揚）
+      // 4. 建築微動畫（風車旋轉、王國旗幟飄揚、宇宙星核能量塔動態供能！）
       for (let i = 0; i < animatedWindmills.length; i++) {
         animatedWindmills[i].rotation.z = -now * 0.0022 - i * 0.7;
       }
       for (let i = 0; i < animatedFlags.length; i++) {
         animatedFlags[i].rotation.y = Math.sin(now * 0.005 + i * 1.3) * 0.24;
+      }
+      if (animatedCosmic.length > 0) {
+        const sec = now * 0.001;
+        for (let i = 0; i < animatedCosmic.length; i++) {
+          const rig = animatedCosmic[i];
+          const t = sec + rig.seed;
+          const levY = 2.08 + Math.sin(t * 2.2) * 0.075;
+          if (rig.orb) {
+            rig.orb.position.y = levY;
+            rig.orb.rotation.y = t * 0.95;
+            rig.orb.rotation.x = Math.sin(t * 0.7) * 0.35;
+            const pulseS = 1 + Math.sin(t * 3.8) * 0.045;
+            rig.orb.scale.set(pulseS, pulseS, pulseS);
+          }
+          if (rig.ring1) {
+            rig.ring1.position.y = levY;
+            rig.ring1.rotation.y = t * 1.35;
+            rig.ring1.rotation.z = Math.sin(t * 0.6) * 0.25;
+          }
+          if (rig.ring2) {
+            rig.ring2.position.y = levY;
+            rig.ring2.rotation.y = -t * 1.75;
+            rig.ring2.rotation.x = Math.cos(t * 0.8) * 0.3;
+          }
+          if (rig.orbitals) {
+            rig.orbitals.position.y = levY;
+            rig.orbitals.rotation.y = t * 0.85;
+          }
+          if (rig.pulse1) {
+            const p1 = (t * 0.75) % 1;
+            rig.pulse1.position.y = 1.34 + p1 * 0.68;
+            const s1 = 1.15 - p1 * 0.55;
+            rig.pulse1.scale.set(s1, 1, s1);
+            rig.pulse1.rotation.y = t * 2.4;
+          }
+          if (rig.pulse2) {
+            const p2 = ((t * 0.75) + 0.5) % 1;
+            rig.pulse2.position.y = 1.34 + p2 * 0.68;
+            const s2 = 1.15 - p2 * 0.55;
+            rig.pulse2.scale.set(s2, 1, s2);
+            rig.pulse2.rotation.y = -t * 2.4;
+          }
+        }
       }
 
       // 5. 迷你人民漫步、高亮環、攻城部隊與 3D 特效更新

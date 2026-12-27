@@ -620,6 +620,17 @@ window.HexRealm = window.HexRealm || {};
     App.state.quiz = null;
   };
 
+  App.SHOP_SKINS = [
+    {
+      id: "cosmic_void_citadel",
+      target: "capital",
+      name: "虛空星核・宇宙能源塔",
+      subtitle: "👑 首都主堡限定宇宙風動態皮膚",
+      priceGold: 6767,
+      desc: "黑曜石宇宙反應爐高塔與 4 座磁場約束尖塔，源源不絕向上輸送紫紅等離子能量波，供能給上方懸浮旋轉的紫黑色星核能量球與雙層陀螺星環！"
+    }
+  ];
+
   App.RANK_TIERS = [
     { id: "peerless", name: "舉世無雙", icon: "👑", reqText: "全服第 1 名", color: "#b45309", bg: "linear-gradient(135deg,#fef08a,#fde047)" },
     { id: "overlord", name: "蓋世霸主", icon: "🔥", reqText: "全服前 5%", color: "#b91c1c", bg: "linear-gradient(135deg,#fecaca,#fca5a5)" },

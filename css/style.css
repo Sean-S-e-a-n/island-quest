@@ -3486,3 +3486,113 @@ html, body {
     font-size: 0.7rem !important;
   }
 }
+
+/* ==========================================================================
+   Cosmic Kingdom Skin Shop Card (宇宙風商城預覽卡片)
+   ========================================================================== */
+.shop-cosmic-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px;
+  border-radius: 24px;
+  background: radial-gradient(circle at 20% 25%, #2e1065 0%, #0f0720 55%, #05020d 100%);
+  border: 1px solid rgba(192, 132, 252, 0.42);
+  box-shadow:
+    0 14px 36px rgba(88, 28, 135, 0.32),
+    inset 0 1px 0 rgba(216, 180, 254, 0.25);
+  color: #f8fafc;
+}
+.shop-card-body {
+  flex: 1;
+  min-width: 0;
+}
+.shop-orb-stage {
+  position: relative;
+  width: 112px;
+  height: 126px;
+  flex-shrink: 0;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 34%, rgba(168, 85, 247, 0.32) 0%, rgba(15, 7, 32, 0.9) 70%);
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shop-orb-core {
+  position: absolute;
+  top: 20px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50% !important;
+  corner-shape: round !important;
+  background: radial-gradient(circle at 35% 32%, #4c1d95 0%, #1a0633 52%, #05010a 100%);
+  box-shadow:
+    0 0 18px rgba(168, 85, 247, 0.95),
+    0 0 34px rgba(192, 132, 252, 0.55),
+    inset 0 0 10px rgba(216, 180, 254, 0.75);
+  animation: shopOrbFloat 2.6s ease-in-out infinite;
+}
+.shop-orb-ring {
+  position: absolute;
+  top: 12px;
+  width: 62px;
+  height: 54px;
+  border-radius: 50% !important;
+  corner-shape: round !important;
+  border: 2px solid rgba(192, 132, 252, 0.8);
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.6);
+}
+.shop-orb-ring.r1 {
+  transform: rotateX(64deg) rotateZ(22deg);
+  animation: shopRingSpin1 4.2s linear infinite;
+}
+.shop-orb-ring.r2 {
+  width: 54px;
+  height: 54px;
+  border-color: rgba(125, 211, 252, 0.78);
+  transform: rotateX(68deg) rotateZ(-34deg);
+  animation: shopRingSpin2 3.1s linear infinite;
+}
+.shop-orb-beam {
+  position: absolute;
+  bottom: 34px;
+  width: 10px;
+  height: 44px;
+  background: linear-gradient(to top, rgba(168, 85, 247, 0.95), rgba(232, 121, 249, 0.85), rgba(168, 85, 247, 0.1));
+  filter: blur(1.5px);
+  animation: shopBeamPulse 1.4s ease-in-out infinite;
+}
+.shop-orb-tower {
+  position: absolute;
+  bottom: 8px;
+  width: 52px;
+  height: 30px;
+  background: linear-gradient(180deg, #312e81 0%, #1e1b4b 55%, #090617 100%);
+  clip-path: polygon(24% 0%, 76% 0%, 100% 100%, 0% 100%);
+  border-top: 2px solid #c084fc;
+  box-shadow: 0 -4px 14px rgba(192, 132, 252, 0.7);
+}
+@keyframes shopOrbFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-5px) scale(1.06); }
+}
+@keyframes shopRingSpin1 {
+  0% { transform: rotateX(64deg) rotateZ(0deg); }
+  100% { transform: rotateX(64deg) rotateZ(360deg); }
+}
+@keyframes shopRingSpin2 {
+  0% { transform: rotateX(68deg) rotateZ(360deg); }
+  100% { transform: rotateX(68deg) rotateZ(0deg); }
+}
+@keyframes shopBeamPulse {
+  0%, 100% { opacity: 0.72; transform: scaleX(0.9); }
+  50% { opacity: 1; transform: scaleX(1.22); }
+}
+@media (max-width: 600px) {
+  .shop-cosmic-card {
+    flex-direction: column;
+    text-align: center;
+  }
+}

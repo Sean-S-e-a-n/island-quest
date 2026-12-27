@@ -2697,4 +2697,98 @@
       };
     });
   };
+
+  /* -------------------- 王國造型商城 (openShopModal) -------------------- */
+  App.openShopModal = function () {
+    const k = state.kingdom;
+    const res = App.getDisplayResources(k);
+    const owned = Array.isArray(k?.owned_skins) ? k.owned_skins : [];
+    const equippedCap = String(k?.equipped_capital_skin || "");
+    const skins = App.SHOP_SKINS || [];
+
+    const cardsHtml = skins.map((skin) => {
+      const isOwned = owned.includes(skin.id);
+      const isEquipped = equippedCap === skin.id;
+      const canAfford = res.gold >= skin.priceGold;
+
+      let actionBtn = "";
+      if (isEquipped) {
+        actionBtn = `<button type="button" class="secondary sm-btn" data-equip-skin="">切回經典皇宮</button>`;
+      } else if (isOwned) {
+        actionBtn = `<button type="button" class="emerald-btn sm-btn" data-equip-skin="${esc(skin.id)}">🌌 裝備此皮膚</button>`;
+      } else {
+        actionBtn = `<button type="button" class="primary sm-btn" data-buy-skin="${esc(skin.id)}" ${canAfford ? "" : "disabled"}>🪙 ${skin.priceGold.toLocaleString()} 金幣購買</button>`;
+      }
+
+      return `
+        <div class="shop-cosmic-card">
+          <div class="shop-orb-stage" aria-hidden="true">
+            <div class="shop-orb-ring r1"></div>
+            <div class="shop-orb-ring r2"></div>
+            <div class="shop-orb-core"></div>
+            <div class="shop-orb-beam"></div>
+            <div class="shop-orb-tower"></div>
+          </div>
+          <div class="shop-card-body">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong style="font-size:1.08rem;color:#f8fafc">🌌 ${esc(skin.name)}</strong>
+              ${isEquipped ? `<span class="pill ok">✨ 裝備中</span>` : isOwned ? `<span class="pill student">已擁有</span>` : `<span class="pill admin">限定傳說</span>`}
+            </div>
+            <div style="font-size:0.8rem;color:#c4b5fd;margin-top:3px;font-weight:700">${esc(skin.subtitle)}</div>
+            <p style="font-size:0.84rem;color:#cbd5e1;line-height:1.55;margin:8px 0 12px">${esc(skin.desc)}</p>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <span style="font-size:0.92rem;font-weight:800;color:#fde047">🪙 ${skin.priceGold.toLocaleString()} 金幣</span>
+              <div style="display:flex;gap:8px;align-items:center">
+                ${!isOwned && !canAfford ? `<small style="color:#fda4af;font-weight:700">還差 ${(skin.priceGold - res.gold).toLocaleString()} 金幣</small>` : ""}
+                ${actionBtn}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    App.openModal("🛍️ 王國造型商城", `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <span style="font-size:13px;color:#64748b">購買並裝備專屬 3D 王國皮膚，全服玩家在地圖上都能看見你的史詩外觀！</span>
+        <span class="pill admin" style="font-size:0.88rem">🪙 目前金幣：<b>${res.gold.toLocaleString()}</b></span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px">${cardsHtml}</div>
+    `, true);
+
+    document.querySelectorAll("[data-buy-skin]").forEach((btn) => {
+      btn.onclick = async () => {
+        const skinId = btn.dataset.buySkin;
+        const skin = skins.find((s) => s.id === skinId);
+        if (!skin) return;
+        if (!confirm(`確定要花費 🪙 ${skin.priceGold.toLocaleString()} 金幣購買「${skin.name}」嗎？`)) return;
+        btn.disabled = true;
+        try {
+          const r = await App.api("buy_skin", { skin_id: skinId });
+          App.sfx?.victory?.();
+          applyKingdomUpdate(r);
+          App.openShopModal();
+        } catch (err) {
+          alert(err.message);
+          btn.disabled = false;
+        }
+      };
+    });
+
+    document.querySelectorAll("[data-equip-skin]").forEach((btn) => {
+      btn.onclick = async () => {
+        const skinId = btn.dataset.equipSkin || "";
+        btn.disabled = true;
+        try {
+          const r = await App.api("equip_skin", { skin_id: skinId });
+          App.sfx?.click?.();
+          applyKingdomUpdate(r);
+          App.openShopModal();
+        } catch (err) {
+          alert(err.message);
+          btn.disabled = false;
+        }
+      };
+    });
+  };
 })(window.HexRealm);

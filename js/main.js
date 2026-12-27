@@ -74,6 +74,7 @@
     bindClick("#btnAnnouncements", () => App.openAnnouncementsModal(false));
     bindClick("#btnAssignments", () => App.openAssignmentsModal());
     bindClick("#btnDailyQuests", () => App.openDailyQuestsModal("quests"));
+    bindClick("#btnShop", () => App.openShopModal());
     bindClick("#btnWorldList", () => App.openWorldListModal());
     bindClick("#btnBattleLogs", () => App.openBattleLogsModal());
     bindClick("#btnGuilds", () => App.openGuildsModal("my"));
@@ -271,6 +272,7 @@
 
         <div class="mob-grid">
           <button type="button" class="mob-tile" id="mobDailyQuests"><span>🏅</span><b>每日任務${dailyClaimable > 0 ? ` (${dailyClaimable})` : ""}</b></button>
+          <button type="button" class="mob-tile accent" id="mobShop"><span>🛍️</span><b>商城</b></button>
           ${curMode === "3d" ? `<button type="button" class="mob-tile" id="mob3dTime"><span>${timeIcon}</span><b>光影</b></button>` : ""}
           <button type="button" class="mob-tile" id="mobPhotoShot"><span>📷</span><b>拍王國</b></button>
           <button type="button" class="mob-tile" id="mobGoHome"><span>👑</span><b>回首都</b></button>
@@ -290,6 +292,7 @@
       `);
 
       bindClick("#mobDailyQuests", () => App.openDailyQuestsModal("quests"));
+      bindClick("#mobShop", () => App.openShopModal());
       bindClick("#mob3dTime", () => {
         App.cycle3DTimeOfDay?.();
         sync3dTimeIcon();
