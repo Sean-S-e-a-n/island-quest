@@ -51,18 +51,18 @@ window.HexRealm = window.HexRealm || {};
       winIntensity: 0.55
     },
     night: {
-      sky: "#0b1120",
-      fog: "#1e293b",
-      hemiSky: 0x64748b,
-      hemiGround: 0x0f172a,
-      hemiIntensity: 0.42,
-      dirColor: 0x93c5fd,
-      dirIntensity: 0.62,
+      sky: "#030712",
+      fog: "#080f1e",
+      hemiSky: 0x2d3b55,
+      hemiGround: 0x050814,
+      hemiIntensity: 0.22,
+      dirColor: 0x60a5fa,
+      dirIntensity: 0.30,
       sunOffset: { x: -16, y: 24, z: 14 },
-      ocean: 0x0c2442,
+      ocean: 0x040d1c,
       starsVisible: true,
       winEmissive: 0xfde047,
-      winIntensity: 1.85
+      winIntensity: 2.35
     }
   };
 
@@ -2233,12 +2233,13 @@ window.HexRealm = window.HexRealm || {};
               (siege.tileHp && typeof siege.tileHp[key] === "number" && siege.tileHp[key] <= 0))
           );
 
+          const capSkin = tileData.type === "capital" && ownerKingdom ? String(ownerKingdom.equipped_capital_skin || "") : "";
           const effectiveType =
-            tileData.type === "capital" &&
-            ownerKingdom &&
-            ownerKingdom.equipped_capital_skin === "cosmic_void_citadel"
-              ? "capital_cosmic"
-              : tileData.type;
+            capSkin === "cosmic_void_citadel_awakened"
+              ? "capital_cosmic_awakened"
+              : capSkin === "cosmic_void_citadel"
+                ? "capital_cosmic"
+                : tileData.type;
 
           buildingJobs.push({
             type: effectiveType,
@@ -2474,19 +2475,44 @@ window.HexRealm = window.HexRealm || {};
     animatedFlags = [];
     animatedCosmic = [];
 
+    // 預先生成 5 格半徑漸層宇宙光場貼圖（共用於所有覺醒城堡）
+    let awakenedGlowTex = sharedMats.awakenedGlowTex || null;
+    if (!awakenedGlowTex) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 128);
+      g.addColorStop(0.00, "rgba(216, 180, 254, 0.85)");
+      g.addColorStop(0.22, "rgba(168, 85, 247, 0.56)");
+      g.addColorStop(0.55, "rgba(107, 33, 168, 0.28)");
+      g.addColorStop(0.82, "rgba(59, 7, 100, 0.11)");
+      g.addColorStop(1.00, "rgba(20, 5, 45, 0.0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      awakenedGlowTex = new THREE.CanvasTexture(c);
+      sharedMats.awakenedGlowTex = awakenedGlowTex;
+    }
+
     for (let i = 0; i < buildingJobs.length; i++) {
       const bj = buildingJobs[i];
+      const isCosmic = bj.type === "capital_cosmic" || bj.type === "capital_cosmic_awakened";
+      const isAwakened = bj.type === "capital_cosmic_awakened";
+      const tplKey = isCosmic
+        ? (customModels.capital_cosmic ? "capital_cosmic" : "capital")
+        : bj.type;
       const tpl = bj.isBroken
         ? getBrokenTemplate()
-        : getBuildingTemplate(bj.type === "capital_cosmic" && !customModels.capital_cosmic ? "capital" : bj.type, bj.bannerColor, bj.lv);
+        : getBuildingTemplate(tplKey, bj.bannerColor, bj.lv);
       const inst = tpl.clone();
       inst.position.set(bj.x, bj.y, bj.z);
       inst.rotation.y = bj.rotY;
 
       // 蒐集風車葉片、旗幟與宇宙能量塔動態零件供每幀動畫
       if (!bj.isBroken) {
-        if (bj.type === "capital_cosmic") {
+        if (isCosmic) {
           const rig = {
+            awakened: isAwakened,
             orb: null,
             ring1: null,
             ring2: null,
@@ -2496,6 +2522,11 @@ window.HexRealm = window.HexRealm || {};
             orbLight: null,
             auraInner: null,
             auraOuter: null,
+            feedBeam: null,
+            skyBeamOuter: null,
+            skyBeamCore: null,
+            groundGlow: null,
+            waveRings: [],
             seed: i * 1.7
           };
           inst.traverse((child) => {
@@ -2506,9 +2537,9 @@ window.HexRealm = window.HexRealm || {};
             else if (child.name === "CosmicPulseRing1") rig.pulse1 = child;
             else if (child.name === "CosmicPulseRing2") rig.pulse2 = child;
           });
-          // 僅為上方懸浮紫黑能量球掛載夜間專屬紫黑光暈與紫光點光源
+          // 上方懸浮紫黑能量球光暈與點光源
           const auraInner = new THREE.Mesh(
-            new THREE.SphereGeometry(0.45, 16, 12),
+            new THREE.SphereGeometry(isAwakened ? 0.50 : 0.45, 16, 12),
             new THREE.MeshBasicMaterial({
               color: 0x2e0659,
               transparent: true,
@@ -2522,7 +2553,7 @@ window.HexRealm = window.HexRealm || {};
           rig.auraInner = auraInner;
 
           const auraOuter = new THREE.Mesh(
-            new THREE.SphereGeometry(0.64, 16, 12),
+            new THREE.SphereGeometry(isAwakened ? 0.76 : 0.64, 16, 12),
             new THREE.MeshBasicMaterial({
               color: 0x7e22ce,
               transparent: true,
@@ -2535,10 +2566,105 @@ window.HexRealm = window.HexRealm || {};
           inst.add(auraOuter);
           rig.auraOuter = auraOuter;
 
-          const orbLight = new THREE.PointLight(0x7e22ce, 0, 8.5, 1.6);
+          // 覺醒時點光源半徑大幅擴展至 14.5（覆蓋周圍 5 格漸層照亮！）
+          const orbLight = new THREE.PointLight(
+            isAwakened ? 0x9333ea : 0x7e22ce,
+            0,
+            isAwakened ? 14.5 : 8.5,
+            isAwakened ? 1.25 : 1.6
+          );
           orbLight.position.set(0, 2.08, 0);
           inst.add(orbLight);
           rig.orbLight = orbLight;
+
+          if (isAwakened) {
+            // 1. 下方能量塔轟擊能量球的超載光柱
+            const feedBeam = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.11, 0.17, 0.85, 12, 1, true),
+              new THREE.MeshBasicMaterial({
+                color: 0xe879f9,
+                transparent: true,
+                opacity: 0.72,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+              })
+            );
+            feedBeam.position.set(0, 1.68, 0);
+            inst.add(feedBeam);
+            rig.feedBeam = feedBeam;
+
+            // 2. 能量球朝天空直衝星穹的雙層宇宙天柱光束（高 44 單位！）
+            const skyH = 44;
+            const skyBeamOuter = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.42, 0.20, skyH, 14, 1, true),
+              new THREE.MeshBasicMaterial({
+                color: 0x9333ea,
+                transparent: true,
+                opacity: 0.44,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                fog: false
+              })
+            );
+            skyBeamOuter.position.set(0, 2.08 + skyH * 0.5, 0);
+            inst.add(skyBeamOuter);
+            rig.skyBeamOuter = skyBeamOuter;
+
+            const skyBeamCore = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.14, 0.08, skyH, 10, 1, true),
+              new THREE.MeshBasicMaterial({
+                color: 0xf5d0fe,
+                transparent: true,
+                opacity: 0.82,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                fog: false
+              })
+            );
+            skyBeamCore.position.set(0, 2.08 + skyH * 0.5, 0);
+            inst.add(skyBeamCore);
+            rig.skyBeamCore = skyBeamCore;
+
+            // 3. 周圍 5 格漸層照亮光場圓盤（5 格六角距離 ≈ 8.7 單位）
+            const fiveHexR = HEX_R * SQRT3 * 5.2;
+            const groundGlow = new THREE.Mesh(
+              new THREE.PlaneGeometry(fiveHexR * 2, fiveHexR * 2),
+              new THREE.MeshBasicMaterial({
+                map: awakenedGlowTex,
+                transparent: true,
+                opacity: 0.52,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+              })
+            );
+            groundGlow.rotation.x = -Math.PI / 2;
+            groundGlow.position.set(0, 0.06, 0);
+            inst.add(groundGlow);
+            rig.groundGlow = groundGlow;
+
+            // 4. 3 道持續往外擴散至 5 格的宇宙能量衝擊波環
+            const waveGeo = new THREE.RingGeometry(0.86, 1.0, 40);
+            for (let w = 0; w < 3; w++) {
+              const wave = new THREE.Mesh(
+                waveGeo,
+                new THREE.MeshBasicMaterial({
+                  color: w % 2 === 0 ? 0xc084fc : 0x7e22ce,
+                  transparent: true,
+                  opacity: 0.65,
+                  side: THREE.DoubleSide,
+                  depthWrite: false,
+                  blending: THREE.AdditiveBlending
+                })
+              );
+              wave.rotation.x = -Math.PI / 2;
+              wave.position.set(0, 0.09 + w * 0.012, 0);
+              inst.add(wave);
+              rig.waveRings.push(wave);
+            }
+          }
 
           if (rig.orb || rig.ring1) animatedCosmic.push(rig);
         } else if (bj.type === "farm" || bj.type === "capital" || bj.type === "barracks") {
@@ -3683,26 +3809,60 @@ window.HexRealm = window.HexRealm || {};
             rig.pulse2.scale.set(s2, 1, s2);
             rig.pulse2.rotation.y = -t * 2.4;
           }
-          // 夜晚專屬：僅上方紫黑能量球綻放脈動紫黑色光芒與光暈！
-          const nightGlow = currentNightFactor;
+          // 夜晚專屬紫黑光芒；若已覺醒則全天候啟動直衝天際光柱＋5格漸層照亮＋持續擴散能量波！
+          const nightGlow = rig.awakened ? Math.max(0.45, currentNightFactor) : currentNightFactor;
           const glowBreath = 0.86 + 0.14 * Math.sin(t * 3.2);
           if (rig.auraInner) {
             rig.auraInner.position.y = levY;
             rig.auraInner.visible = nightGlow > 0.03;
-            rig.auraInner.material.opacity = nightGlow * 0.55 * glowBreath;
+            rig.auraInner.material.opacity = nightGlow * (rig.awakened ? 0.72 : 0.55) * glowBreath;
             const as1 = 1 + Math.sin(t * 2.6) * 0.06;
             rig.auraInner.scale.set(as1, as1, as1);
           }
           if (rig.auraOuter) {
             rig.auraOuter.position.y = levY;
             rig.auraOuter.visible = nightGlow > 0.03;
-            rig.auraOuter.material.opacity = nightGlow * 0.34 * glowBreath;
+            rig.auraOuter.material.opacity = nightGlow * (rig.awakened ? 0.48 : 0.34) * glowBreath;
             const as2 = 1 + Math.cos(t * 2.1) * 0.08;
             rig.auraOuter.scale.set(as2, as2, as2);
           }
           if (rig.orbLight) {
             rig.orbLight.position.y = levY;
-            rig.orbLight.intensity = nightGlow * 3.0 * glowBreath;
+            rig.orbLight.intensity = rig.awakened
+              ? (2.4 + currentNightFactor * 3.8) * glowBreath
+              : nightGlow * 3.0 * glowBreath;
+          }
+          if (rig.awakened) {
+            if (rig.feedBeam) {
+              const fs = 0.92 + 0.18 * Math.sin(t * 7.5);
+              rig.feedBeam.scale.set(fs, 1, fs);
+              rig.feedBeam.material.opacity = 0.55 + 0.32 * Math.sin(t * 6.0);
+            }
+            if (rig.skyBeamOuter) {
+              const bs = 0.94 + 0.12 * Math.sin(t * 4.2);
+              rig.skyBeamOuter.scale.set(bs, 1, bs);
+              rig.skyBeamOuter.material.opacity = (0.28 + currentNightFactor * 0.32) * glowBreath;
+            }
+            if (rig.skyBeamCore) {
+              const cs = 0.90 + 0.16 * Math.cos(t * 6.4);
+              rig.skyBeamCore.scale.set(cs, 1, cs);
+              rig.skyBeamCore.material.opacity = (0.58 + currentNightFactor * 0.34) * glowBreath;
+            }
+            if (rig.groundGlow) {
+              rig.groundGlow.material.opacity = (0.30 + currentNightFactor * 0.55) * (0.90 + 0.10 * Math.sin(t * 2.0));
+            }
+            if (rig.waveRings && rig.waveRings.length > 0) {
+              const maxR = HEX_R * SQRT3 * 5.1; // 精準擴散至周圍 5 格！
+              for (let w = 0; w < rig.waveRings.length; w++) {
+                const prog = ((t * 0.34) + w / rig.waveRings.length) % 1;
+                const rCur = 0.55 + prog * (maxR - 0.55);
+                const wave = rig.waveRings[w];
+                wave.scale.set(rCur, rCur, 1);
+                // 先亮起再隨擴散平滑淡出
+                const fade = Math.sin(prog * Math.PI) * (1 - prog * 0.45);
+                wave.material.opacity = fade * (0.45 + currentNightFactor * 0.45);
+              }
+            }
           }
         }
       }

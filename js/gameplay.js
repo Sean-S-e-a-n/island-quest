@@ -2713,14 +2713,47 @@
       const isOwned = owned.includes(skin.id);
       const isEquipped = equippedCap === skin.id;
       const canAfford = res.gold >= skin.priceGold;
+      const awk = skin.awakening || null;
+      const isAwakenedOwned = awk ? owned.includes(awk.id) : false;
+      const isAwakenedEquipped = awk ? equippedCap === awk.id : false;
+      const canAffordAwk = awk ? res.gold >= awk.priceGold : false;
 
       let actionBtn = "";
       if (isEquipped) {
         actionBtn = `<button type="button" class="secondary sm-btn" data-equip-skin="">切回經典皇宮</button>`;
       } else if (isOwned) {
-        actionBtn = `<button type="button" class="emerald-btn sm-btn" data-equip-skin="${esc(skin.id)}">🌌 裝備此皮膚</button>`;
+        actionBtn = `<button type="button" class="emerald-btn sm-btn" data-equip-skin="${esc(skin.id)}">🌌 裝備基礎形態</button>`;
       } else {
         actionBtn = `<button type="button" class="primary sm-btn" data-buy-skin="${esc(skin.id)}" ${canAfford ? "" : "disabled"}>🪙 ${skin.priceGold.toLocaleString()} 金幣購買</button>`;
+      }
+
+      let awkHtml = "";
+      if (awk && isOwned) {
+        let awkBtn = "";
+        if (isAwakenedEquipped) {
+          awkBtn = `<button type="button" class="secondary sm-btn" data-equip-skin="${esc(skin.id)}">切回一般宇宙塔</button>
+                    <button type="button" class="secondary sm-btn" data-equip-skin="">切回經典皇宮</button>`;
+        } else if (isAwakenedOwned) {
+          awkBtn = `<button type="button" class="emerald-btn sm-btn" data-equip-skin="${esc(awk.id)}">⚡ 裝備覺醒形態</button>`;
+        } else {
+          awkBtn = `<button type="button" class="primary sm-btn" style="background:linear-gradient(135deg,#9333ea,#c026d3);border-color:#e879f9" data-buy-skin="${esc(awk.id)}" ${canAffordAwk ? "" : "disabled"}>⚡ 🪙 ${awk.priceGold.toLocaleString()} 金幣覺醒</button>`;
+        }
+        awkHtml = `
+          <div style="margin-top:12px;padding-top:12px;border-top:1px dashed rgba(192,132,252,0.4)">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong style="font-size:0.96rem;color:#f0abfc">⚡ 終極覺醒：${esc(awk.name)}</strong>
+              ${isAwakenedEquipped ? `<span class="pill ok">⚡ 已覺醒並裝備</span>` : isAwakenedOwned ? `<span class="pill student">已覺醒</span>` : `<span class="pill admin">可覺醒</span>`}
+            </div>
+            <p style="font-size:0.8rem;color:#e2e8f0;line-height:1.5;margin:6px 0 10px">${esc(awk.desc)}</p>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <span style="font-size:0.86rem;font-weight:800;color:#fde047">🪙 ${awk.priceGold.toLocaleString()} 金幣</span>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                ${!isAwakenedOwned && !canAffordAwk ? `<small style="color:#fda4af;font-weight:700">還差 ${(awk.priceGold - res.gold).toLocaleString()} 金幣</small>` : ""}
+                ${awkBtn}
+              </div>
+            </div>
+          </div>
+        `;
       }
 
       return `
@@ -2735,7 +2768,7 @@
           <div class="shop-card-body">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <strong style="font-size:1.08rem;color:#f8fafc">🌌 ${esc(skin.name)}</strong>
-              ${isEquipped ? `<span class="pill ok">✨ 裝備中</span>` : isOwned ? `<span class="pill student">已擁有</span>` : `<span class="pill admin">限定傳說</span>`}
+              ${isAwakenedEquipped ? `<span class="pill ok">⚡ 覺醒裝備中</span>` : isEquipped ? `<span class="pill ok">✨ 裝備中</span>` : isOwned ? `<span class="pill student">已擁有</span>` : `<span class="pill admin">限定傳說</span>`}
             </div>
             <div style="font-size:0.8rem;color:#c4b5fd;margin-top:3px;font-weight:700">${esc(skin.subtitle)}</div>
             <p style="font-size:0.84rem;color:#cbd5e1;line-height:1.55;margin:8px 0 12px">${esc(skin.desc)}</p>
@@ -2746,6 +2779,7 @@
                 ${actionBtn}
               </div>
             </div>
+            ${awkHtml}
           </div>
         </div>
       `;
@@ -2762,9 +2796,14 @@
     document.querySelectorAll("[data-buy-skin]").forEach((btn) => {
       btn.onclick = async () => {
         const skinId = btn.dataset.buySkin;
-        const skin = skins.find((s) => s.id === skinId);
-        if (!skin) return;
-        if (!confirm(`確定要花費 🪙 ${skin.priceGold.toLocaleString()} 金幣購買「${skin.name}」嗎？`)) return;
+        let targetItem = skins.find((s) => s.id === skinId);
+        if (!targetItem) {
+          for (const s of skins) {
+            if (s.awakening && s.awakening.id === skinId) { targetItem = s.awakening; break; }
+          }
+        }
+        if (!targetItem) return;
+        if (!confirm(`確定要花費 🪙 ${targetItem.priceGold.toLocaleString()} 金幣解鎖「${targetItem.name}」嗎？`)) return;
         btn.disabled = true;
         try {
           const r = await App.api("buy_skin", { skin_id: skinId });
