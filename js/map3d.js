@@ -1403,14 +1403,32 @@ window.HexRealm = window.HexRealm || {};
     return enableShadows(g);
   }
 
+  function cloneCustomModelForKingdom(baseObj, bannerColor, lv) {
+    const cloned = baseObj.clone(true);
+    const bannerMat = getBannerMaterial(bannerColor, 0.54);
+    const sc = lv >= 3 ? 1.12 : lv === 2 ? 1.06 : 1.0;
+    cloned.scale.set(sc, sc, sc);
+    cloned.traverse((child) => {
+      if (!child.isMesh) return;
+      child.castShadow = true;
+      child.receiveShadow = true;
+      const matName = child.material && child.material.name ? child.material.name : "";
+      if (matName === "BannerAccent") {
+        child.material = bannerMat;
+      } else if (matName === "WindowGlow") {
+        child.material = sharedMats.windowGlow;
+      }
+    });
+    return cloned;
+  }
+
   function getBuildingTemplate(type, bannerColor, lv) {
-    if (customModels[type]) {
-      return customModels[type];
-    }
     const key = `${type}_${bannerColor}_${lv || 1}`;
     let tpl = buildingTemplateCache.get(key);
     if (!tpl) {
-      if (type === "capital") tpl = buildCapitalModel(bannerColor, lv || 1);
+      if (customModels[type]) {
+        tpl = cloneCustomModelForKingdom(customModels[type], bannerColor, lv || 1);
+      } else if (type === "capital") tpl = buildCapitalModel(bannerColor, lv || 1);
       else if (type === "tower") tpl = buildTowerModel(bannerColor, lv || 1);
       else if (type === "wall") tpl = buildWallHubModel(bannerColor, lv || 1);
       else if (type === "house") tpl = buildHouseModel(bannerColor, lv || 1);
@@ -1421,6 +1439,34 @@ window.HexRealm = window.HexRealm || {};
       buildingTemplateCache.set(key, tpl);
     }
     return tpl;
+  }
+
+  let glbLoadStarted = false;
+  function loadExternalGLBModels() {
+    if (glbLoadStarted) return;
+    glbLoadStarted = true;
+    if (typeof window.THREE === "undefined" || typeof window.THREE.GLTFLoader !== "function") return;
+    if (window.location && window.location.protocol === "file:") return;
+
+    const loader = new window.THREE.GLTFLoader();
+    const manifest = [
+      { type: "capital", url: "models/capital.glb?v=20261227b" }
+    ];
+    for (let i = 0; i < manifest.length; i++) {
+      const item = manifest[i];
+      loader.load(
+        item.url,
+        (gltf) => {
+          if (gltf && gltf.scene) {
+            register3DModel(item.type, gltf.scene);
+          }
+        },
+        undefined,
+        (err) => {
+          console.warn(`[map3d] Failed to load ${item.url}, keeping built-in model:`, err);
+        }
+      );
+    }
   }
 
   function getBrokenTemplate() {
@@ -1739,6 +1785,7 @@ window.HexRealm = window.HexRealm || {};
     apply3DTimeOfDay(currentTimeOfDay);
     resize3D();
     bind3DInteractions();
+    loadExternalGLBModels();
     return true;
   }
 
