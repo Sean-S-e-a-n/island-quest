@@ -3794,25 +3794,28 @@ window.HexRealm = window.HexRealm || {};
       cam.tdist = Math.max(DIST_MIN, Math.min(DIST_MAX, cam.tdist * factor));
     }, { passive: false });
 
-    // 觸控支援（單指平移 / 雙指捏合縮放）
+    // 觸控支援（單指平移 / 雙指捏合流暢縮放，防止瀏覽器搶走手勢）
     hostEl.addEventListener("touchstart", (e) => {
       if (activeMode !== "3d") return;
       if (e.touches.length === 1) {
         const t = e.touches[0];
         panDragging = true;
         moved = false;
+        pinchDist = 0;
         downX = t.clientX;
         downY = t.clientY;
         lastX = t.clientX;
         lastY = t.clientY;
-      } else if (e.touches.length === 2) {
+      } else if (e.touches.length >= 2) {
+        e.preventDefault();
         panDragging = false;
+        moved = true;
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
-        pinchDist = Math.hypot(dx, dy);
+        pinchDist = Math.max(10, Math.hypot(dx, dy));
         pinchStartDist = cam.tdist;
       }
-    }, { passive: true });
+    }, { passive: false });
 
     hostEl.addEventListener("touchmove", (e) => {
       if (activeMode !== "3d") return;
@@ -3825,22 +3828,34 @@ window.HexRealm = window.HexRealm || {};
         lastY = t.clientY;
         if (Math.hypot(t.clientX - downX, t.clientY - downY) > 6) moved = true;
         panByScreenDelta(dx, dy);
-      } else if (e.touches.length === 2 && pinchDist > 0) {
+      } else if (e.touches.length >= 2) {
         e.preventDefault();
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
-        const dist = Math.hypot(dx, dy);
-        cam.tdist = Math.max(DIST_MIN, Math.min(DIST_MAX, pinchStartDist * (pinchDist / Math.max(1, dist))));
+        const dist = Math.max(10, Math.hypot(dx, dy));
+        if (pinchDist <= 0) {
+          pinchDist = dist;
+          pinchStartDist = cam.tdist;
+        } else {
+          cam.tdist = Math.max(DIST_MIN, Math.min(DIST_MAX, pinchStartDist * (pinchDist / dist)));
+        }
       }
     }, { passive: false });
 
     hostEl.addEventListener("touchend", (e) => {
       if (activeMode !== "3d") return;
-      if (panDragging && !moved && e.changedTouches.length === 1) {
+      if (panDragging && !moved && e.changedTouches.length === 1 && e.touches.length === 0) {
         const t = e.changedTouches[0];
         handleHexClick3D(t.clientX, t.clientY);
       }
-      if (e.touches.length === 0) {
+      if (e.touches.length === 1) {
+        // 雙指放開一指時平滑銜接單指平移，不跳動
+        pinchDist = 0;
+        panDragging = true;
+        moved = true;
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+      } else if (e.touches.length === 0) {
         panDragging = false;
         pinchDist = 0;
       }

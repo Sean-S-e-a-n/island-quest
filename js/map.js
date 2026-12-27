@@ -2820,18 +2820,21 @@ window.HexRealm = window.HexRealm || {};
         const t = e.touches[0];
         dragging = true;
         moved = false;
+        pinchDist = 0;
         downX = t.clientX;
         downY = t.clientY;
         startCamX = App.view.x;
         startCamY = App.view.y;
-      } else if (e.touches.length === 2) {
+      } else if (e.touches.length >= 2) {
+        e.preventDefault();
         dragging = false;
+        moved = true;
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
-        pinchDist = Math.hypot(dx, dy);
+        pinchDist = Math.max(10, Math.hypot(dx, dy));
         pinchZoom = App.view.zoom;
       }
-    }, { passive: true });
+    }, { passive: false });
 
     canvas.addEventListener("touchmove", (e) => {
       if (e.touches.length === 1 && dragging) {
@@ -2844,25 +2847,38 @@ window.HexRealm = window.HexRealm || {};
         App.view.x = startCamX - dx / App.view.zoom;
         App.view.y = startCamY - dy / (App.view.zoom * cfg.tiltY);
         requestRender();
-      } else if (e.touches.length === 2 && pinchDist > 0) {
+      } else if (e.touches.length >= 2) {
         e.preventDefault();
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
-        const dist = Math.hypot(dx, dy);
-        App.view.zoom = Math.max(
-          App.CONFIG.ZOOM_MIN,
-          Math.min(App.CONFIG.ZOOM_MAX, pinchZoom * (dist / pinchDist))
-        );
-        requestRender();
+        const dist = Math.max(10, Math.hypot(dx, dy));
+        if (pinchDist <= 0) {
+          pinchDist = dist;
+          pinchZoom = App.view.zoom;
+        } else {
+          App.view.zoom = Math.max(
+            App.CONFIG.ZOOM_MIN,
+            Math.min(App.CONFIG.ZOOM_MAX, pinchZoom * (dist / pinchDist))
+          );
+          requestRender();
+        }
       }
     }, { passive: false });
 
     canvas.addEventListener("touchend", (e) => {
-      if (dragging && !moved && e.changedTouches.length === 1) {
+      if (dragging && !moved && e.changedTouches.length === 1 && e.touches.length === 0) {
         const t = e.changedTouches[0];
         handleHexClick(t.clientX, t.clientY);
       }
-      if (e.touches.length === 0) {
+      if (e.touches.length === 1) {
+        pinchDist = 0;
+        dragging = true;
+        moved = true;
+        downX = e.touches[0].clientX;
+        downY = e.touches[0].clientY;
+        startCamX = App.view.x;
+        startCamY = App.view.y;
+      } else if (e.touches.length === 0) {
         dragging = false;
         pinchDist = 0;
       }

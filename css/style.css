@@ -3411,3 +3411,78 @@ html, body {
     corner-shape: squircle;
   }
 }
+
+/* ==========================================================================
+   Mobile & Tablet Ultra-Clean HUD + Guaranteed Zero Overlap + Pinch-Zoom Touch
+   ========================================================================== */
+#mapCanvas,
+#map3dHost,
+#map3dHost canvas {
+  touch-action: none !important;
+}
+
+@media (max-width: 960px) {
+  /* 頂部資源欄乾淨置中，絕不與右側或左上角重疊 */
+  #resBar {
+    top: calc(62px + env(safe-area-inset-top, 0px)) !important;
+    left: 10px !important;
+    right: 10px !important;
+    max-width: none !important;
+    padding: 5px 10px !important;
+    gap: 4px !important;
+    background: rgba(255, 255, 255, 0.78) !important;
+  }
+  #resBar .res-actions {
+    display: none !important;
+  }
+  #resBar .res-metrics {
+    width: 100% !important;
+    justify-content: space-between !important;
+    gap: 4px !important;
+  }
+  #resBar .res-item {
+    font-size: 0.78rem !important;
+    gap: 2px !important;
+    padding: 2px 4px !important;
+  }
+  #resFoodRate,
+  #resGoldRate {
+    display: none !important;
+  }
+
+  /* 右側工具列移至右下角（底部快捷列上方），徹底釋放上方視野並只留最常用 2 鍵 */
+  .map-controls {
+    top: auto !important;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 10px !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  #renderModeSwitch,
+  #rotate3dControls,
+  #tiltControl,
+  #btnRefreshWorld,
+  #zoomIn,
+  #zoomOut,
+  #btnToggleMute,
+  #btnToggleBgm,
+  #btnPhotoShot {
+    display: none !important;
+  }
+  .map-controls .map-sq-btn {
+    width: 40px !important;
+    height: 40px !important;
+    font-size: 1rem !important;
+  }
+
+  /* 左下王國名片精簡化，不遮擋畫面中央 */
+  #playerCard {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 10px !important;
+    padding: 6px 10px !important;
+    max-width: calc(100vw - 74px) !important;
+  }
+  #playerCard .player-subline {
+    font-size: 0.7rem !important;
+  }
+}
