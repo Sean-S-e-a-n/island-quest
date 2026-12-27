@@ -1382,7 +1382,12 @@
       if (!accId) { logLine("ERR: 未選擇目標王國", true); return; }
       try {
         const t0 = performance.now();
-        await App.api("admin_god_update_kingdom", { account_id: accId, ...payload });
+        const res = await App.api("admin_god_update_kingdom", { account_id: accId, ...payload });
+        if (res && res.kingdom) {
+          if (App.worldKingdoms) App.worldKingdoms[accId] = { ...(App.worldKingdoms[accId] || {}), ...res.kingdom };
+          if (accId === state.playerId) state.kingdom = { ...(state.kingdom || {}), ...res.kingdom };
+          if (App.updateHUD) App.updateHUD();
+        }
         if (App.loadWorldKingdoms) await App.loadWorldKingdoms();
         fillPlayerFields(accId);
         logLine(`OK :: ${desc} (${Math.round(performance.now() - t0)}ms)`);

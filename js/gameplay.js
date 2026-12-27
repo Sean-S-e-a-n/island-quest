@@ -111,9 +111,12 @@
       ? Math.min(24, Math.max(0, (Date.now() - lastMs) / 3600000))
       : 0;
 
-    const food = Math.min(stats.foodCap, Math.floor(Number(kingdom.food || 0) + elapsedHrs * stats.foodRate));
-    const gold = Math.min(stats.goldCap, Math.floor(Number(kingdom.gold || 0) + elapsedHrs * stats.goldRate));
-    const soldiers = Math.min(stats.popCap, Math.floor(Number(kingdom.soldiers || 0) + elapsedHrs * stats.soldierRate));
+    const baseFood = Number(kingdom.food || 0);
+    const baseGold = Number(kingdom.gold || 0);
+    const baseSoldiers = Number(kingdom.soldiers || 0);
+    const food = Math.min(Math.max(baseFood, stats.foodCap), Math.floor(baseFood + elapsedHrs * stats.foodRate));
+    const gold = Math.min(Math.max(baseGold, stats.goldCap), Math.floor(baseGold + elapsedHrs * stats.goldRate));
+    const soldiers = Math.min(Math.max(baseSoldiers, stats.popCap), Math.floor(baseSoldiers + elapsedHrs * stats.soldierRate));
     const pop = Number(kingdom.population ?? soldiers);
 
     return {
