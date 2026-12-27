@@ -144,22 +144,36 @@
     const btn3dTime = $("#btn3dTime");
     const getTimeIcon = () => {
       const tod = App.get3DTimeOfDay ? App.get3DTimeOfDay() : "cycle";
-      if (tod === "cycle") return "🔄";
+      if (tod === "cycle") return "🌗";
       if (tod === "sunset" || tod === "dusk") return "🌇";
       if (tod === "night") return "🌙";
       return "☀️";
     };
-    const getTimeTitle = () => {
+    const getTimeLabel = () => {
       const tod = App.get3DTimeOfDay ? App.get3DTimeOfDay() : "cycle";
-      if (tod === "cycle") return "目前：20分鐘自動日夜循環（點擊可固定為日光／夕陽／星夜）";
-      if (tod === "sunset" || tod === "dusk") return "目前固定：黃金夕陽（點擊切換）";
-      if (tod === "night") return "目前固定：星夜城堡（點擊切換）";
-      return "目前固定：晴朗日光（點擊切換）";
+      if (tod === "cycle") return "🌗 日夜循環 (20分/天)";
+      if (tod === "sunset" || tod === "dusk") return "🌇 強制：黃金夕陽";
+      if (tod === "night") return "🌙 強制：星夜城堡";
+      return "☀️ 強制：晴朗日光";
+    };
+    const showTimeToast = () => {
+      let toast = $("#timeModeToast");
+      if (!toast) {
+        toast = document.createElement("div");
+        toast.id = "timeModeToast";
+        toast.style.cssText =
+          "position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:260;padding:8px 16px;border-radius:16px;background:rgba(15,23,42,0.84);color:#f8fafc;font-size:13px;font-weight:800;backdrop-filter:blur(14px);box-shadow:0 8px 24px rgba(0,0,0,0.22);pointer-events:none;transition:opacity 0.25s ease;";
+        document.body.appendChild(toast);
+      }
+      toast.textContent = getTimeLabel();
+      toast.style.opacity = "1";
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { toast.style.opacity = "0"; }, 1700);
     };
     const sync3dTimeIcon = () => {
       if (btn3dTime) {
         btn3dTime.textContent = getTimeIcon();
-        btn3dTime.title = getTimeTitle();
+        btn3dTime.title = `${getTimeLabel()}（點擊切換循環／強制固定時段）`;
       }
     };
     const syncModeBtns = () => {
@@ -179,6 +193,7 @@
       btn3dTime.onclick = () => {
         App.cycle3DTimeOfDay?.();
         sync3dTimeIcon();
+        showTimeToast();
         App.sfx?.click?.();
       };
     }
@@ -296,6 +311,7 @@
       bindClick("#mob3dTime", () => {
         App.cycle3DTimeOfDay?.();
         sync3dTimeIcon();
+        showTimeToast();
         App.sfx?.click?.();
         const el = $("#mob3dTime");
         if (el) el.innerHTML = `<span>${getTimeIcon()}</span><b>光影</b>`;

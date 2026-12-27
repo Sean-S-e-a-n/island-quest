@@ -280,6 +280,7 @@ window.HexRealm = window.HexRealm || {};
 
   // 每次進入網站預設皆啟用 20 分鐘日夜循環；使用者可隨時點擊按鈕固定為日光／夕陽／星夜
   let currentTimeOfDay = "cycle";
+  let currentNightFactor = 0;
 
   function persistMode(mode) {
     try {
@@ -1879,6 +1880,8 @@ window.HexRealm = window.HexRealm || {};
     const starA = presetA.starsVisible ? 1 : 0;
     const starB = presetB.starsVisible ? 1 : 0;
     const starAmt = starA + (starB - starA) * k;
+    const nightWeight = (p) => (p === TIME_OF_DAY_PRESETS.night ? 1 : p === TIME_OF_DAY_PRESETS.sunset ? 0.35 : 0);
+    currentNightFactor = nightWeight(presetA) + (nightWeight(presetB) - nightWeight(presetA)) * k;
     if (nightStars) {
       nightStars.visible = starAmt > 0.04;
       if (nightStars.visible && nightStars.material) {
@@ -2483,7 +2486,18 @@ window.HexRealm = window.HexRealm || {};
       // 蒐集風車葉片、旗幟與宇宙能量塔動態零件供每幀動畫
       if (!bj.isBroken) {
         if (bj.type === "capital_cosmic") {
-          const rig = { orb: null, ring1: null, ring2: null, orbitals: null, pulse1: null, pulse2: null, seed: i * 1.7 };
+          const rig = {
+            orb: null,
+            ring1: null,
+            ring2: null,
+            orbitals: null,
+            pulse1: null,
+            pulse2: null,
+            orbLight: null,
+            auraInner: null,
+            auraOuter: null,
+            seed: i * 1.7
+          };
           inst.traverse((child) => {
             if (child.name === "CosmicOrbCore") rig.orb = child;
             else if (child.name === "CosmicRing1") rig.ring1 = child;
@@ -2492,6 +2506,40 @@ window.HexRealm = window.HexRealm || {};
             else if (child.name === "CosmicPulseRing1") rig.pulse1 = child;
             else if (child.name === "CosmicPulseRing2") rig.pulse2 = child;
           });
+          // 僅為上方懸浮紫黑能量球掛載夜間專屬紫黑光暈與紫光點光源
+          const auraInner = new THREE.Mesh(
+            new THREE.SphereGeometry(0.45, 16, 12),
+            new THREE.MeshBasicMaterial({
+              color: 0x2e0659,
+              transparent: true,
+              opacity: 0,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            })
+          );
+          auraInner.position.set(0, 2.08, 0);
+          inst.add(auraInner);
+          rig.auraInner = auraInner;
+
+          const auraOuter = new THREE.Mesh(
+            new THREE.SphereGeometry(0.64, 16, 12),
+            new THREE.MeshBasicMaterial({
+              color: 0x7e22ce,
+              transparent: true,
+              opacity: 0,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            })
+          );
+          auraOuter.position.set(0, 2.08, 0);
+          inst.add(auraOuter);
+          rig.auraOuter = auraOuter;
+
+          const orbLight = new THREE.PointLight(0x7e22ce, 0, 8.5, 1.6);
+          orbLight.position.set(0, 2.08, 0);
+          inst.add(orbLight);
+          rig.orbLight = orbLight;
+
           if (rig.orb || rig.ring1) animatedCosmic.push(rig);
         } else if (bj.type === "farm" || bj.type === "capital" || bj.type === "barracks") {
           inst.traverse((child) => {
@@ -3634,6 +3682,27 @@ window.HexRealm = window.HexRealm || {};
             const s2 = 1.15 - p2 * 0.55;
             rig.pulse2.scale.set(s2, 1, s2);
             rig.pulse2.rotation.y = -t * 2.4;
+          }
+          // 夜晚專屬：僅上方紫黑能量球綻放脈動紫黑色光芒與光暈！
+          const nightGlow = currentNightFactor;
+          const glowBreath = 0.86 + 0.14 * Math.sin(t * 3.2);
+          if (rig.auraInner) {
+            rig.auraInner.position.y = levY;
+            rig.auraInner.visible = nightGlow > 0.03;
+            rig.auraInner.material.opacity = nightGlow * 0.55 * glowBreath;
+            const as1 = 1 + Math.sin(t * 2.6) * 0.06;
+            rig.auraInner.scale.set(as1, as1, as1);
+          }
+          if (rig.auraOuter) {
+            rig.auraOuter.position.y = levY;
+            rig.auraOuter.visible = nightGlow > 0.03;
+            rig.auraOuter.material.opacity = nightGlow * 0.34 * glowBreath;
+            const as2 = 1 + Math.cos(t * 2.1) * 0.08;
+            rig.auraOuter.scale.set(as2, as2, as2);
+          }
+          if (rig.orbLight) {
+            rig.orbLight.position.y = levY;
+            rig.orbLight.intensity = nightGlow * 3.0 * glowBreath;
           }
         }
       }
