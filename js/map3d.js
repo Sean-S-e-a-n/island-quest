@@ -1409,6 +1409,9 @@ window.HexRealm = window.HexRealm || {};
     const sc = lv >= 3 ? 1.12 : lv === 2 ? 1.06 : 1.0;
     cloned.scale.set(sc, sc, sc);
     cloned.traverse((child) => {
+      if (child.name === "WindmillRotor") {
+        child.userData.anim = "windmill";
+      }
       if (!child.isMesh) return;
       child.castShadow = true;
       child.receiveShadow = true;
@@ -1449,8 +1452,15 @@ window.HexRealm = window.HexRealm || {};
     if (window.location && window.location.protocol === "file:") return;
 
     const loader = new window.THREE.GLTFLoader();
+    const ver = "20261227c";
     const manifest = [
-      { type: "capital", url: "models/capital.glb?v=20261227b" }
+      { type: "capital",  url: `models/capital.glb?v=${ver}` },
+      { type: "house",    url: `models/house.glb?v=${ver}` },
+      { type: "farm",     url: `models/farm.glb?v=${ver}` },
+      { type: "mine",     url: `models/mine.glb?v=${ver}` },
+      { type: "barracks", url: `models/barracks.glb?v=${ver}` },
+      { type: "tower",    url: `models/tower.glb?v=${ver}` },
+      { type: "wall",     url: `models/wall.glb?v=${ver}` }
     ];
     for (let i = 0; i < manifest.length; i++) {
       const item = manifest[i];
