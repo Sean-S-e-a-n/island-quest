@@ -205,10 +205,11 @@ window.HexRealm = window.HexRealm || {};
   let selectedRingMesh = null;
   let towerRangeMesh = null;
 
-  // 建築動畫清單（風車葉片、旗幟、宇宙能量塔星核動態零件）
+  // 建築動畫清單（風車葉片、旗幟、宇宙能量塔、駭客要塞動態零件）
   let animatedWindmills = [];
   let animatedFlags = [];
   let animatedCosmic = [];
+  let animatedHacker = [];
 
   // 3D 攻城實體與特效
   let attackerSquadGroup = null;
@@ -1466,10 +1467,11 @@ window.HexRealm = window.HexRealm || {};
     if (window.location && window.location.protocol === "file:") return;
 
     const loader = new window.THREE.GLTFLoader();
-    const ver = "20261227h";
+    const ver = "20261227l";
     const manifest = [
       { type: "capital",        url: `models/capital.glb?v=${ver}` },
       { type: "capital_cosmic", url: `models/capital_cosmic.glb?v=${ver}` },
+      { type: "capital_hacker", url: `models/capital_hacker.glb?v=${ver}` },
       { type: "house",          url: `models/house.glb?v=${ver}` },
       { type: "farm",           url: `models/farm.glb?v=${ver}` },
       { type: "mine",           url: `models/mine.glb?v=${ver}` },
@@ -2235,11 +2237,13 @@ window.HexRealm = window.HexRealm || {};
 
           const capSkin = tileData.type === "capital" && ownerKingdom ? String(ownerKingdom.equipped_capital_skin || "") : "";
           const effectiveType =
-            capSkin === "cosmic_void_citadel_awakened"
-              ? "capital_cosmic_awakened"
-              : capSkin === "cosmic_void_citadel"
-                ? "capital_cosmic"
-                : tileData.type;
+            capSkin === "admin_hacker_fortress"
+              ? "capital_hacker"
+              : capSkin === "cosmic_void_citadel_awakened"
+                ? "capital_cosmic_awakened"
+                : capSkin === "cosmic_void_citadel"
+                  ? "capital_cosmic"
+                  : tileData.type;
 
           buildingJobs.push({
             type: effectiveType,
@@ -2474,6 +2478,66 @@ window.HexRealm = window.HexRealm || {};
     animatedWindmills = [];
     animatedFlags = [];
     animatedCosmic = [];
+    animatedHacker = [];
+
+    // 預先生成駭客矩陣代碼雨貼圖＋綠色雷達光場貼圖（共用於所有駭客要塞）
+    let hackerMatrixTex = sharedMats.hackerMatrixTex || null;
+    if (!hackerMatrixTex) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, 256, 256);
+      ctx.font = "bold 14px monospace";
+      const glyphs = ["0", "1", "0", "1", "R", "X", "7", "F", ">", "_", "A", "9"];
+      for (let col = 0; col < 16; col++) {
+        const x = col * 16 + 3;
+        const headRow = (col * 5 + 3) % 14;
+        for (let row = 0; row < 14; row++) {
+          const dist = (headRow - row + 14) % 14;
+          const alpha = dist === 0 ? 0.95 : dist < 5 ? 0.65 - dist * 0.11 : 0.12;
+          ctx.fillStyle = dist === 0
+            ? `rgba(187, 247, 208, ${alpha})`
+            : col % 4 === 0
+              ? `rgba(34, 211, 238, ${alpha})`
+              : `rgba(34, 197, 94, ${alpha})`;
+          ctx.fillText(glyphs[(col * 7 + row * 3) % glyphs.length], x, row * 18 + 14);
+        }
+      }
+      hackerMatrixTex = new THREE.CanvasTexture(c);
+      hackerMatrixTex.wrapS = THREE.RepeatWrapping;
+      hackerMatrixTex.wrapT = THREE.RepeatWrapping;
+      sharedMats.hackerMatrixTex = hackerMatrixTex;
+    }
+
+    let hackerRadarTex = sharedMats.hackerRadarTex || null;
+    if (!hackerRadarTex) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 128);
+      g.addColorStop(0.00, "rgba(74, 222, 128, 0.72)");
+      g.addColorStop(0.32, "rgba(16, 185, 129, 0.36)");
+      g.addColorStop(0.68, "rgba(6, 182, 212, 0.16)");
+      g.addColorStop(1.00, "rgba(2, 20, 12, 0.0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      // 雷達同心虛線圈與十字準星
+      ctx.strokeStyle = "rgba(74, 222, 128, 0.38)";
+      ctx.lineWidth = 1.5;
+      [42, 82, 118].forEach((rad) => {
+        ctx.beginPath();
+        ctx.arc(128, 128, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      ctx.beginPath();
+      ctx.moveTo(128, 12); ctx.lineTo(128, 244);
+      ctx.moveTo(12, 128); ctx.lineTo(244, 128);
+      ctx.stroke();
+      hackerRadarTex = new THREE.CanvasTexture(c);
+      sharedMats.hackerRadarTex = hackerRadarTex;
+    }
 
     // 預先生成 5 格半徑漸層宇宙光場貼圖（共用於所有覺醒城堡）
     let awakenedGlowTex = sharedMats.awakenedGlowTex || null;
@@ -2498,9 +2562,12 @@ window.HexRealm = window.HexRealm || {};
       const bj = buildingJobs[i];
       const isCosmic = bj.type === "capital_cosmic" || bj.type === "capital_cosmic_awakened";
       const isAwakened = bj.type === "capital_cosmic_awakened";
-      const tplKey = isCosmic
-        ? (customModels.capital_cosmic ? "capital_cosmic" : "capital")
-        : bj.type;
+      const isHacker = bj.type === "capital_hacker";
+      const tplKey = isHacker
+        ? (customModels.capital_hacker ? "capital_hacker" : "capital")
+        : isCosmic
+          ? (customModels.capital_cosmic ? "capital_cosmic" : "capital")
+          : bj.type;
       const tpl = bj.isBroken
         ? getBrokenTemplate()
         : getBuildingTemplate(tplKey, bj.bannerColor, bj.lv);
@@ -2508,9 +2575,129 @@ window.HexRealm = window.HexRealm || {};
       inst.position.set(bj.x, bj.y, bj.z);
       inst.rotation.y = bj.rotY;
 
-      // 蒐集風車葉片、旗幟與宇宙能量塔動態零件供每幀動畫
+      // 蒐集風車葉片、旗幟、宇宙能量塔與駭客要塞動態零件供每幀動畫
       if (!bj.isBroken) {
-        if (isCosmic) {
+        if (isHacker) {
+          const hrig = {
+            core: null,
+            ring1: null,
+            ring2: null,
+            swarm: null,
+            up1: null,
+            up2: null,
+            coreLight: null,
+            coreAura: null,
+            matrixCurtain: null,
+            matrixTex: null,
+            skyLaser: null,
+            radarDisc: null,
+            radarWaves: [],
+            seed: i * 1.9
+          };
+          inst.traverse((child) => {
+            if (child.name === "HackerHoloCore") hrig.core = child;
+            else if (child.name === "HackerScanRing1") hrig.ring1 = child;
+            else if (child.name === "HackerScanRing2") hrig.ring2 = child;
+            else if (child.name === "HackerDataSwarm") hrig.swarm = child;
+            else if (child.name === "HackerUploadRing1") hrig.up1 = child;
+            else if (child.name === "HackerUploadRing2") hrig.up2 = child;
+          });
+
+          // 1. 全息核心螢光綠微光罩 + 綠光點光源
+          const coreAura = new THREE.Mesh(
+            new THREE.SphereGeometry(0.46, 14, 10),
+            new THREE.MeshBasicMaterial({
+              color: 0x10b981,
+              transparent: true,
+              opacity: 0.24,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            })
+          );
+          coreAura.position.set(0, 2.12, 0);
+          inst.add(coreAura);
+          hrig.coreAura = coreAura;
+
+          const coreLight = new THREE.PointLight(0x22c55e, 1.4, 11.5, 1.4);
+          coreLight.position.set(0, 2.12, 0);
+          inst.add(coreLight);
+          hrig.coreLight = coreLight;
+
+          // 2. 環繞主堡流動的《駭客任務》綠色代碼雨全息光幕圓柱
+          const matTex = hackerMatrixTex.clone();
+          matTex.needsUpdate = true;
+          const matrixCurtain = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.92, 0.92, 2.35, 24, 1, true),
+            new THREE.MeshBasicMaterial({
+              map: matTex,
+              transparent: true,
+              opacity: 0.42,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            })
+          );
+          matrixCurtain.position.set(0, 1.38, 0);
+          inst.add(matrixCurtain);
+          hrig.matrixCurtain = matrixCurtain;
+          hrig.matrixTex = matTex;
+
+          // 3. 細緻直衝天際的青綠 ROOT 加密資料光束
+          const skyH = 34;
+          const skyLaser = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.055, 0.11, skyH, 10, 1, true),
+            new THREE.MeshBasicMaterial({
+              color: 0x34d399,
+              transparent: true,
+              opacity: 0.36,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending,
+              fog: false
+            })
+          );
+          skyLaser.position.set(0, 2.12 + skyH * 0.5, 0);
+          inst.add(skyLaser);
+          hrig.skyLaser = skyLaser;
+
+          // 4. 地面旋轉駭客雷達網格光盤＋2 層持續外擴雷達掃描波
+          const radarR = HEX_R * SQRT3 * 2.8;
+          const radarDisc = new THREE.Mesh(
+            new THREE.PlaneGeometry(radarR * 2, radarR * 2),
+            new THREE.MeshBasicMaterial({
+              map: hackerRadarTex,
+              transparent: true,
+              opacity: 0.38,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            })
+          );
+          radarDisc.rotation.x = -Math.PI / 2;
+          radarDisc.position.set(0, 0.06, 0);
+          inst.add(radarDisc);
+          hrig.radarDisc = radarDisc;
+
+          const hWaveGeo = new THREE.RingGeometry(0.90, 1.0, 6);
+          for (let w = 0; w < 2; w++) {
+            const hw = new THREE.Mesh(
+              hWaveGeo,
+              new THREE.MeshBasicMaterial({
+                color: w === 0 ? 0x4ade80 : 0x22d3ee,
+                transparent: true,
+                opacity: 0.6,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+              })
+            );
+            hw.rotation.x = -Math.PI / 2;
+            hw.position.set(0, 0.085 + w * 0.01, 0);
+            inst.add(hw);
+            hrig.radarWaves.push(hw);
+          }
+
+          animatedHacker.push(hrig);
+        } else if (isCosmic) {
           const rig = {
             awakened: isAwakened,
             orb: null,
@@ -3862,6 +4049,89 @@ window.HexRealm = window.HexRealm || {};
                 const fade = Math.sin(prog * Math.PI) * (1 - prog * 0.45);
                 wave.material.opacity = fade * (0.45 + currentNightFactor * 0.45);
               }
+            }
+          }
+        }
+      }
+
+      // 4d. 管理員限定「ROOT://矩陣駭客要塞」全息方塊、代碼雨光幕與六角雷達掃描動畫
+      if (animatedHacker.length > 0) {
+        const baseT = now * 0.001;
+        for (let i = 0; i < animatedHacker.length; i++) {
+          const hrig = animatedHacker[i];
+          const t = baseT + hrig.seed;
+          const levY = 2.12 + Math.sin(t * 2.4) * 0.075;
+          const breath = 0.85 + 0.15 * Math.sin(t * 4.2);
+
+          if (hrig.core) {
+            hrig.core.position.y = levY;
+            hrig.core.rotation.y = t * 1.15;
+            hrig.core.rotation.x = Math.sin(t * 0.85) * 0.35;
+            const cs = 1 + Math.sin(t * 4.4) * 0.04;
+            hrig.core.scale.set(cs, cs, cs);
+          }
+          if (hrig.ring1) {
+            hrig.ring1.position.y = levY;
+            hrig.ring1.rotation.y = t * 1.55;
+            hrig.ring1.rotation.z = Math.sin(t * 0.7) * 0.22;
+          }
+          if (hrig.ring2) {
+            hrig.ring2.position.y = levY;
+            hrig.ring2.rotation.y = -t * 2.05;
+            hrig.ring2.rotation.x = Math.cos(t * 0.9) * 0.28;
+          }
+          if (hrig.swarm) {
+            hrig.swarm.position.y = levY + Math.cos(t * 1.8) * 0.04;
+            hrig.swarm.rotation.y = -t * 0.95;
+          }
+          if (hrig.up1) {
+            const p1 = (t * 0.92) % 1;
+            hrig.up1.position.y = 1.35 + p1 * 0.72;
+            const s1 = 1.18 - p1 * 0.55;
+            hrig.up1.scale.set(s1, 1, s1);
+            hrig.up1.rotation.y = t * 2.8;
+          }
+          if (hrig.up2) {
+            const p2 = ((t * 0.92) + 0.5) % 1;
+            hrig.up2.position.y = 1.35 + p2 * 0.72;
+            const s2 = 1.18 - p2 * 0.55;
+            hrig.up2.scale.set(s2, 1, s2);
+            hrig.up2.rotation.y = -t * 2.8;
+          }
+          if (hrig.matrixTex) {
+            hrig.matrixTex.offset.y = (t * 0.48) % 1;
+            hrig.matrixTex.offset.x = (t * 0.08) % 1;
+          }
+          if (hrig.matrixCurtain) {
+            hrig.matrixCurtain.material.opacity = (0.28 + currentNightFactor * 0.34) * breath;
+          }
+          if (hrig.coreAura) {
+            hrig.coreAura.position.y = levY;
+            hrig.coreAura.material.opacity = (0.18 + currentNightFactor * 0.42) * breath;
+          }
+          if (hrig.coreLight) {
+            hrig.coreLight.position.y = levY;
+            hrig.coreLight.intensity = (1.2 + currentNightFactor * 3.2) * breath;
+          }
+          if (hrig.skyLaser) {
+            const ls = 0.88 + 0.16 * Math.sin(t * 7.2);
+            hrig.skyLaser.scale.set(ls, 1, ls);
+            hrig.skyLaser.material.opacity = (0.22 + currentNightFactor * 0.40) * breath;
+          }
+          if (hrig.radarDisc) {
+            hrig.radarDisc.rotation.z = -t * 0.32;
+            hrig.radarDisc.material.opacity = (0.24 + currentNightFactor * 0.38) * (0.9 + 0.1 * Math.sin(t * 2.5));
+          }
+          if (hrig.radarWaves && hrig.radarWaves.length > 0) {
+            const maxR = HEX_R * SQRT3 * 2.9;
+            for (let w = 0; w < hrig.radarWaves.length; w++) {
+              const prog = ((t * 0.42) + w / hrig.radarWaves.length) % 1;
+              const rCur = 0.52 + prog * (maxR - 0.52);
+              const hw = hrig.radarWaves[w];
+              hw.scale.set(rCur, rCur, 1);
+              hw.rotation.z = t * 0.25 * (w === 0 ? 1 : -1);
+              const fade = Math.sin(prog * Math.PI) * (1 - prog * 0.4);
+              hw.material.opacity = fade * (0.42 + currentNightFactor * 0.42);
             }
           }
         }

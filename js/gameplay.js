@@ -2707,10 +2707,13 @@
     const res = App.getDisplayResources(k);
     const owned = Array.isArray(k?.owned_skins) ? k.owned_skins : [];
     const equippedCap = String(k?.equipped_capital_skin || "");
+    const isAdmin = state.role === "admin";
     const skins = App.SHOP_SKINS || [];
 
     const cardsHtml = skins.map((skin) => {
-      const isOwned = owned.includes(skin.id);
+      const isHackerTheme = skin.theme === "hacker";
+      const isAdminOnly = !!skin.adminOnly;
+      const isOwned = owned.includes(skin.id) || (isAdminOnly && isAdmin);
       const isEquipped = equippedCap === skin.id;
       const canAfford = res.gold >= skin.priceGold;
       const awk = skin.awakening || null;
@@ -2719,10 +2722,14 @@
       const canAffordAwk = awk ? res.gold >= awk.priceGold : false;
 
       let actionBtn = "";
-      if (isEquipped) {
+      if (isAdminOnly && !isAdmin) {
+        actionBtn = `<button type="button" class="secondary sm-btn" disabled style="opacity:0.6;cursor:not-allowed">🔒 管理員限定</button>`;
+      } else if (isEquipped) {
         actionBtn = `<button type="button" class="secondary sm-btn" data-equip-skin="">切回經典皇宮</button>`;
       } else if (isOwned) {
-        actionBtn = `<button type="button" class="emerald-btn sm-btn" data-equip-skin="${esc(skin.id)}">🌌 裝備基礎形態</button>`;
+        actionBtn = isHackerTheme
+          ? `<button type="button" class="sm-btn shop-hacker-equip-btn" data-equip-skin="${esc(skin.id)}">💻 裝備 ROOT 要塞</button>`
+          : `<button type="button" class="emerald-btn sm-btn" data-equip-skin="${esc(skin.id)}">🌌 裝備基礎形態</button>`;
       } else {
         actionBtn = `<button type="button" class="primary sm-btn" data-buy-skin="${esc(skin.id)}" ${canAfford ? "" : "disabled"}>🪙 ${skin.priceGold.toLocaleString()} 金幣購買</button>`;
       }
@@ -2750,6 +2757,38 @@
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                 ${!isAwakenedOwned && !canAffordAwk ? `<small style="color:#fda4af;font-weight:700">還差 ${(awk.priceGold - res.gold).toLocaleString()} 金幣</small>` : ""}
                 ${awkBtn}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (isHackerTheme) {
+        const badgeHtml = isEquipped
+          ? `<span class="pill" style="background:rgba(16,185,129,0.22);color:#4ade80;border:1px solid rgba(74,222,128,0.6)">● ROOT 裝備中</span>`
+          : isAdmin
+            ? `<span class="pill" style="background:rgba(6,182,212,0.18);color:#67e8f9;border:1px solid rgba(34,211,238,0.5)">👑 管理員專屬免費</span>`
+            : `<span class="pill" style="background:rgba(239,68,68,0.18);color:#fca5a5;border:1px solid rgba(248,113,113,0.45)">🔒 僅限管理員</span>`;
+
+        return `
+          <div class="shop-hacker-card">
+            <div class="shop-hacker-stage" aria-hidden="true">
+              <div class="shop-hacker-rain">01011001<br>ROOT:HEX<br>10110100<br>0x7F_SYS<br>01101010</div>
+              <div class="shop-hacker-ring"></div>
+              <div class="shop-hacker-cube"></div>
+              <div class="shop-hacker-beam"></div>
+              <div class="shop-hacker-tower"></div>
+            </div>
+            <div class="shop-card-body">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <strong style="font-size:1.08rem;color:#4ade80;font-family:ui-monospace,SFMono-Regular,Consolas,monospace">&gt;_ ${esc(skin.name)}</strong>
+                ${badgeHtml}
+              </div>
+              <div style="font-size:0.8rem;color:#67e8f9;margin-top:3px;font-weight:700">${esc(skin.subtitle)}</div>
+              <p style="font-size:0.84rem;color:#bbf7d0;opacity:0.88;line-height:1.55;margin:8px 0 12px">${esc(skin.desc)}</p>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                <span style="font-size:0.88rem;font-weight:800;color:#4ade80;font-family:ui-monospace,Consolas,monospace">${isAdmin ? "ACCESS: GRANTED (FREE)" : "ACCESS: ADMIN_ONLY"}</span>
+                <div style="display:flex;gap:8px;align-items:center">${actionBtn}</div>
               </div>
             </div>
           </div>

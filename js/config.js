@@ -624,6 +624,7 @@ window.HexRealm = window.HexRealm || {};
     {
       id: "cosmic_void_citadel",
       target: "capital",
+      theme: "cosmic",
       name: "虛空星核・宇宙能源塔",
       subtitle: "👑 首都主堡限定宇宙風動態皮膚",
       priceGold: 6767,
@@ -634,6 +635,16 @@ window.HexRealm = window.HexRealm || {};
         priceGold: 10000,
         desc: "下塔超載能量束直貫星核、紫黑能量球朝蒼穹射出貫穿夜空的宇宙光柱，漸層照亮周圍 5 格疆域，並持續向外擴散 3 層宇宙能量衝擊波！"
       }
+    },
+    {
+      id: "admin_hacker_fortress",
+      target: "capital",
+      theme: "hacker",
+      adminOnly: true,
+      name: "ROOT://矩陣駭客要塞",
+      subtitle: "💻 系統管理員專屬限定・量子伺服器主堡",
+      priceGold: 0,
+      desc: "碳黑六角主機板基座、4 座霓虹 LED 伺服器機櫃高塔與 4 面終端機螢幕，上方懸浮旋轉雙層矩陣加密立方體與流動綠色代碼雨全息光幕，並持續向外發射雷達掃描波！"
     }
   ];
 

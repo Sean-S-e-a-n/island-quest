@@ -3591,8 +3591,112 @@ html, body {
   50% { opacity: 1; transform: scaleX(1.22); }
 }
 @media (max-width: 600px) {
-  .shop-cosmic-card {
+  .shop-cosmic-card,
+  .shop-hacker-card {
     flex-direction: column;
     text-align: center;
   }
+}
+
+/* ==========================================================================
+   Admin-Exclusive Hacker Citadel Skin Shop Card (管理員限定駭客要塞卡片)
+   ========================================================================== */
+.shop-hacker-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px;
+  border-radius: 24px;
+  background:
+    repeating-linear-gradient(0deg, rgba(16, 185, 129, 0.04) 0px, rgba(16, 185, 129, 0.04) 1px, transparent 1px, transparent 4px),
+    radial-gradient(circle at 20% 25%, #052e16 0%, #03130c 58%, #020608 100%);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  box-shadow:
+    0 14px 36px rgba(5, 150, 105, 0.25),
+    inset 0 1px 0 rgba(74, 222, 128, 0.28);
+  color: #ecfdf5;
+}
+.shop-hacker-stage {
+  position: relative;
+  width: 112px;
+  height: 126px;
+  flex-shrink: 0;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 34%, rgba(16, 185, 129, 0.26) 0%, rgba(2, 10, 8, 0.96) 72%);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shop-hacker-rain {
+  position: absolute;
+  inset: -12px 0;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 9px;
+  line-height: 1.35;
+  letter-spacing: 1px;
+  color: rgba(74, 222, 128, 0.28);
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: shopHackerRain 3.2s linear infinite;
+}
+.shop-hacker-cube {
+  position: absolute;
+  top: 22px;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px !important;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(6, 182, 212, 0.16));
+  border: 2px solid #4ade80;
+  box-shadow:
+    0 0 16px rgba(74, 222, 128, 0.85),
+    inset 0 0 10px rgba(34, 211, 238, 0.6);
+  animation: shopHackerCubeSpin 3.6s ease-in-out infinite;
+}
+.shop-hacker-ring {
+  position: absolute;
+  top: 14px;
+  width: 62px;
+  height: 52px;
+  border-radius: 50% !important;
+  corner-shape: round !important;
+  border: 1.8px dashed rgba(34, 211, 238, 0.8);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+  animation: shopRingSpin1 4.8s linear infinite;
+}
+.shop-hacker-beam {
+  position: absolute;
+  bottom: 34px;
+  width: 10px;
+  height: 44px;
+  background: linear-gradient(to top, rgba(16, 185, 129, 0.95), rgba(74, 222, 128, 0.85), rgba(34, 211, 238, 0.12));
+  filter: blur(1.2px);
+  animation: shopBeamPulse 1.2s ease-in-out infinite;
+}
+.shop-hacker-tower {
+  position: absolute;
+  bottom: 8px;
+  width: 58px;
+  height: 30px;
+  background: linear-gradient(180deg, #111827 0%, #030712 100%);
+  clip-path: polygon(18% 0%, 82% 0%, 100% 100%, 0% 100%);
+  border-top: 2px solid #4ade80;
+  box-shadow: 0 -4px 14px rgba(16, 185, 129, 0.72);
+}
+.shop-hacker-equip-btn {
+  background: linear-gradient(135deg, #059669, #10b981) !important;
+  color: #022c22 !important;
+  font-weight: 800 !important;
+  border: 1px solid #6ee7b7 !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
+}
+@keyframes shopHackerRain {
+  0% { transform: translateY(-18px); }
+  100% { transform: translateY(18px); }
+}
+@keyframes shopHackerCubeSpin {
+  0%, 100% { transform: translateY(0) rotate(12deg) scale(1); }
+  50% { transform: translateY(-5px) rotate(57deg) scale(1.06); }
 }
