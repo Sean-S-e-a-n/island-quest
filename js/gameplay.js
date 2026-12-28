@@ -1584,8 +1584,10 @@
         const inZone = activeCov || (homeAlive && App.hexDistance(army.q, army.r, enemy.homeBarracks.q, enemy.homeBarracks.r) <= enemy.homeBarracks.range);
 
         if (!inZone && distToEnemy > 1) {
+          // 守軍撤回兵營整編並完整恢復戰前數量（防止拉扯車輪戰消耗守軍）
           enemy.deployed = false;
           enemy.homeBarracks = null;
+          enemy.soldiers = enemy.maxSoldiers;
           if (army.state === "clashing") army.state = "marching";
         } else if (distToEnemy <= 1) {
           army.state = "clashing";
@@ -2123,17 +2125,22 @@
           ? `<div class="auth-hint" style="background:#fffbeb;border-color:#fcd34d;color:#92400e;margin:8px 0">💥 已真實拆毀對方 <b>${demolishedCount}</b> 座建築（不會自動修復）！</div>`
           : "";
 
+      const defenseRestoreHtml = !wiped
+        ? `<div class="auth-hint" style="background:#eff6ff;border-color:#93c5fd;color:#1e40af;margin:8px 0">🛡️ 防車輪戰保護：被動防守方「<b>${esc(defenderName)}</b>」的守軍戰後已 <b>100% 完整恢復戰前兵力</b>，並啟動 10 分鐘和平護盾（僅主動進攻方承擔戰損）。</div>`
+        : "";
+
       App.openModal(titleMap[result] || "⚔️ 攻城戰報", `
         <div class="admin-card" style="margin-bottom:12px">
           <p class="info-text" style="margin:0;line-height:1.8">
             目標王國：<b>${esc(defenderName)}</b><br>
             兼併領土：<b style="color:#059669">+${annexedCount} 格</b>｜拆毀建築：<b>${demolishedCount}</b> 座｜答題破盾：<b>${payload.quiz_correct}</b> 次<br>
-            出動兵力：<b>${payload.soldiers_sent}</b>｜陣亡：<b>${payload.soldiers_lost}</b><br>
+            我方出動兵力：<b>${payload.soldiers_sent}</b>｜進攻陣亡：<b>${payload.soldiers_lost}</b><br>
             掠奪戰利品：<b style="color:#16a34a">🌾 +${finalFood} 糧食・🪙 +${finalGold} 金幣</b><br>
             榮譽獎盃變動：<b>${trophiesDelta >= 0 ? `+${trophiesDelta}` : trophiesDelta} 🏆</b>
           </p>
           ${annexLine}
           ${impactHtml}
+          ${defenseRestoreHtml}
         </div>
         <button type="button" class="primary" onclick="HexRealm.closeModal()">返回大地圖</button>
       `);
@@ -2252,7 +2259,10 @@
       }).join("");
 
       App.openModal("📜 王國戰報紀錄", `
-        <div class="table-wrap" style="max-height:430px">
+        <div class="auth-hint" style="background:#eff6ff;border-color:#93c5fd;color:#1e40af;margin:0 0 10px">
+          🛡️ <b>防車輪戰規則</b>：僅主動進攻方會折損兵力；被動防守每次戰鬥結束後，守軍士兵皆會 <b>100% 完整恢復戰前數量</b> 並獲得免戰護盾！
+        </div>
+        <div class="table-wrap" style="max-height:400px">
           <table>
             <thead><tr><th>類型</th><th>對手／時間</th><th>結果</th><th>戰利品</th><th>行動</th></tr></thead>
             <tbody>${rows || `<tr><td colspan="5" style="text-align:center;padding:20px;color:#64748b">目前還沒有任何攻防戰報</td></tr>`}</tbody>
