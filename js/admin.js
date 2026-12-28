@@ -1308,7 +1308,7 @@
               </select>
             </div>
             <div class="field"><label>建築等級 (lv)</label>
-              <select id="hkTileLv"><option value="1">Lv.1</option><option value="2">Lv.2</option><option value="3">Lv.3</option></select>
+              <select id="hkTileLv"><option value="1">Lv.1</option><option value="2">Lv.2</option><option value="3">Lv.3</option><option value="4">Lv.4</option><option value="5">Lv.5</option></select>
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
@@ -1353,7 +1353,7 @@
       if ($("#hkTileR")) $("#hkTileR").value = String(r);
       if ($("#hkTileOwner")) $("#hkTileOwner").value = oid;
       if ($("#hkTileType")) $("#hkTileType").value = t?.type && t.type !== "expanding" ? t.type : "empty";
-      if ($("#hkTileLv")) $("#hkTileLv").value = String(Math.max(1, Math.min(3, Number(t?.lv || 1))));
+      if ($("#hkTileLv")) $("#hkTileLv").value = String(Math.max(1, Math.min(5, Number(t?.lv || 1))));
     };
 
     if ($("#hkPlayerSel")) {

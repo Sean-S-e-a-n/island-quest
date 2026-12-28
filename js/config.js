@@ -46,88 +46,103 @@ window.HexRealm = window.HexRealm || {};
     QUIZ_SPEEDUP_SEC: 60,
     BUILD_TIME_SEC: 300,
     EXPAND_TIME_SEC: 480,
-    UPGRADE_TIME_SEC: { 2: 1200, 3: 3600 },
-    CAPITAL_UPGRADE_TIME_SEC: { 2: 1800, 3: 5400 }
+    UPGRADE_TIME_SEC: { 2: 900, 3: 2400, 4: 4500, 5: 7200 },
+    CAPITAL_UPGRADE_TIME_SEC: { 2: 1200, 3: 3000, 4: 5400, 5: 9000 }
   };
 
   App.TIERS = {
-    capitalPop: [0, 20, 55, 120],
-    capitalCap: [0, 300, 900, 2200],
-    capitalRate: [0, 10, 28, 60],
-    housePop: [0, 15, 40, 85],
-    farmNormal: [0, 20, 55, 120],
-    farmWheat: [0, 28, 75, 165],
-    mineNormal: [0, 18, 50, 110],
-    mineGold: [0, 25, 68, 150],
-    barracksBonus: [0, 3, 8, 18]
+    capitalPop: [0, 25, 80, 220, 520, 1200],
+    capitalCap: [0, 400, 1400, 4000, 10000, 25000],
+    capitalRate: [0, 12, 42, 120, 280, 650],
+    housePop: [0, 20, 65, 170, 380, 850],
+    farmNormal: [0, 25, 85, 220, 520, 1200],
+    farmWheat: [0, 35, 120, 310, 740, 1700],
+    mineNormal: [0, 22, 75, 200, 480, 1100],
+    mineGold: [0, 32, 110, 290, 700, 1600],
+    barracksBonus: [0, 4, 12, 30, 68, 150],
+    barracksRange: [0, 2, 3, 3, 4, 5]
   };
 
   App.FACILITIES = {
     capital: {
       name: "首都主堡",
       icon: "👑",
-      maxLv: 3,
-      hp: [0, 220, 500, 1000],
-      upgGold: [0, 0, 450, 1200],
-      upgFood: [0, 0, 250, 700],
-      desc: "王國核心，大幅提升人口上限與倉儲"
+      maxLv: 5,
+      hp: [0, 250, 650, 1400, 2800, 5200],
+      upgGold: [0, 0, 450, 1350, 3600, 9000],
+      upgFood: [0, 0, 250, 800, 2200, 5500],
+      desc: "王國核心，每級大幅暴增人口上限、倉儲與產出"
     },
     house: {
       name: "民宅",
       icon: "🏠",
-      maxLv: 3,
-      hp: [0, 90, 200, 400],
+      maxLv: 5,
+      hp: [0, 100, 260, 580, 1150, 2200],
       gold: 80,
       food: 40,
-      desc: "人口上限 +15 / +40 / +85"
+      desc: "人口上限 +20 / +65 / +170 / +380 / +850"
     },
     farm: {
       name: "農田",
       icon: "🌾",
-      maxLv: 3,
-      hp: [0, 85, 190, 380],
+      maxLv: 5,
+      hp: [0, 95, 240, 540, 1080, 2050],
       gold: 70,
       food: 0,
-      desc: "產糧 +20/+55/+120（沃土 +28/+75/+165）"
+      desc: "產糧 +25→+1200/時（沃土最高 +1700/時）"
     },
     mine: {
       name: "金礦",
       icon: "⛏️",
-      maxLv: 3,
-      hp: [0, 95, 210, 420],
+      maxLv: 5,
+      hp: [0, 105, 270, 600, 1200, 2300],
       gold: 40,
       food: 70,
-      desc: "產金 +18/+50/+110（金礦 +25/+68/+150）"
+      desc: "產金 +22→+1100/時（金脈最高 +1600/時）"
     },
     barracks: {
       name: "兵營",
       icon: "⚔️",
-      maxLv: 3,
-      hp: [0, 110, 250, 500],
+      maxLv: 5,
+      hp: [0, 120, 320, 720, 1450, 2700],
       gold: 100,
       food: 60,
-      desc: "答題徵兵加成 +3 / +8 / +18 兵/題"
+      range: [0, 2, 3, 3, 4, 5],
+      desc: "駐防覆蓋 2~5 格（範圍內遇襲才出兵）· 答題徵兵 +4→+150/題"
     },
     wall: {
       name: "城牆",
       icon: "🧱",
-      maxLv: 3,
-      hp: [0, 150, 360, 750],
+      maxLv: 5,
+      hp: [0, 180, 480, 1100, 2300, 4500],
       gold: 60,
       food: 20,
-      desc: "堅固白石防線，阻擋敵軍推進"
+      desc: "堅固白石防線，阻擋敵軍推進（最高 4500 HP）"
     },
     tower: {
       name: "箭塔堡壘",
       icon: "🏰",
-      maxLv: 3,
-      hp: [0, 120, 280, 560],
+      maxLv: 5,
+      hp: [0, 130, 340, 760, 1550, 2900],
       gold: 130,
       food: 40,
       range: 2,
-      dmg: [0, 3, 6, 11],
-      desc: "射程 2 格，箭傷 3 / 6 / 11"
+      dmg: [0, 4, 10, 22, 44, 85],
+      desc: "射程 2 格，箭傷 4 / 10 / 22 / 44 / 85"
     }
+  };
+
+  App.getBarracksRange = (lv) => {
+    const clean = Math.max(1, Math.min(5, Number(lv) || 1));
+    return (App.TIERS.barracksRange && App.TIERS.barracksRange[clean]) || 2;
+  };
+
+  App.getUpgradeQuizReq = (type, nextLv) => {
+    const lv = Math.max(2, Math.min(5, Number(nextLv) || 2));
+    if (type === "capital") {
+      return ({ 2: 12, 3: 25, 4: 40, 5: 60 })[lv] || 60;
+    }
+    return ({ 2: 10, 3: 20, 4: 32, 5: 50 })[lv] || 50;
   };
 
   App.TERRAINS = {
@@ -306,7 +321,8 @@ window.HexRealm = window.HexRealm || {};
         food: f.upgFood[nextLv] || 0
       };
     }
-    const mult = nextLv === 2 ? 2.8 : 6.5;
+    const multMap = { 2: 2.8, 3: 6.5, 4: 16, 5: 38 };
+    const mult = multMap[nextLv] || 38;
     return {
       gold: Math.round((f.gold || 0) * mult),
       food: Math.round((f.food || 0) * mult)
@@ -347,20 +363,21 @@ window.HexRealm = window.HexRealm || {};
   };
 
   App.getFacilityStatRows = (type, lv, terrain) => {
-    const curLv = Math.max(1, Math.min(3, Number(lv) || 1));
-    if (curLv >= 3) return [];
+    const curLv = Math.max(1, Math.min(5, Number(lv) || 1));
+    if (curLv >= 5) return [];
     const nextLv = curLv + 1;
     const f = App.FACILITIES[type];
     if (!f) return [];
-    const hp = Array.isArray(f.hp) ? f.hp : [0, 100, 150, 220];
+    const hp = Array.isArray(f.hp) ? f.hp : [0, 100, 260, 580, 1150, 2200];
 
     const T = App.TIERS;
     switch (type) {
       case "capital":
         return [
           { label: "👥 人口上限", cur: `+${T.capitalPop[curLv]}`, next: `+${T.capitalPop[nextLv]}`, unit: "" },
-          { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" },
-          { label: "📦 倉儲", cur: `+${T.capitalCap[curLv]}`, next: `+${T.capitalCap[nextLv]}`, unit: "" }
+          { label: "📦 倉儲上限", cur: `+${T.capitalCap[curLv]}`, next: `+${T.capitalCap[nextLv]}`, unit: "" },
+          { label: "🌾🪙 雙產出/時", cur: `+${T.capitalRate[curLv]}`, next: `+${T.capitalRate[nextLv]}`, unit: "/h" },
+          { label: "🛡️ 主堡耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
         ];
       case "house":
         return [
@@ -384,6 +401,7 @@ window.HexRealm = window.HexRealm || {};
       case "barracks":
         return [
           { label: "⚔️ 答題徵兵", cur: `+${T.barracksBonus[curLv]}兵/題`, next: `+${T.barracksBonus[nextLv]}兵/題`, unit: "" },
+          { label: "🛡️ 駐防覆蓋", cur: `${App.getBarracksRange(curLv)}格`, next: `${App.getBarracksRange(nextLv)}格`, unit: "" },
           { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
         ];
       case "wall":
@@ -391,7 +409,7 @@ window.HexRealm = window.HexRealm || {};
           { label: "🛡️ 城牆耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
         ];
       case "tower": {
-        const dmg = Array.isArray(f.dmg) ? f.dmg : [0, 3, 6, 11];
+        const dmg = Array.isArray(f.dmg) ? f.dmg : [0, 4, 10, 22, 44, 85];
         return [
           { label: "🏹 箭塔傷害", cur: String(dmg[curLv]), next: String(dmg[nextLv]), unit: "傷" },
           { label: "🛡️ 耐久", cur: String(hp[curLv]), next: String(hp[nextLv]), unit: "HP" }
@@ -422,7 +440,7 @@ window.HexRealm = window.HexRealm || {};
       const k = keys[i];
       const t = tiles[k];
       if (!t || !t.type || t.type === "expanding") continue;
-      const lv = Math.max(1, Math.min(3, Number(t.lv) || 1));
+      const lv = Math.max(1, Math.min(5, Number(t.lv) || 1));
       const { q, r } = App.parseTileKey(k);
       const terrain = t.terrain || App.getTerrain(q, r);
 

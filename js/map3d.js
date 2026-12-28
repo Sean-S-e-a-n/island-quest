@@ -204,6 +204,9 @@ window.HexRealm = window.HexRealm || {};
   let hoverRingMesh = null;
   let selectedRingMesh = null;
   let towerRangeMesh = null;
+  let barracksRangeMesh = null;
+  let barracksRangeFillMesh = null;
+  let siegeBarracksRingsGroup = null;
 
   // 建築動畫清單（風車葉片、旗幟、宇宙能量塔、駭客要塞動態零件）
   let animatedWindmills = [];
@@ -590,7 +593,7 @@ window.HexRealm = window.HexRealm || {};
     const THREE = window.THREE;
     const g = new THREE.Group();
     const bannerMat = getBannerMaterial(bannerColor, 0.56);
-    const scaleBoost = lv >= 3 ? 1.14 : lv === 2 ? 1.06 : 1.0;
+    const scaleBoost = lv >= 5 ? 1.24 : lv === 4 ? 1.17 : lv === 3 ? 1.11 : lv === 2 ? 1.05 : 1.0;
 
     // 雙層精雕石造基座＋前階梯
     const plinth1 = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.90, 0.14, 6), sharedMats.stoneDark);
@@ -792,7 +795,7 @@ window.HexRealm = window.HexRealm || {};
     const THREE = window.THREE;
     const g = new THREE.Group();
     const bannerMat = getBannerMaterial(bannerColor, 0.58);
-    const scaleBoost = lv >= 3 ? 1.14 : lv === 2 ? 1.06 : 1.0;
+    const scaleBoost = lv >= 5 ? 1.24 : lv === 4 ? 1.17 : lv === 3 ? 1.11 : lv === 2 ? 1.05 : 1.0;
 
     // 梯形斜坡石底座＋台階
     const base1 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.16, 6), sharedMats.stoneDark);
@@ -871,7 +874,7 @@ window.HexRealm = window.HexRealm || {};
   function buildWallHubModel(bannerColor, lv) {
     const THREE = window.THREE;
     const g = new THREE.Group();
-    const h = lv >= 3 ? 0.84 : lv === 2 ? 0.74 : 0.66;
+    const h = lv >= 5 ? 1.00 : lv === 4 ? 0.92 : lv === 3 ? 0.84 : lv === 2 ? 0.74 : 0.66;
     const bannerMat = getBannerMaterial(bannerColor, 0.6);
 
     // 底部防撞斜坡石台
@@ -1403,7 +1406,7 @@ window.HexRealm = window.HexRealm || {};
   function cloneCustomModelForKingdom(baseObj, bannerColor, lv) {
     const cloned = baseObj.clone(true);
     const bannerMat = getBannerMaterial(bannerColor, 0.54);
-    const sc = lv >= 3 ? 1.12 : lv === 2 ? 1.06 : 1.0;
+    const sc = lv >= 5 ? 1.24 : lv === 4 ? 1.18 : lv === 3 ? 1.12 : lv === 2 ? 1.06 : 1.0;
     cloned.scale.set(sc, sc, sc);
     cloned.traverse((child) => {
       if (child.name === "WindmillRotor") {
@@ -1789,6 +1792,39 @@ window.HexRealm = window.HexRealm || {};
     towerRangeMesh.position.y = GROUND_Y + 0.04;
     towerRangeMesh.visible = false;
     highlightsGroup.add(towerRangeMesh);
+
+    // 兵營駐防覆蓋範圍圈（單位半徑 = 1，依兵營等級 Lv.1~5 動態縮放）
+    barracksRangeMesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.965, 1.0, 64),
+      new THREE.MeshBasicMaterial({
+        color: 0x0ea5e9,
+        transparent: true,
+        opacity: 0.82,
+        side: THREE.DoubleSide
+      })
+    );
+    barracksRangeMesh.rotation.x = -Math.PI / 2;
+    barracksRangeMesh.position.y = GROUND_Y + 0.044;
+    barracksRangeMesh.visible = false;
+    highlightsGroup.add(barracksRangeMesh);
+
+    barracksRangeFillMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(1.0, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    barracksRangeFillMesh.rotation.x = -Math.PI / 2;
+    barracksRangeFillMesh.position.y = GROUND_Y + 0.036;
+    barracksRangeFillMesh.visible = false;
+    highlightsGroup.add(barracksRangeFillMesh);
+
+    siegeBarracksRingsGroup = new THREE.Group();
+    siegeGroup.add(siegeBarracksRingsGroup);
 
     // 攻城目標脈動六角環
     targetHexRing = new THREE.Mesh(
@@ -3252,7 +3288,7 @@ window.HexRealm = window.HexRealm || {};
     // 3. 我方與敵方 3D 騎士方陣位置插值與動態動畫
     const army = siege.army;
     const enemy = siege.enemyArmy;
-    const hasEnemy = !!(enemy && enemy.soldiers > 0);
+    const hasEnemy = !!(enemy && enemy.deployed && enemy.soldiers > 0);
 
     let ax = 0;
     let az = 0;
@@ -3763,7 +3799,7 @@ window.HexRealm = window.HexRealm || {};
         }
       }
 
-      if (defenderSquadGroup && defenderSquadGroup.visible && siege.enemyArmy) {
+      if (defenderSquadGroup && defenderSquadGroup.visible && siege.enemyArmy && siege.enemyArmy.deployed) {
         const sp = projectToScreen(
           defenderSquadGroup.position.x,
           defenderSquadGroup.position.y + 0.92,
@@ -3844,7 +3880,7 @@ window.HexRealm = window.HexRealm || {};
       selectedRingMesh.position.set(p.x, GROUND_Y + 0.038, p.z);
       selectedRingMesh.visible = true;
 
-      // 選中箭塔時顯示 2 格射程紅圈
+      // 選中箭塔時顯示 2 格射程紅圈；選中兵營時顯示動態駐防覆蓋藍圈
       const key = App.tileKey(sel.q, sel.r);
       const ownerId = App.tileOwnerIndex && App.tileOwnerIndex[key];
       const ownerK = ownerId && App.worldKingdoms && App.worldKingdoms[ownerId];
@@ -3855,9 +3891,73 @@ window.HexRealm = window.HexRealm || {};
       } else {
         towerRangeMesh.visible = false;
       }
+      if (td && td.type === "barracks" && barracksRangeMesh && barracksRangeFillMesh) {
+        const bRange = App.getBarracksRange ? App.getBarracksRange(td.lv || 1) : 2;
+        const rad = HEX_R * SQRT3 * (bRange + 0.42);
+        barracksRangeMesh.position.set(p.x, GROUND_Y + 0.044, p.z);
+        barracksRangeMesh.scale.set(rad, rad, 1);
+        barracksRangeMesh.visible = true;
+        barracksRangeFillMesh.position.set(p.x, GROUND_Y + 0.036, p.z);
+        barracksRangeFillMesh.scale.set(rad, rad, 1);
+        barracksRangeFillMesh.visible = true;
+      } else if (barracksRangeMesh && barracksRangeFillMesh) {
+        barracksRangeMesh.visible = false;
+        barracksRangeFillMesh.visible = false;
+      }
     } else {
       selectedRingMesh.visible = false;
       towerRangeMesh.visible = false;
+      if (barracksRangeMesh) barracksRangeMesh.visible = false;
+      if (barracksRangeFillMesh) barracksRangeFillMesh.visible = false;
+    }
+
+    // 攻城模式時：即時在地表顯示敵方未損毀兵營的駐防覆蓋範圍圈（讓進攻方一眼看清哪格安全！）
+    if (siegeBarracksRingsGroup) {
+      const s = App.state.siege;
+      const sig = s && s.tileMeta
+        ? `${s.defenderId}_${s.broken ? s.broken.size : 0}`
+        : "";
+      if (siegeBarracksRingsGroup.userData.sig !== sig) {
+        clearGroup(siegeBarracksRingsGroup);
+        siegeBarracksRingsGroup.userData.sig = sig;
+        if (s && s.tileMeta) {
+          const THREE = window.THREE;
+          for (const [tk, meta] of Object.entries(s.tileMeta)) {
+            if (!meta || meta.type !== "barracks") continue;
+            if (s.broken && s.broken.has(tk)) continue;
+            const { q: bq, r: br } = App.parseTileKey(tk);
+            const bp = hexTo3D(bq, br);
+            const bRange = App.getBarracksRange ? App.getBarracksRange(meta.lv || 1) : 2;
+            const rad = HEX_R * SQRT3 * (bRange + 0.42);
+            const ring = new THREE.Mesh(
+              new THREE.RingGeometry(rad - 0.11, rad, 56),
+              new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.62,
+                side: THREE.DoubleSide
+              })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(bp.x, GROUND_Y + 0.048, bp.z);
+            siegeBarracksRingsGroup.add(ring);
+
+            const fill = new THREE.Mesh(
+              new THREE.CircleGeometry(rad, 48),
+              new THREE.MeshBasicMaterial({
+                color: 0x0ea5e9,
+                transparent: true,
+                opacity: 0.09,
+                side: THREE.DoubleSide,
+                depthWrite: false
+              })
+            );
+            fill.rotation.x = -Math.PI / 2;
+            fill.position.set(bp.x, GROUND_Y + 0.038, bp.z);
+            siegeBarracksRingsGroup.add(fill);
+          }
+        }
+      }
     }
   }
 

@@ -72,7 +72,7 @@
 
   function getFacilityCfg(type) {
     if (FACILITIES && FACILITIES[type]) return FACILITIES[type];
-    return { name: "空地", icon: "🌿", maxLv: 3, hp: [0, 60, 60, 60], desc: "可建造王國設施" };
+    return { name: "空地", icon: "🌿", maxLv: 5, hp: [0, 60, 60, 60, 60, 60], desc: "可建造王國設施" };
   }
 
   function getTerrainCfg(terrain) {
@@ -82,16 +82,39 @@
 
   function getFacilityHp(type, lv = 1) {
     const f = getFacilityCfg(type);
-    const level = Math.max(1, Math.min(3, Number(lv) || 1));
+    const level = Math.max(1, Math.min(5, Number(lv) || 1));
     if (Array.isArray(f.hp)) return Number(f.hp[level] ?? f.hp[1] ?? 100);
     return 100;
   }
 
   function getTowerDmg(lv = 1) {
     const f = getFacilityCfg("tower");
-    const level = Math.max(1, Math.min(3, Number(lv) || 1));
-    if (Array.isArray(f.dmg)) return Number(f.dmg[level] ?? 3);
-    return 3;
+    const level = Math.max(1, Math.min(5, Number(lv) || 1));
+    if (Array.isArray(f.dmg)) return Number(f.dmg[level] ?? 4);
+    return 4;
+  }
+
+  function findCoveringBarracks(tilesObj, targetQ, targetR, brokenSet = null, defCapQ = null, defCapR = null) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const [tk, t] of Object.entries(tilesObj || {})) {
+      if (!t || t.type !== "barracks") continue;
+      if (brokenSet && brokenSet.has(tk)) continue;
+      const { q, r } = App.parseTileKey(tk);
+      const lv = Math.max(1, Math.min(5, Number(t.lv || 1)));
+      const range = App.getBarracksRange ? App.getBarracksRange(lv) : 2;
+      const d = App.hexDistance(q, r, targetQ, targetR);
+      if (d <= range && d < bestDist) {
+        bestDist = d;
+        best = { q, r, lv, range, key: tk, isCapitalGuard: false };
+      }
+    }
+    if (best) return best;
+    // 若無任何兵營覆蓋，僅在直接攻打「首都本體」時出動首都近衛軍
+    if (defCapQ !== null && defCapR !== null && targetQ === defCapQ && targetR === defCapR) {
+      return { q: defCapQ, r: defCapR, lv: 1, range: 1, key: App.tileKey(defCapQ, defCapR), isCapitalGuard: true };
+    }
+    return null;
   }
 
   function getShieldMinutesLeft(kingdom) {
@@ -423,23 +446,25 @@
     if (ownerId === state.playerId && state.kingdom) {
       const tile = (state.kingdom.tiles || {})[tk] || { type: "empty", lv: 1 };
       const type = tile.type || "empty";
-      const lv = Math.max(1, Math.min(3, Number(tile.lv || 1)));
+      const lv = Math.max(1, Math.min(5, Number(tile.lv || 1)));
       const fCfg = getFacilityCfg(type);
       const hp = Number(tile.hp || getFacilityHp(type, lv));
       const stats = App.computeKingdomStats(state.kingdom);
       const remSec = App.getTileBusyRemaining(tile);
+      const T = App.TIERS || {};
 
       let prodText = "";
       if (type === "farm") {
-        const rate = lv * (terrain === "wheat" ? 28 : 20);
-        prodText = `糧 +${rate}/h`;
+        const arr = terrain === "wheat" ? (T.farmWheat || []) : (T.farmNormal || []);
+        prodText = `糧 +${arr[lv] || 25}/h`;
       } else if (type === "mine") {
-        const rate = lv * (terrain === "gold_vein" ? 25 : 18);
-        prodText = `金 +${rate}/h`;
+        const arr = terrain === "gold_vein" ? (T.mineGold || []) : (T.mineNormal || []);
+        prodText = `金 +${arr[lv] || 22}/h`;
       } else if (type === "house") {
-        prodText = `人口 +${lv * 15}`;
+        prodText = `人口 +${(T.housePop || [])[lv] || 20}`;
       } else if (type === "barracks") {
-        prodText = `徵兵 +${lv * 3}/題`;
+        const bRange = App.getBarracksRange ? App.getBarracksRange(lv) : 2;
+        prodText = `駐防 ${bRange}格 · 徵兵 +${(T.barracksBonus || [])[lv] || 4}/題`;
       } else if (type === "tower") {
         prodText = `箭塔 ${getTowerDmg(lv)}傷 · 2格`;
       } else if (type === "wall") {
@@ -448,12 +473,12 @@
 
       const buildMin = Math.round((CONFIG.BUILD_TIME_SEC || 120) / 60);
       const BUILD_TAGS = {
-        house: "人口 +15",
-        farm: terrain === "wheat" ? "糧 +28/h" : "糧 +20/h",
-        mine: terrain === "gold_vein" ? "金 +25/h" : "金 +18/h",
-        barracks: "徵兵 +3/題",
-        wall: `耐久 ${getFacilityHp("wall", 1)}`,
-        tower: "射程 2格"
+        house: "人口 +20→+850",
+        farm: terrain === "wheat" ? "糧 +35→+1700/h" : "糧 +25→+1200/h",
+        mine: terrain === "gold_vein" ? "金 +32→+1600/h" : "金 +22→+1100/h",
+        barracks: "駐防 2~5格 · 徵兵",
+        wall: `耐久 ${getFacilityHp("wall", 1)}→4500`,
+        tower: "射程 2格 · 4→85傷"
       };
 
       let bodyHtml = `
@@ -494,7 +519,7 @@
         bodyHtml += `<div class="facility-grid">${cards}</div>`;
       } else {
         let actionsHtml = "";
-        if (lv < (fCfg.maxLv || 3)) {
+        if (lv < (fCfg.maxLv || 5)) {
           const nextLv = lv + 1;
           const upCost = App.getUpgradeCost(type, nextLv);
           const durSec = App.getUpgradeDurationSec(type, nextLv);
@@ -511,14 +536,14 @@
             `;
           }).join("");
 
-          const reqQ = type === "capital" ? (nextLv === 2 ? 15 : 35) : (nextLv === 2 ? 12 : 25);
+          const reqQ = App.getUpgradeQuizReq ? App.getUpgradeQuizReq(type, nextLv) : (nextLv * 12);
           const progKey = `upg_${tk}_${type}_${nextLv}`;
           const savedDone = getActionQuizProgress(progKey);
           bodyHtml += `
             <div class="upgrade-diff">
               <div class="upgrade-diff-head">
                 <b>升級至 Lv.${nextLv}</b>
-                <span class="upgrade-diff-cost">🌾 ${upCost.food}  🪙 ${upCost.gold}</span>
+                <span class="upgrade-diff-cost">🌾 ${upCost.food.toLocaleString()}  🪙 ${upCost.gold.toLocaleString()}</span>
               </div>
               <div class="upgrade-diff-time">📚 動工累積 ${savedDone}/${reqQ} 題（可分次） · ⏱️ 施工 ${durMin} 分</div>
               <div class="upgrade-diff-rows">${diffRowsHtml}</div>
@@ -529,7 +554,7 @@
             : `📚 累積 ${reqQ} 題升級 Lv.${nextLv}（可分次）`;
           actionsHtml += `<button type="button" class="primary" id="actUpgradeTile">${upLabel}</button>`;
         } else {
-          actionsHtml += `<button type="button" class="secondary" disabled>✨ 已滿級 Lv.3</button>`;
+          actionsHtml += `<button type="button" class="secondary" disabled>✨ 已滿級 Lv.5</button>`;
         }
         if (type === "barracks") {
           actionsHtml += `<button type="button" class="emerald-btn" id="actBarracksQuizRecruit">⚔️ 答題徵兵 (+${stats.quizSoldiersPerCorrect}/題)</button>`;
@@ -600,6 +625,16 @@
     const allyDefBonus = Math.max(0, Number(enemy?.ally_defense_bonus || 0));
     const tile = enemy?.tiles?.[tk];
     const fCfg = tile ? getFacilityCfg(tile.type || "empty") : getFacilityCfg("empty");
+    const eCapQ = Number(enemy?.capital_q ?? enemy?.home_q ?? 0);
+    const eCapR = Number(enemy?.capital_r ?? enemy?.home_r ?? 0);
+    const covBar = !isAlly ? findCoveringBarracks(enemy?.tiles || {}, q, r, null, eCapQ, eCapR) : null;
+    const covTag = !isAlly
+      ? (covBar
+        ? (covBar.isCapitalGuard
+          ? `<span class="pill warn">👑 首都近衛駐守</span>`
+          : `<span class="pill warn">⚔️ 兵營駐防範圍內（會出兵）</span>`)
+        : `<span class="pill ok">✅ 無兵營覆蓋（不會出守軍）</span>`)
+      : "";
 
     let actionHtml = "";
     if (isAlly) {
@@ -607,7 +642,7 @@
     } else if (shieldMins > 0) {
       actionHtml = `<button type="button" class="secondary" disabled>🛡️ 護盾中 (${shieldMins}分)</button>`;
     } else {
-      actionHtml = `<button type="button" class="danger" id="actStartSiege">⚔️ 出兵入侵</button>`;
+      actionHtml = `<button type="button" class="danger" id="actStartSiege">⚔️ 指定攻打此地 (${q},${r})</button>`;
     }
 
     $("#sectorCardBody").innerHTML = `
@@ -619,7 +654,8 @@
         <span class="pill student">${esc(enemyClass)}</span>
         <span class="pill student">🏆 ${enemyTrophies}</span>
         <span class="pill student">⬡ ${enemyTiles}</span>
-        ${tile?.type && tile.type !== "empty" ? `<span class="pill student">${fCfg.icon} ${esc(fCfg.name)} Lv.${tile.lv || 1}</span>` : ""}
+        ${tile?.type && tile.type !== "empty" ? `<span class="pill student">${fCfg.icon} ${esc(fCfg.name)} Lv.${tile.lv || 1}</span>` : `<span class="pill student">🌿 領地空地 (60 HP)</span>`}
+        ${covTag}
         ${shieldMins > 0 ? `<span class="pill ok">🛡️ ${shieldMins}分</span>` : ""}
         ${!isAlly && allyDefBonus > 0 ? `<span class="pill ok">🛡️ 聯防 +${allyDefBonus}兵</span>` : ""}
       </div>
@@ -628,7 +664,7 @@
     $("#sectorCard").classList.remove("hidden");
 
     const siegeBtn = $("#actStartSiege");
-    if (siegeBtn) siegeBtn.onclick = () => App.startSiege(ownerId);
+    if (siegeBtn) siegeBtn.onclick = () => App.startSiege(ownerId, { targetQ: q, targetR: r });
   };
   App.openSectorCard = (cellOrQ, r) => {
     if (cellOrQ && typeof cellOrQ === "object") App.openTileCard(cellOrQ.q, cellOrQ.r);
@@ -1011,7 +1047,7 @@
     const nextLv = Math.max(1, Number(tile.lv || 1)) + 1;
     const fCfg = getFacilityCfg(type);
     const upCost = App.getUpgradeCost(type, nextLv);
-    const reqQ = type === "capital" ? (nextLv === 2 ? 15 : 35) : (nextLv === 2 ? 12 : 25);
+    const reqQ = App.getUpgradeQuizReq ? App.getUpgradeQuizReq(type, nextLv) : (nextLv * 12);
     const progKey = `upg_${tk}_${type}_${nextLv}`;
     const cur = App.getDisplayResources(state.kingdom);
     if (getActionQuizProgress(progKey) >= reqQ && (cur.food < upCost.food || cur.gold < upCost.gold)) {
@@ -1292,12 +1328,12 @@
         if (App.getTerrain && App.getTerrain(nq, nr) === "water") continue;
 
         let stepCost = 1;
-        if (typeof s.tileHp[nk] === "number" && !s.broken.has(nk)) {
+        // 只避免無謂撞牆；士兵只打玩家指定目標，不亂繞去打箭塔或其他建築
+        if (nk !== goalKey && typeof s.tileHp[nk] === "number" && !s.broken.has(nk)) {
           const meta = s.tileMeta[nk] || {};
-          if (meta.type === "wall") stepCost = 8;
-          else if (meta.type === "tower") stepCost = 5;
-          else if (meta.type === "capital") stepCost = 4;
-          else stepCost = 3;
+          if (meta.type === "wall") stepCost = 18;
+          else if (meta.type === "tower") stepCost = 3;
+          else stepCost = 1.2;
         }
 
         const tentativeG = cur.g + stepCost;
@@ -1340,9 +1376,24 @@
     if ($("#siegeLootPreview")) $("#siegeLootPreview").textContent = `🌾${s.lootFood} 🪙${s.lootGold}`;
     const prog = $("#siegeProgressText");
     const boostBtn = $("#btnSiegeQuizBoost");
-    const isClashing = !!(s.army && s.army.state === "clashing" && s.enemyArmy && s.enemyArmy.soldiers > 0);
+    const retreatBtn = $("#btnSiegeRetreat");
+    const isClashing = !!(s.army && s.army.state === "clashing" && s.enemyArmy && s.enemyArmy.deployed && s.enemyArmy.soldiers > 0);
     const isSiegingTile = !!(s.activeTarget && typeof s.tileHp[s.activeTarget.key] === "number" && !s.broken.has(s.activeTarget.key));
     const isShielded = !!(s.activeTarget && s.shieldActive && s.shieldActive[s.activeTarget.key]);
+    const captured = Math.min(3, Number(s.broken ? s.broken.size : 0));
+
+    if (retreatBtn) {
+      if (captured > 0) {
+        retreatBtn.textContent = `🚩 收兵奪地 (+${captured}格)`;
+        retreatBtn.classList.remove("danger");
+        retreatBtn.classList.add("emerald-btn");
+      } else {
+        retreatBtn.textContent = "🏳️ 撤軍";
+        retreatBtn.classList.remove("emerald-btn");
+        retreatBtn.classList.add("danger");
+      }
+    }
+
     if (boostBtn) {
       boostBtn.classList.toggle("pulse-cta", isShielded || isClashing);
       if (isSiegingTile && !isClashing) {
@@ -1356,7 +1407,7 @@
 
     if (prog) {
       if (isClashing) {
-        prog.textContent = `⚔️ 交戰 ${Math.max(0, Math.round(s.soldiersLeft))} vs ${Math.max(0, Math.round(s.enemyArmy.soldiers))}`;
+        prog.textContent = `⚔️ 兵營守軍交戰 ${Math.max(0, Math.round(s.soldiersLeft))} vs ${Math.max(0, Math.round(s.enemyArmy.soldiers))}`;
       } else if (isSiegingTile) {
         const key = s.activeTarget.key;
         if (isShielded) {
@@ -1364,11 +1415,13 @@
         } else {
           const meta = s.tileMeta[key] || { type: "empty" };
           const fCfg = getFacilityCfg(meta.type);
-          prog.textContent = `🔨 拆毀 ${fCfg.name} ${Math.max(0, Math.round(s.tileHp[key]))}/${s.tileMaxHp[key]}`;
+          prog.textContent = `🎯 攻打 ${fCfg.name} ${Math.max(0, Math.round(s.tileHp[key]))}/${s.tileMaxHp[key]}`;
         }
+      } else if (s.army && s.army.state === "captured_idle") {
+        prog.textContent = `🚩 已奪下目標！點「收兵奪地」入帳或再點下一塊地`;
       } else {
-        const remDist = s.army ? App.hexDistance(s.army.q, s.army.r, s.defCapQ, s.defCapR) : 0;
-        prog.textContent = `🚶 行軍中（距敵都 ${remDist} 格）`;
+        const remDist = s.army ? App.hexDistance(s.army.q, s.army.r, s.army.goalQ, s.army.goalR) : 0;
+        prog.textContent = `🚶 直奔目標 (${s.army?.goalQ},${s.army?.goalR}) · 距 ${remDist} 格`;
       }
     }
   }
@@ -1383,11 +1436,12 @@
 
     const curHp = s.tileHp[key];
     const maxHp = s.tileMaxHp[key] || 100;
+    const isEmptyTile = ((s.tileMeta[key] && s.tileMeta[key].type) || "empty") === "empty";
     const shieldThreshold = (s.shieldThreshold && typeof s.shieldThreshold[key] === "number")
       ? s.shieldThreshold[key]
       : Math.ceil(maxHp * 0.3);
 
-    if (!isBoost && !(s.shieldBroken && s.shieldBroken[key])) {
+    if (!isBoost && !isEmptyTile && !(s.shieldBroken && s.shieldBroken[key])) {
       const nextHp = Math.max(shieldThreshold, curHp - dmg);
       const actualDmg = Math.max(0, curHp - nextHp);
       s.tileHp[key] = nextHp;
@@ -1433,8 +1487,20 @@
         App.finishSiegeEarly(false, "victory");
         return;
       }
+      if (App.spawnSiegeEffect) {
+        App.spawnSiegeEffect("float", q, r, q, r, "🚩 奪下此地！");
+      }
       setSiegeTarget(s, null);
-      if (s.army && s.army.state === "sieging") {
+      // 若剛剛打下來的是玩家指定目標，就佔領並停在原地待命（不亂衝去打主堡或箭塔！）
+      if (s.army && key === App.tileKey(s.army.goalQ, s.army.goalR)) {
+        s.army.fromQ = s.army.q;
+        s.army.fromR = s.army.r;
+        s.army.q = q;
+        s.army.r = r;
+        s.army.moveStart = performance.now();
+        s.army.path = [];
+        s.army.state = "captured_idle";
+      } else if (s.army && s.army.state === "sieging") {
         s.army.state = "marching";
       }
     }
@@ -1479,87 +1545,139 @@
       }
     }
 
-    // Step B — 敵國守軍攔截與兩軍交戰（每 2 秒交鋒一次，戰鬥更富戰術節奏）
+    // Step B — 兵營覆蓋範圍守軍判斷：只有附近有敵方未損毀兵營覆蓋到戰區才會出兵打架！
     if (s.enemyArmy && s.enemyArmy.soldiers > 0) {
       const enemy = s.enemyArmy;
-      const distToEnemy = App.hexDistance(army.q, army.r, enemy.q, enemy.r);
-      if (distToEnemy <= 1) {
-        army.state = "clashing";
-        setSiegeTarget(s, null);
+      const goalKeyNow = App.tileKey(army.goalQ, army.goalR);
+      const isGoalEnemyTile = typeof s.tileHp[goalKeyNow] === "number" && !s.broken.has(goalKeyNow);
+      const covAtArmy = findCoveringBarracks(s.tileMeta, army.q, army.r, s.broken, s.defCapQ, s.defCapR);
+      const covAtGoal = isGoalEnemyTile
+        ? findCoveringBarracks(s.tileMeta, army.goalQ, army.goalR, s.broken, s.defCapQ, s.defCapR)
+        : null;
+      const activeCov = covAtArmy || (covAtGoal && App.hexDistance(army.q, army.r, army.goalQ, army.goalR) <= 2 ? covAtGoal : null);
 
-        if (s.tickCount % 2 === 0) {
-          const myPower = Math.max(1, Math.round(s.soldiersLeft * 0.12 + 1));
-          const enemyPower = Math.max(1, Math.round(enemy.soldiers * 0.12 + 1));
-          const eLoss = Math.min(enemy.soldiers, myPower);
-          const mLoss = Math.min(s.soldiersLeft, enemyPower);
+      // 若我軍進入某座兵營的覆蓋範圍（或正在攻打受兵營覆蓋的目標格），該兵營立刻出兵！
+      if (!enemy.deployed && activeCov) {
+        enemy.deployed = true;
+        enemy.homeBarracks = activeCov;
+        enemy.q = activeCov.q;
+        enemy.r = activeCov.r;
+        enemy.fromQ = activeCov.q;
+        enemy.fromR = activeCov.r;
+        enemy.moveStart = performance.now();
+        if (App.spawnSiegeEffect) {
+          App.spawnSiegeEffect(
+            "float",
+            activeCov.q,
+            activeCov.r,
+            activeCov.q,
+            activeCov.r,
+            activeCov.isCapitalGuard ? "👑 首都近衛出擊！" : "⚔️ 兵營駐軍出擊！"
+          );
+        }
+      }
 
-          enemy.soldiers -= eLoss;
-          s.soldiersLeft -= mLoss;
-          s.soldiersLost += mLoss;
-          App.sfx?.clash?.();
+      if (enemy.deployed) {
+        // 若原駐防兵營已被摧毀或我軍已離開所有兵營覆蓋範圍且未緊貼交戰，守軍撤回不再跨區追擊
+        const homeAlive = enemy.homeBarracks && !s.broken.has(enemy.homeBarracks.key);
+        const distToEnemy = App.hexDistance(army.q, army.r, enemy.q, enemy.r);
+        const inZone = activeCov || (homeAlive && App.hexDistance(army.q, army.r, enemy.homeBarracks.q, enemy.homeBarracks.r) <= enemy.homeBarracks.range);
 
-          if (App.spawnSiegeEffect) {
-            App.spawnSiegeEffect("clash", army.q, army.r, enemy.q, enemy.r, "");
-            App.spawnSiegeEffect("float", enemy.q, enemy.r, enemy.q, enemy.r, "⚔️-" + eLoss);
-            App.spawnSiegeEffect("float", army.q, army.r, army.q, army.r, "💥-" + mLoss);
-          }
+        if (!inZone && distToEnemy > 1) {
+          enemy.deployed = false;
+          enemy.homeBarracks = null;
+          if (army.state === "clashing") army.state = "marching";
+        } else if (distToEnemy <= 1) {
+          army.state = "clashing";
+          setSiegeTarget(s, null);
 
-          if (enemy.soldiers <= 0) {
-            enemy.soldiers = 0;
-            army.state = "marching";
+          if (s.tickCount % 2 === 0) {
+            const myPower = Math.max(1, Math.round(s.soldiersLeft * 0.12 + 1));
+            const enemyPower = Math.max(1, Math.round(enemy.soldiers * 0.12 + 1));
+            const eLoss = Math.min(enemy.soldiers, myPower);
+            const mLoss = Math.min(s.soldiersLeft, enemyPower);
+
+            enemy.soldiers -= eLoss;
+            s.soldiersLeft -= mLoss;
+            s.soldiersLost += mLoss;
+            App.sfx?.clash?.();
+
             if (App.spawnSiegeEffect) {
-              App.spawnSiegeEffect("float", enemy.q, enemy.r, enemy.q, enemy.r, "⚔️ 敵軍潰敗！");
+              App.spawnSiegeEffect("clash", army.q, army.r, enemy.q, enemy.r, "");
+              App.spawnSiegeEffect("float", enemy.q, enemy.r, enemy.q, enemy.r, "⚔️-" + eLoss);
+              App.spawnSiegeEffect("float", army.q, army.r, army.q, army.r, "💥-" + mLoss);
+            }
+
+            if (enemy.soldiers <= 0) {
+              enemy.soldiers = 0;
+              enemy.deployed = false;
+              army.state = "marching";
+              if (App.spawnSiegeEffect) {
+                App.spawnSiegeEffect("float", enemy.q, enemy.r, enemy.q, enemy.r, "⚔️ 敵軍潰敗！");
+              }
+            }
+
+            if (s.soldiersLeft <= 0) {
+              s.soldiersLeft = 0;
+              updateSiegeBar();
+              if (App.renderMap) App.renderMap();
+              App.finishSiegeEarly(false, "defeat");
+              return;
             }
           }
 
-          if (s.soldiersLeft <= 0) {
-            s.soldiersLeft = 0;
-            updateSiegeBar();
-            if (App.renderMap) App.renderMap();
-            App.finishSiegeEarly(false, "defeat");
-            return;
+          updateSiegeBar();
+          if (App.renderMap) App.renderMap();
+          return;
+        } else if (inZone) {
+          // 守軍在覆蓋範圍內主動走向我軍攔截
+          const worldR = CONFIG.WORLD_RADIUS || 80;
+          const anchor = enemy.homeBarracks || activeCov;
+          let bestStep = null;
+          let bestScore = Infinity;
+          for (let d = 0; d < EDGE_DIRS.length; d++) {
+            const nq = enemy.q + EDGE_DIRS[d][0];
+            const nr = enemy.r + EDGE_DIRS[d][1];
+            if (App.hexDistance(nq, nr, 0, 0) > worldR) continue;
+            if (App.getTerrain && App.getTerrain(nq, nr) === "water") continue;
+            if (anchor && App.hexDistance(nq, nr, anchor.q, anchor.r) > anchor.range + 1) continue;
+            const nd = App.hexDistance(nq, nr, army.q, army.r);
+            if (nd >= distToEnemy) continue;
+            const nk = App.tileKey(nq, nr);
+            const ownBonus = typeof s.tileHp[nk] === "number" ? 0 : 1;
+            const score = nd * 10 + ownBonus;
+            if (score < bestScore) {
+              bestScore = score;
+              bestStep = { q: nq, r: nr };
+            }
           }
-        }
-
-        updateSiegeBar();
-        if (App.renderMap) App.renderMap();
-        return;
-      } else if (App.hexDistance(army.q, army.r, s.defCapQ, s.defCapR) <= 5 || distToEnemy <= 5) {
-        // 敵軍偵測到我軍逼近敵國 5 格內才出城攔截（優先走己方非水域領地）
-        const worldR = CONFIG.WORLD_RADIUS || 40;
-        let bestStep = null;
-        let bestScore = Infinity;
-        for (let d = 0; d < EDGE_DIRS.length; d++) {
-          const nq = enemy.q + EDGE_DIRS[d][0];
-          const nr = enemy.r + EDGE_DIRS[d][1];
-          if (App.hexDistance(nq, nr, 0, 0) > worldR) continue;
-          if (App.getTerrain && App.getTerrain(nq, nr) === "water") continue;
-          const nd = App.hexDistance(nq, nr, army.q, army.r);
-          if (nd >= distToEnemy) continue;
-          const nk = App.tileKey(nq, nr);
-          const ownBonus = typeof s.tileHp[nk] === "number" ? 0 : 1;
-          const score = nd * 10 + ownBonus;
-          if (score < bestScore) {
-            bestScore = score;
-            bestStep = { q: nq, r: nr };
+          if (bestStep) {
+            enemy.fromQ = enemy.q;
+            enemy.fromR = enemy.r;
+            enemy.q = bestStep.q;
+            enemy.r = bestStep.r;
+            enemy.moveStart = performance.now();
           }
-        }
-        if (bestStep) {
-          enemy.fromQ = enemy.q;
-          enemy.fromR = enemy.r;
-          enemy.q = bestStep.q;
-          enemy.r = bestStep.r;
-          enemy.moveStart = performance.now();
         }
       }
     }
 
-    // Step C — 實體行軍與城牆／建築阻擋攻城
+    // Step C — 指哪打哪：直奔玩家指定目標格（不主動跑去打箭塔或其他無關建築；僅被城牆完全堵路時拆牆）
+    if (army.state === "captured_idle") {
+      updateSiegeBar();
+      if (App.renderMap) App.renderMap();
+      return;
+    }
+
+    const goalKey = App.tileKey(army.goalQ, army.goalR);
     if (army.path.length === 0) {
-      const goalKey = App.tileKey(army.goalQ, army.goalR);
       if ((army.q === army.goalQ && army.r === army.goalR) || s.broken.has(goalKey)) {
-        army.goalQ = s.defCapQ;
-        army.goalR = s.defCapR;
+        // 已抵達並奪下目標格，停下待命不亂衝主堡！
+        army.state = s.broken.size > 0 ? "captured_idle" : "idle";
+        setSiegeTarget(s, null);
+        updateSiegeBar();
+        if (App.renderMap) App.renderMap();
+        return;
       }
       army.path = computeSiegePath(s, army.q, army.r, army.goalQ, army.goalR);
     }
@@ -1567,18 +1685,21 @@
     const next = army.path[0];
     if (next) {
       const nextKey = App.tileKey(next.q, next.r);
-      if (typeof s.tileHp[nextKey] === "number" && !s.broken.has(nextKey)) {
-        // 被敵方完整建築或城牆阻擋：停下攻城
+      const nextMeta = s.tileMeta[nextKey];
+      const isTargetTile = nextKey === goalKey && typeof s.tileHp[nextKey] === "number" && !s.broken.has(nextKey);
+      const isBlockingWall = nextKey !== goalKey && nextMeta && nextMeta.type === "wall" && !s.broken.has(nextKey);
+
+      if (isTargetTile || isBlockingWall) {
+        // 攻擊玩家指定的目標格（或唯一擋路城牆）
         army.state = "sieging";
         setSiegeTarget(s, { q: next.q, r: next.r, key: nextKey });
-        const dmg = Math.max(6, Math.round(s.soldiersLeft * 0.48));
+        const dmg = Math.max(8, Math.round(s.soldiersLeft * 0.52));
         applyDamageToActiveTarget(dmg, false);
         if (!state.siege || state.siege.finishing) return;
 
         // 每 4 秒：城牆／王都守軍造成 1 兵損耗
         if (s.tickCount % 4 === 0 && !s.broken.has(nextKey)) {
-          const curMeta = s.tileMeta[nextKey];
-          if (curMeta && (curMeta.type === "wall" || curMeta.type === "capital") && s.soldiersLeft > 0) {
+          if (nextMeta && (nextMeta.type === "wall" || nextMeta.type === "capital") && s.soldiersLeft > 0) {
             s.soldiersLeft = Math.max(0, s.soldiersLeft - 1);
             s.soldiersLost += 1;
           }
@@ -1592,13 +1713,12 @@
           return;
         }
 
-        // 若目標剛被擊破，保留於 path[0] 讓下一秒直接踏入該格（或狀態恢復行軍）
-        if (s.broken.has(nextKey)) {
+        if (s.broken.has(nextKey) && army.state !== "captured_idle") {
           army.state = "marching";
           setSiegeTarget(s, null);
         }
       } else {
-        // 空地或已破廢墟：實體前進 1 格
+        // 直接前行通過（絕不主動停下打箭塔或其他非指定建築！）
         army.fromQ = army.q;
         army.fromR = army.r;
         army.q = next.q;
@@ -1609,7 +1729,7 @@
         setSiegeTarget(s, null);
       }
     } else {
-      army.state = "idle";
+      army.state = s.broken.size > 0 ? "captured_idle" : "idle";
       setSiegeTarget(s, null);
     }
 
@@ -1649,7 +1769,7 @@
     const shieldBroken = {};
     for (const [tk, t] of Object.entries(defender.tiles || {})) {
       const type = t?.type || "empty";
-      const lv = Math.max(1, Math.min(3, Number(t?.lv || 1)));
+      const lv = Math.max(1, Math.min(5, Number(t?.lv || 1)));
       const maxHp = Number(t?.hp || getFacilityHp(type, lv));
       tileHp[tk] = maxHp;
       tileMaxHp[tk] = maxHp;
@@ -1661,7 +1781,9 @@
 
     const defCapQ = Number(defender.capital_q ?? defender.home_q ?? 0);
     const defCapR = Number(defender.capital_r ?? defender.home_r ?? 0);
-    const { q: spawnQ, r: spawnR, fromBarracks } = findOwnBarracksHex(state.kingdom, defCapQ, defCapR);
+    const initGoalQ = (coalitionOpts && typeof coalitionOpts.targetQ === "number") ? coalitionOpts.targetQ : defCapQ;
+    const initGoalR = (coalitionOpts && typeof coalitionOpts.targetR === "number") ? coalitionOpts.targetR : defCapR;
+    const { q: spawnQ, r: spawnR, fromBarracks } = findOwnBarracksHex(state.kingdom, initGoalQ, initGoalR);
     const allyBonus = Math.max(0, Number(defender.ally_defense_bonus || 0));
     const defSoldiers = Math.max(0, Math.round(Number(defender.soldiers || 0))) + allyBonus;
     const now = performance.now();
@@ -1694,11 +1816,13 @@
         fromR: spawnR,
         moveStart: now,
         state: "marching",
-        goalQ: defCapQ,
-        goalR: defCapR,
+        goalQ: initGoalQ,
+        goalR: initGoalR,
         path: []
       },
       enemyArmy: {
+        deployed: false,
+        homeBarracks: null,
         q: defCapQ,
         r: defCapR,
         fromQ: defCapQ,
@@ -1719,19 +1843,17 @@
       finishing: false,
       timerId: null
     };
-    s.army.path = computeSiegePath(s, spawnQ, spawnR, defCapQ, defCapR);
+    s.army.path = computeSiegePath(s, spawnQ, spawnR, initGoalQ, initGoalR);
     state.siege = s;
 
-    if (App.centerOnTile) App.centerOnTile(spawnQ, spawnR);
+    if (App.centerOnTile) App.centerOnTile(initGoalQ, initGoalR);
     else if (App.centerOnHome) App.centerOnHome();
     if (App.spawnSiegeEffect) {
       const launchLabel = bonusSoldiers > 0
         ? "⚔️ 公會聯軍出征！(+" + bonusSoldiers + "盟軍)"
         : (fromBarracks ? "⚔️ 兵營出征！" : "⚔️ 首都出征！");
       App.spawnSiegeEffect("float", spawnQ, spawnR, spawnQ, spawnR, launchLabel);
-      if (allyBonus > 0) {
-        App.spawnSiegeEffect("float", defCapQ, defCapR, defCapQ, defCapR, "🛡️ 聯防增援 +" + allyBonus + " 兵!");
-      }
+      App.spawnSiegeEffect("float", initGoalQ, initGoalR, initGoalQ, initGoalR, "🎯 指定目標");
     }
     updateSiegeBar();
     if (App.renderMap) App.renderMap();
@@ -1748,6 +1870,9 @@
     s.army.goalQ = q;
     s.army.goalR = r;
     s.army.path = computeSiegePath(s, s.army.q, s.army.r, q, r);
+    if (s.army.state === "captured_idle" || s.army.state === "idle") {
+      s.army.state = "marching";
+    }
 
     if (s.army.state === "sieging") {
       const next = s.army.path[0];
@@ -1759,7 +1884,7 @@
     }
 
     if (App.spawnSiegeEffect) {
-      App.spawnSiegeEffect("float", q, r, q, r, "🚩 行軍");
+      App.spawnSiegeEffect("float", q, r, q, r, "🎯 鎖定目標");
     }
     updateSiegeBar();
     if (App.renderMap) App.renderMap();
@@ -1840,7 +1965,7 @@
               const army = curSiege.army;
               const enemy = curSiege.enemyArmy;
 
-              if (army && army.state === "clashing" && enemy && enemy.soldiers > 0) {
+              if (army && army.state === "clashing" && enemy && enemy.deployed && enemy.soldiers > 0) {
                 curSiege.soldiersLeft += 6;
                 const enemyDmg = Math.min(enemy.soldiers, 8);
                 enemy.soldiers -= enemyDmg;
@@ -1851,6 +1976,7 @@
                 }
                 if (enemy.soldiers <= 0) {
                   enemy.soldiers = 0;
+                  enemy.deployed = false;
                   army.state = "marching";
                   if (App.spawnSiegeEffect) {
                     App.spawnSiegeEffect("float", enemy.q, enemy.r, enemy.q, enemy.r, "⚔️ 敵軍潰敗！");
@@ -1877,14 +2003,17 @@
                   }
                   applyDamageToActiveTarget(boostDmg, true);
                 } else if (army) {
-                  // 遠征行軍途中：急行軍向前衝刺最多 3 格（遇敵軍或未破建築前自動停下）
+                  // 遠征行軍途中：急行軍向前衝刺最多 3 格（遇指定目標、擋路城牆或已出動敵軍自動停下）
                   let rushed = 0;
+                  const goalKeyNow = App.tileKey(army.goalQ, army.goalR);
                   for (let step = 0; step < 3 && army.path.length > 0; step++) {
                     const nxt = army.path[0];
                     const nKey = App.tileKey(nxt.q, nxt.r);
-                    const blockedByTile = typeof curSiege.tileHp[nKey] === "number" && !curSiege.broken.has(nKey);
-                    const blockedByEnemy = enemy && enemy.soldiers > 0 && App.hexDistance(nxt.q, nxt.r, enemy.q, enemy.r) <= 1;
-                    if (blockedByTile) break;
+                    const nMeta = curSiege.tileMeta[nKey];
+                    const isGoalTile = nKey === goalKeyNow && typeof curSiege.tileHp[nKey] === "number" && !curSiege.broken.has(nKey);
+                    const isWallBlock = nKey !== goalKeyNow && nMeta && nMeta.type === "wall" && !curSiege.broken.has(nKey);
+                    const blockedByEnemy = enemy && enemy.deployed && enemy.soldiers > 0 && App.hexDistance(nxt.q, nxt.r, enemy.q, enemy.r) <= 1;
+                    if (isGoalTile || isWallBlock) break;
                     army.fromQ = army.q;
                     army.fromR = army.r;
                     army.q = nxt.q;
@@ -1942,7 +2071,7 @@
     if (s.timerId) clearInterval(s.timerId);
     s.timerId = null;
 
-    const result = forcedResult || (isRetreat ? (s.buildingsBroken > 0 ? "partial" : "defeat") : "defeat");
+    const result = forcedResult || (isRetreat ? ((s.buildingsBroken > 0 || (s.broken && s.broken.size > 0)) ? "partial" : "defeat") : "defeat");
     const siegeBar = $("#siegeBar");
     if (siegeBar) siegeBar.classList.add("hidden");
     const boostBtn = $("#btnSiegeQuizBoost");

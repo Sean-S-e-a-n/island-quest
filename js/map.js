@@ -975,18 +975,19 @@ window.HexRealm = window.HexRealm || {};
      2. 離屏 True 2.5D Isometric 3D 建築 Sprite 烘焙與快取
   ============================================================ */
   function drawLevelPillOn(g, cx, cy, lv) {
-    const stars = "★".repeat(Math.min(3, Math.max(1, lv)));
-    const pillW = 10 + Math.min(3, Math.max(1, lv)) * 7.5;
+    const cleanLv = Math.min(5, Math.max(1, Number(lv) || 1));
+    const stars = "★".repeat(cleanLv);
+    const pillW = 8 + cleanLv * 7.2;
     const pillY = cy + 16;
     drawRoundedRectOn(g, cx - pillW * 0.5, pillY, pillW, 11.5, 5.75);
-    g.fillStyle = "rgba(15, 23, 42, 0.80)";
+    g.fillStyle = cleanLv >= 5 ? "rgba(120, 53, 15, 0.92)" : "rgba(15, 23, 42, 0.80)";
     g.fill();
-    g.strokeStyle = "rgba(253, 224, 71, 0.42)";
-    g.lineWidth = 0.8;
+    g.strokeStyle = cleanLv >= 5 ? "rgba(250, 204, 21, 0.92)" : cleanLv === 4 ? "rgba(192, 132, 252, 0.72)" : "rgba(253, 224, 71, 0.42)";
+    g.lineWidth = cleanLv >= 4 ? 1.15 : 0.8;
     g.stroke();
 
-    g.font = "bold 8.5px sans-serif";
-    g.fillStyle = "#fde047";
+    g.font = "bold 8px sans-serif";
+    g.fillStyle = cleanLv >= 5 ? "#fef08a" : "#fde047";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(stars, cx, pillY + 6.1);
@@ -1415,7 +1416,7 @@ window.HexRealm = window.HexRealm || {};
   }
 
   function getBuildingSprite(mode, type, bannerColor, lv) {
-    const cleanLv = Math.max(1, Math.min(3, Number(lv) || 1));
+    const cleanLv = Math.max(1, Math.min(5, Number(lv) || 1));
     const col = bannerColor || "#2563eb";
     const key = `${mode}_${type}_${col}_${cleanLv}`;
     let spr = buildingSpriteCache.get(key);
@@ -2310,12 +2311,38 @@ window.HexRealm = window.HexRealm || {};
           ctx.stroke();
         }
 
-        // Selected 高亮
-        if (App.state.selected && App.state.selected.q === q && App.state.selected.r === r) {
-          traceHexScreen(pos.x, pos.y, s - 1.5);
-          ctx.strokeStyle = "#facc15";
-          ctx.lineWidth = 3.2 * sp.scale;
-          ctx.stroke();
+        // Selected 高亮（若選中兵營／箭塔，連帶標出其覆蓋範圍）
+        if (App.state.selected) {
+          const sel = App.state.selected;
+          if (sel.q === q && sel.r === r) {
+            traceHexScreen(pos.x, pos.y, s - 1.5);
+            ctx.strokeStyle = "#facc15";
+            ctx.lineWidth = 3.2 * sp.scale;
+            ctx.stroke();
+          } else {
+            const selKey = App.tileKey(sel.q, sel.r);
+            const selOwner = ownerIndex[selKey];
+            const selK = selOwner ? kingdoms[selOwner] : null;
+            const selTile = selK && selK.tiles ? selK.tiles[selKey] : null;
+            if (selTile && selTile.type === "barracks") {
+              const bRange = App.getBarracksRange ? App.getBarracksRange(selTile.lv || 1) : 2;
+              if (App.hexDistance(q, r, sel.q, sel.r) <= bRange) {
+                traceHexScreen(pos.x, pos.y, s - 1.5);
+                ctx.fillStyle = "rgba(14, 165, 233, 0.22)";
+                ctx.fill();
+                ctx.strokeStyle = "rgba(56, 189, 248, 0.72)";
+                ctx.lineWidth = 1.6 * sp.scale;
+                ctx.stroke();
+              }
+            } else if (selTile && selTile.type === "tower" && App.hexDistance(q, r, sel.q, sel.r) <= 2) {
+              traceHexScreen(pos.x, pos.y, s - 1.5);
+              ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
+              ctx.fill();
+              ctx.strokeStyle = "rgba(248, 113, 113, 0.65)";
+              ctx.lineWidth = 1.5 * sp.scale;
+              ctx.stroke();
+            }
+          }
         }
       }
     }
@@ -2452,7 +2479,7 @@ window.HexRealm = window.HexRealm || {};
 
       const army = siege.army;
       const enemy = siege.enemyArmy;
-      const hasEnemy = !!(enemy && enemy.soldiers > 0);
+      const hasEnemy = !!(enemy && enemy.deployed && enemy.soldiers > 0);
 
       let ax = 0;
       let ay = 0;
