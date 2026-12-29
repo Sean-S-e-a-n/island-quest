@@ -264,9 +264,9 @@ window.HexRealm = window.HexRealm || {};
   function loadTilt3D() {
     try {
       const v = Number(localStorage.getItem(TILT_STORAGE_KEY));
-      if (Number.isFinite(v) && v >= 0.5 && v <= 1.0) return v;
+      if (Number.isFinite(v) && v >= 0.5 && v <= 0.92) return v;
     } catch (_) {}
-    return origGetTiltY ? origGetTiltY() : 0.72;
+    return 0.72;
   }
 
   let currentTiltY = loadTilt3D();
@@ -612,6 +612,51 @@ window.HexRealm = window.HexRealm || {};
     roof.position.y = h + h * 0.22;
     g.add(roof);
     return enableShadows(g);
+  }
+
+  function createWallBeamSegment(x1, z1, x2, z2) {
+    const THREE = window.THREE;
+    const g = new THREE.Group();
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    const angle = Math.atan2(dx, dz);
+
+    g.position.set((x1 + x2) * 0.5, GROUND_Y, (z1 + z2) * 0.5);
+    g.rotation.y = angle;
+
+    // 底部厚實石基
+    const wallFoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, len), sharedMats.stoneDark);
+    wallFoot.position.y = 0.06;
+    g.add(wallFoot);
+
+    // 主城牆暖白石身
+    const wallBody = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.50, len), sharedMats.stoneLight);
+    wallBody.position.y = 0.31;
+    g.add(wallBody);
+
+    // 頂部走道石板＋木棧道
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.07, len), sharedMats.stoneMid);
+    walk.position.y = 0.56;
+    g.add(walk);
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.025, len * 0.96), sharedMats.woodLight);
+    plank.position.y = 0.60;
+    g.add(plank);
+
+    // 雙排立體城垛齒牙
+    const steps = 4;
+    const mGeo = new THREE.BoxGeometry(0.085, 0.12, 0.15);
+    for (let i = 0; i < steps; i++) {
+      const zOff = -len * 0.34 + (i / (steps - 1)) * (len * 0.68);
+      const mL = new THREE.Mesh(mGeo, sharedMats.stoneLight);
+      mL.position.set(-0.145, 0.64, zOff);
+      g.add(mL);
+      const mR = new THREE.Mesh(mGeo, sharedMats.stoneLight);
+      mR.position.set(0.145, 0.64, zOff);
+      g.add(mR);
+    }
+
+    return g;
   }
 
   function buildBrokenModel() {
