@@ -675,30 +675,48 @@ window.HexRealm = window.HexRealm || {};
     { id: "pioneer",  name: "新銳拓荒者", icon: "🌱", reqText: "65% 以後", color: "#475569", bg: "linear-gradient(135deg,#e2e8f0,#cbd5e1)" }
   ];
 
+  let _rankCacheAt = 0;
+  let _rankCacheMapRef = null;
+  let _rankCacheKeyCount = -1;
+  let _rankCacheResult = new Map();
+  let _rankCacheTotal = 0;
+
   App.getKingdomRankTier = function (accountId, kingdomsMap) {
     const map = kingdomsMap || App.worldKingdoms || {};
-    const list = Object.values(map).filter((k) => k && k.account_id);
-    list.sort((a, b) => {
-      const td = Number(b.trophies || 0) - Number(a.trophies || 0);
-      if (td !== 0) return td;
-      const ld = Object.keys(b.tiles || {}).length - Object.keys(a.tiles || {}).length;
-      if (ld !== 0) return ld;
-      return String(a.account_id).localeCompare(String(b.account_id));
-    });
-    const total = list.length;
-    const idx = list.findIndex((k) => k.account_id === accountId);
-    if (idx < 0 || total === 0) {
-      return { rank: 0, total, percentile: 100, tier: App.RANK_TIERS[5] };
+    const now = Date.now();
+    const keyCount = Object.keys(map).length;
+    if (map !== _rankCacheMapRef || keyCount !== _rankCacheKeyCount || now - _rankCacheAt > 2500) {
+      const list = Object.values(map).filter((k) => k && k.account_id);
+      list.sort((a, b) => {
+        const td = Number(b.trophies || 0) - Number(a.trophies || 0);
+        if (td !== 0) return td;
+        const ld = Object.keys(b.tiles || {}).length - Object.keys(a.tiles || {}).length;
+        if (ld !== 0) return ld;
+        return String(a.account_id).localeCompare(String(b.account_id));
+      });
+      const total = list.length;
+      const nextCache = new Map();
+      for (let i = 0; i < total; i++) {
+        const k = list[i];
+        const rank = i + 1;
+        const pct = (rank / total) * 100;
+        let tier = App.RANK_TIERS[5];
+        if (rank === 1) tier = App.RANK_TIERS[0];
+        else if (pct <= 5) tier = App.RANK_TIERS[1];
+        else if (pct <= 15) tier = App.RANK_TIERS[2];
+        else if (pct <= 35) tier = App.RANK_TIERS[3];
+        else if (pct <= 65) tier = App.RANK_TIERS[4];
+        nextCache.set(k.account_id, { rank, total, percentile: Math.round(pct * 10) / 10, tier });
+      }
+      _rankCacheMapRef = map;
+      _rankCacheKeyCount = keyCount;
+      _rankCacheAt = now;
+      _rankCacheTotal = total;
+      _rankCacheResult = nextCache;
     }
-    const rank = idx + 1;
-    const pct = (rank / total) * 100;
-    let tier = App.RANK_TIERS[5];
-    if (rank === 1) tier = App.RANK_TIERS[0];
-    else if (pct <= 5) tier = App.RANK_TIERS[1];
-    else if (pct <= 15) tier = App.RANK_TIERS[2];
-    else if (pct <= 35) tier = App.RANK_TIERS[3];
-    else if (pct <= 65) tier = App.RANK_TIERS[4];
-    return { rank, total, percentile: Math.round(pct * 10) / 10, tier };
+    const hit = _rankCacheResult.get(accountId);
+    if (hit) return hit;
+    return { rank: 0, total: _rankCacheTotal, percentile: 100, tier: App.RANK_TIERS[5] };
   };
 
   App.isAlly = function (ownerId) {

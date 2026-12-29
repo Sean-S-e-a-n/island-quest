@@ -66,16 +66,6 @@ window.HexRealm = window.HexRealm || {};
   }
 
   function loadRenderMode() {
-    try {
-      const saved = localStorage.getItem(RENDER_MODE_KEY);
-      if (saved === "2d") return "2d";
-      if (saved === "2.5d" || saved === "3d") {
-        if (saved === "3d") {
-          try { localStorage.setItem(RENDER_MODE_KEY, "2.5d"); } catch (_) {}
-        }
-        return "2d";
-      }
-    } catch (_) {}
     return "2d";
   }
 

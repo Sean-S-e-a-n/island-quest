@@ -12,8 +12,9 @@ window.HexRealm = window.HexRealm || {};
   const HEX_R = 1.0;
   const HEX_HEIGHT = 0.45;
   const GROUND_Y = HEX_HEIGHT * 0.5; // +0.225
-  const WINDOW_RADIUS = 17;
-  const REBUILD_SHIFT_THRESHOLD = 6;
+  const WINDOW_RADIUS = 14;
+  const REBUILD_SHIFT_THRESHOLD = 5;
+  const MAX_DPR = 1.25;
 
   const RENDER_MODE_KEY = "hex_realm_render_mode";
   const RENDER_MODE_PREF_KEY = "hex_realm_render_mode_pref";
@@ -216,6 +217,8 @@ window.HexRealm = window.HexRealm || {};
   let animatedFlags = [];
   let animatedCosmic = [];
   let animatedHacker = [];
+  let visibleOverlayEntries = [];
+  let overlayFrameSkip = 0;
 
   // 3D 攻城實體與特效
   let attackerSquadGroup = null;
@@ -581,10 +584,11 @@ window.HexRealm = window.HexRealm || {};
   }
 
   function enableShadows(obj) {
+    // 關閉即時重繪陰影以大幅降低 GPU 三角形繪製負擔，維持 60fps 絲滑體驗
     obj.traverse((child) => {
       if (child.isMesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
+        child.castShadow = false;
+        child.receiveShadow = false;
       }
     });
     return obj;
@@ -831,16 +835,13 @@ window.HexRealm = window.HexRealm || {};
 
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: false,
         powerPreference: "high-performance",
         alpha: false,
         preserveDrawingBuffer: false
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFShadowMap;
-      renderer.shadowMap.autoUpdate = false;
-      renderer.shadowMap.needsUpdate = true;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
+      renderer.shadowMap.enabled = false;
       renderer.outputEncoding = THREE.sRGBEncoding || renderer.outputEncoding;
       if (THREE.ACESFilmicToneMapping !== undefined) {
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -882,16 +883,7 @@ window.HexRealm = window.HexRealm || {};
 
     dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
     dirLight.position.set(18, 26, 14);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 512;
-    dirLight.shadow.mapSize.height = 512;
-    dirLight.shadow.camera.near = 5;
-    dirLight.shadow.camera.far = 88;
-    dirLight.shadow.camera.left = -22;
-    dirLight.shadow.camera.right = 22;
-    dirLight.shadow.camera.top = 22;
-    dirLight.shadow.camera.bottom = -22;
-    dirLight.shadow.bias = -0.0012;
+    dirLight.castShadow = false;
     scene.add(dirLight);
     scene.add(dirLight.target);
 
@@ -1315,7 +1307,7 @@ window.HexRealm = window.HexRealm || {};
     const rect = hostEl.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width || App.view.w || window.innerWidth));
     const h = Math.max(1, Math.floor(rect.height || App.view.h || window.innerHeight));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
@@ -1379,7 +1371,11 @@ window.HexRealm = window.HexRealm || {};
 
   function clearGroup(grp) {
     while (grp.children.length > 0) {
-      grp.remove(grp.children[0]);
+      const child = grp.children[0];
+      grp.remove(child);
+      if (child && child.isInstancedMesh && typeof child.dispose === "function") {
+        try { child.dispose(); } catch (_) {}
+      }
     }
   }
 
@@ -1403,6 +1399,7 @@ window.HexRealm = window.HexRealm || {};
     const expandableCoords = [];
     const buildingJobs = [];
     const wallBeamJobs = [];
+    visibleOverlayEntries = [];
 
     // 可擴張集合（非攻城模式）
     let expandableSet = null;
@@ -1499,6 +1496,21 @@ window.HexRealm = window.HexRealm || {};
 
         // 建築與連續城牆
         if (hasBuilding) {
+          if (
+            tileData.type === "capital" ||
+            (ownerId === myId && tileData.busy_until) ||
+            (siege && ownerId === siegeTargetOwner)
+          ) {
+            visibleOverlayEntries.push({
+              ownerId,
+              key,
+              q,
+              r,
+              x: pos.x,
+              z: pos.z,
+              type: tileData.type
+            });
+          }
           const isSiegeTarget = !!(siege && ownerId === siegeTargetOwner);
           const isBroken = !!(
             isSiegeTarget &&
@@ -2301,8 +2313,8 @@ window.HexRealm = window.HexRealm || {};
       }
     }
 
-    const MAX_TOTAL_CITIZENS = 78;
-    // 優先生成自己王國的活潑人民（依人口與領土大小，12~44 位）
+    const MAX_TOTAL_CITIZENS = 16;
+    // 優先生成自己王國的活潑人民（輕量化至 12 位，兼顧生動與滿幀流暢）
     const orderedIds = Array.from(kingdomTiles.keys()).sort((a, b) => (a === myId ? -1 : b === myId ? 1 : 0));
 
     let seedCounter = 1;
@@ -2316,11 +2328,7 @@ window.HexRealm = window.HexRealm || {};
       const k = kingdoms[ownerId];
       const bannerColor = (k && k.banner_color) || "#2563eb";
       const isMine = ownerId === myId;
-      const pop = Number((k && k.population) || (App.getDisplayResources && k ? App.getDisplayResources(k).pop : 12) || 12);
-
-      const targetCount = isMine
-        ? Math.min(44, Math.max(12, Math.round(tileArr.length * 1.9 + pop * 0.25)))
-        : Math.min(10, Math.max(3, Math.round(tileArr.length * 0.7)));
+      const targetCount = isMine ? Math.min(12, Math.max(5, tileArr.length)) : 2;
 
       const count = Math.min(targetCount, MAX_TOTAL_CITIZENS - citizensList.length);
       for (let i = 0; i < count; i++) {
@@ -2856,7 +2864,7 @@ window.HexRealm = window.HexRealm || {};
 
   function renderOverlay2D(now) {
     if (!overlayCtx || !overlayCanvas || !camera) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     const w = overlayCanvas.width / dpr;
     const h = overlayCanvas.height / dpr;
 
@@ -2868,137 +2876,131 @@ window.HexRealm = window.HexRealm || {};
     const myId = App.state.playerId;
     const siege = App.state.siege;
     const siegeTargetOwner = siege ? (siege.defenderId || siege.targetAccountId || siege.targetId) : null;
-    const centerHex = pixelToHex3D(cam.x, cam.z);
 
-    // 1. 王國首都名牌 + 己方施工倒數膠囊
-    for (const ownerId in kingdoms) {
-      if (!Object.prototype.hasOwnProperty.call(kingdoms, ownerId)) continue;
+    // 1. 只遍歷視窗內已快取的首都、己方施工與攻城目標（極速 O(視窗數)，絕不掃全服！）
+    for (let idx = 0; idx < visibleOverlayEntries.length; idx++) {
+      const entry = visibleOverlayEntries[idx];
+      const ownerId = entry.ownerId;
       const k = kingdoms[ownerId];
       if (!k || !k.tiles) continue;
+      const td = k.tiles[entry.key];
+      if (!td) continue;
       const isMine = ownerId === myId;
       const bannerColor = k.banner_color || "#2563eb";
+      const key = entry.key;
+      const p = entry;
 
-      for (const key in k.tiles) {
-        if (!Object.prototype.hasOwnProperty.call(k.tiles, key)) continue;
-        const td = k.tiles[key];
-        if (!td) continue;
-        const { q, r } = App.parseTileKey(key);
-        if (App.hexDistance(q, r, centerHex.q, centerHex.r) > WINDOW_RADIUS) continue;
+      // 首都浮動名牌
+      if (td.type === "capital" && cam.dist <= 38) {
+        const sp = projectToScreen(p.x, GROUND_Y + 2.85, p.z, w, h);
+        if (sp) {
+          const rawName = k.kingdom_name || k.name || "未命名王國";
+          const rk = App.getKingdomRankTier ? App.getKingdomRankTier(ownerId) : null;
+          const titleStr = rk && rk.tier ? `${rk.tier.icon} ${rk.tier.name}` : "";
+          const prefix = isMine ? "⭐ " : (App.isAlly && App.isAlly(ownerId)) ? "🤝 " : "";
+          const name = titleStr ? `${prefix}${titleStr} · ${rawName}` : `${prefix}${rawName}`;
+          overlayCtx.font = "bold 12px system-ui, -apple-system, sans-serif";
+          overlayCtx.textBaseline = "middle";
+          const tw = overlayCtx.measureText(name).width;
+          const pw = tw + 26;
+          const ph = 21;
+          const px = sp.x - pw * 0.5;
+          const py = sp.y - ph * 0.5;
 
-        const p = hexTo3D(q, r);
+          drawRoundedRect2D(overlayCtx, px, py, pw, ph, 10.5);
+          overlayCtx.fillStyle = "rgba(15, 23, 42, 0.86)";
+          overlayCtx.fill();
+          overlayCtx.strokeStyle = isMine
+            ? "rgba(250, 204, 21, 0.85)"
+            : App.isAlly && App.isAlly(ownerId)
+              ? "rgba(56, 189, 248, 0.8)"
+              : "rgba(255, 255, 255, 0.25)";
+          overlayCtx.lineWidth = 1.3;
+          overlayCtx.stroke();
 
-        // 首都浮動名牌
-        if (td.type === "capital" && cam.dist <= 38) {
-          const sp = projectToScreen(p.x, GROUND_Y + 2.85, p.z, w, h);
+          overlayCtx.fillStyle = bannerColor;
+          overlayCtx.beginPath();
+          overlayCtx.arc(px + 10, sp.y, 4, 0, Math.PI * 2);
+          overlayCtx.fill();
+          overlayCtx.strokeStyle = "rgba(255,255,255,0.8)";
+          overlayCtx.lineWidth = 0.9;
+          overlayCtx.stroke();
+
+          overlayCtx.fillStyle = "#f8fafc";
+          overlayCtx.textAlign = "left";
+          overlayCtx.fillText(name, px + 18, sp.y + 0.5);
+        }
+      }
+
+      // 己方施工倒數膠囊
+      if (isMine && !siege && App.getTileBusyRemaining) {
+        const remSec = App.getTileBusyRemaining(td);
+        if (remSec > 0) {
+          const yHeight = td.type === "capital" ? 3.35 : 1.45;
+          const sp = projectToScreen(p.x, GROUND_Y + yHeight, p.z, w, h);
           if (sp) {
-            const rawName = k.kingdom_name || k.name || "未命名王國";
-            const rk = App.getKingdomRankTier ? App.getKingdomRankTier(ownerId) : null;
-            const titleStr = rk && rk.tier ? `${rk.tier.icon} ${rk.tier.name}` : "";
-            const prefix = isMine ? "⭐ " : (App.isAlly && App.isAlly(ownerId)) ? "🤝 " : "";
-            const name = titleStr ? `${prefix}${titleStr} · ${rawName}` : `${prefix}${rawName}`;
-            overlayCtx.font = "bold 12px system-ui, -apple-system, sans-serif";
+            const label = `⏱ ${App.formatDuration(remSec)}`;
+            overlayCtx.font = "bold 11px system-ui, -apple-system, sans-serif";
             overlayCtx.textBaseline = "middle";
-            const tw = overlayCtx.measureText(name).width;
-            const pw = tw + 26;
-            const ph = 21;
-            const px = sp.x - pw * 0.5;
-            const py = sp.y - ph * 0.5;
-
-            drawRoundedRect2D(overlayCtx, px, py, pw, ph, 10.5);
-            overlayCtx.fillStyle = "rgba(15, 23, 42, 0.86)";
+            overlayCtx.textAlign = "center";
+            const tw = overlayCtx.measureText(label).width;
+            const pw = tw + 14;
+            const ph = 19;
+            drawRoundedRect2D(overlayCtx, sp.x - pw * 0.5, sp.y - ph * 0.5, pw, ph, 9.5);
+            overlayCtx.fillStyle = "rgba(217, 119, 6, 0.94)";
             overlayCtx.fill();
-            overlayCtx.strokeStyle = isMine
-              ? "rgba(250, 204, 21, 0.85)"
-              : App.isAlly && App.isAlly(ownerId)
-                ? "rgba(56, 189, 248, 0.8)"
-                : "rgba(255, 255, 255, 0.25)";
-            overlayCtx.lineWidth = 1.3;
+            overlayCtx.strokeStyle = "rgba(254, 243, 199, 0.95)";
+            overlayCtx.lineWidth = 1.2;
             overlayCtx.stroke();
-
-            overlayCtx.fillStyle = bannerColor;
-            overlayCtx.beginPath();
-            overlayCtx.arc(px + 10, sp.y, 4, 0, Math.PI * 2);
-            overlayCtx.fill();
-            overlayCtx.strokeStyle = "rgba(255,255,255,0.8)";
-            overlayCtx.lineWidth = 0.9;
-            overlayCtx.stroke();
-
-            overlayCtx.fillStyle = "#f8fafc";
-            overlayCtx.textAlign = "left";
-            overlayCtx.fillText(name, px + 18, sp.y + 0.5);
+            overlayCtx.fillStyle = "#ffffff";
+            overlayCtx.fillText(label, sp.x, sp.y + 0.5);
           }
         }
+      }
 
-        // 己方施工倒數膠囊
-        if (isMine && !siege && App.getTileBusyRemaining) {
-          const remSec = App.getTileBusyRemaining(td);
-          if (remSec > 0) {
-            const yHeight = td.type === "capital" ? 3.35 : 1.45;
-            const sp = projectToScreen(p.x, GROUND_Y + yHeight, p.z, w, h);
-            if (sp) {
-              const label = `⏱ ${App.formatDuration(remSec)}`;
-              overlayCtx.font = "bold 11px system-ui, -apple-system, sans-serif";
-              overlayCtx.textBaseline = "middle";
-              overlayCtx.textAlign = "center";
-              const tw = overlayCtx.measureText(label).width;
-              const pw = tw + 14;
-              const ph = 19;
-              drawRoundedRect2D(overlayCtx, sp.x - pw * 0.5, sp.y - ph * 0.5, pw, ph, 9.5);
-              overlayCtx.fillStyle = "rgba(217, 119, 6, 0.94)";
+      // 攻城建築血條
+      if (siege && ownerId === siegeTargetOwner && td.type && App.FACILITIES[td.type]) {
+        const isBroken = !!(
+          (siege.brokenTiles && siege.brokenTiles[key]) ||
+          (siege.tileHp && typeof siege.tileHp[key] === "number" && siege.tileHp[key] <= 0)
+        );
+        if (!isBroken) {
+          const facMeta = App.FACILITIES[td.type];
+          const lv = Math.max(1, Number(td.lv) || 1);
+          const maxHp = (siege.tileMaxHp && siege.tileMaxHp[key]) || (facMeta.hp ? facMeta.hp[lv] : 100);
+          const curHp = (siege.tileHp && typeof siege.tileHp[key] === "number") ? siege.tileHp[key] : maxHp;
+          const isShielded = !!(siege.shieldActive && siege.shieldActive[key]);
+          const barY = td.type === "capital" ? 2.45 : td.type === "tower" ? 2.05 : 1.25;
+          const sp = projectToScreen(p.x, GROUND_Y + barY, p.z, w, h);
+          if (sp) {
+            const bw = 42;
+            const bh = 6;
+            const bx = sp.x - bw * 0.5;
+            const by = sp.y - bh * 0.5;
+            const ratio = Math.max(0, Math.min(1, maxHp > 0 ? curHp / maxHp : 0));
+
+            overlayCtx.fillStyle = "rgba(15, 23, 42, 0.85)";
+            drawRoundedRect2D(overlayCtx, bx - 1.5, by - 1.5, bw + 3, bh + 3, 3.5);
+            overlayCtx.fill();
+
+            overlayCtx.fillStyle = isShielded
+              ? "#06b6d4"
+              : ratio > 0.55
+                ? "#22c55e"
+                : ratio > 0.25
+                  ? "#f59e0b"
+                  : "#ef4444";
+            if (ratio > 0) {
+              drawRoundedRect2D(overlayCtx, bx, by, Math.max(3, bw * ratio), bh, 2);
               overlayCtx.fill();
-              overlayCtx.strokeStyle = "rgba(254, 243, 199, 0.95)";
-              overlayCtx.lineWidth = 1.2;
-              overlayCtx.stroke();
-              overlayCtx.fillStyle = "#ffffff";
-              overlayCtx.fillText(label, sp.x, sp.y + 0.5);
             }
-          }
-        }
 
-        // 攻城建築血條
-        if (siege && ownerId === siegeTargetOwner && td.type && App.FACILITIES[td.type]) {
-          const isBroken = !!(
-            (siege.brokenTiles && siege.brokenTiles[key]) ||
-            (siege.tileHp && typeof siege.tileHp[key] === "number" && siege.tileHp[key] <= 0)
-          );
-          if (!isBroken) {
-            const facMeta = App.FACILITIES[td.type];
-            const lv = Math.max(1, Number(td.lv) || 1);
-            const maxHp = (siege.tileMaxHp && siege.tileMaxHp[key]) || (facMeta.hp ? facMeta.hp[lv] : 100);
-            const curHp = (siege.tileHp && typeof siege.tileHp[key] === "number") ? siege.tileHp[key] : maxHp;
-            const isShielded = !!(siege.shieldActive && siege.shieldActive[key]);
-            const barY = td.type === "capital" ? 2.45 : td.type === "tower" ? 2.05 : 1.25;
-            const sp = projectToScreen(p.x, GROUND_Y + barY, p.z, w, h);
-            if (sp) {
-              const bw = 42;
-              const bh = 6;
-              const bx = sp.x - bw * 0.5;
-              const by = sp.y - bh * 0.5;
-              const ratio = Math.max(0, Math.min(1, maxHp > 0 ? curHp / maxHp : 0));
-
-              overlayCtx.fillStyle = "rgba(15, 23, 42, 0.85)";
-              drawRoundedRect2D(overlayCtx, bx - 1.5, by - 1.5, bw + 3, bh + 3, 3.5);
-              overlayCtx.fill();
-
-              overlayCtx.fillStyle = isShielded
-                ? "#06b6d4"
-                : ratio > 0.55
-                  ? "#22c55e"
-                  : ratio > 0.25
-                    ? "#f59e0b"
-                    : "#ef4444";
-              if (ratio > 0) {
-                drawRoundedRect2D(overlayCtx, bx, by, Math.max(3, bw * ratio), bh, 2);
-                overlayCtx.fill();
-              }
-
-              if (isShielded) {
-                overlayCtx.font = "bold 11px sans-serif";
-                overlayCtx.textAlign = "center";
-                overlayCtx.textBaseline = "bottom";
-                overlayCtx.fillStyle = "#67e8f9";
-                overlayCtx.fillText("🛡", sp.x, by - 3);
-              }
+            if (isShielded) {
+              overlayCtx.font = "bold 11px sans-serif";
+              overlayCtx.textAlign = "center";
+              overlayCtx.textBaseline = "bottom";
+              overlayCtx.fillStyle = "#67e8f9";
+              overlayCtx.fillText("🛡", sp.x, by - 3);
             }
           }
         }
@@ -3204,8 +3206,8 @@ window.HexRealm = window.HexRealm || {};
         cam.lastSyncedZoom = App.view.zoom;
       }
 
-      // 2. 平滑相機插值（拖曳期間拉高跟手係數至 0.45，零拖泥帶水！）
-      const lerpFactor = isUserInteracting ? 0.45 : 0.22;
+      // 2. 平滑相機插值（拖曳期間拉高跟手係數至 0.82，完全跟手零延遲！）
+      const lerpFactor = isUserInteracting ? 0.82 : 0.26;
       cam.x += (cam.tx - cam.x) * lerpFactor;
       cam.z += (cam.tz - cam.z) * lerpFactor;
       cam.yaw += (cam.tyaw - cam.yaw) * lerpFactor;
@@ -3533,9 +3535,12 @@ window.HexRealm = window.HexRealm || {};
       updateSiege3D(now);
       updateEffects3D(now);
 
-      // 6. 執行 WebGL 渲染與 2D 銳利疊層繪製
+      // 6. 執行 WebGL 渲染與 2D 銳利疊層繪製（拖曳中每 2 幀繪製一次疊層，把幀率穩鎖 60fps）
       renderer.render(scene, camera);
-      renderOverlay2D(now);
+      overlayFrameSkip = (overlayFrameSkip + 1) & 1;
+      if (!isUserInteracting || overlayFrameSkip === 0) {
+        renderOverlay2D(now);
+      }
 
       rafId = requestAnimationFrame(tick);
     };
@@ -3640,7 +3645,7 @@ window.HexRealm = window.HexRealm || {};
   }
 
   function panByScreenDelta(dx, dy) {
-    const scale = cam.dist * 0.00185;
+    const scale = cam.dist * 0.0022;
     const cosY = Math.cos(cam.yaw);
     const sinY = Math.sin(cam.yaw);
     // 右方向 = (cosY, -sinY), 前方向 = (-sinY, -cosY)
@@ -3748,7 +3753,8 @@ window.HexRealm = window.HexRealm || {};
       if (panDragging && e.button === 0) {
         panDragging = false;
         isUserInteracting = rotDragging;
-        if (!moved && (e.target === renderer.domElement || e.target === hostEl)) {
+        const onHud = e.target && e.target.closest && e.target.closest("#topbar, #resBar, #mapControls, #playerCard, #sectorCard, #siegeBar, #mobileDock, #modal, #authOverlay");
+        if (!moved && !onHud) {
           handleHexClick3D(e.clientX, e.clientY);
         }
       }
