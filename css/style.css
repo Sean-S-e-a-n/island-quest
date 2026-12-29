@@ -3700,3 +3700,102 @@ html, body {
   0%, 100% { transform: translateY(0) rotate(12deg) scale(1); }
   50% { transform: translateY(-5px) rotate(57deg) scale(1.06); }
 }
+
+/* ==========================================================================
+   Streamlined Top-Right Map Settings Popover (精簡設定浮層)
+   ========================================================================== */
+.map-settings-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 232px;
+  padding: 12px 14px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 95;
+  transform-origin: top right;
+  animation: popReveal 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.map-settings-popover.hidden {
+  display: none !important;
+}
+.msp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.msp-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #475569;
+  flex-shrink: 0;
+}
+.msp-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.msp-btns .sm-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+  min-height: 30px;
+}
+@keyframes popReveal {
+  from { opacity: 0; transform: scale(0.92) translateY(-6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* 手機模式也保持簡潔（右下只留 👑 🌗，其餘在 ☰ 選單內） */
+@media (max-width: 960px) {
+  #mapControls #btnMapSettings,
+  #mapControls #mapSettingsPopover {
+    display: none !important;
+  }
+}
+
+/* 新手步驟操作卡 */
+.ob-step-box {
+  background: rgba(241, 245, 249, 0.78);
+  border: 1px solid rgba(203, 213, 225, 0.75);
+  border-radius: 16px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.ob-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50% !important;
+  corner-shape: round !important;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.ob-step-box b {
+  display: block;
+  font-size: 13.5px;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+.ob-step-box p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #334155;
+}

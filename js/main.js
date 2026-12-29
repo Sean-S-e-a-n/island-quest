@@ -66,8 +66,6 @@
     }
 
     // 頂部導覽列（收合於左上角選單內）
-    bindClick("#btnQuickAddUser", () => App.openAdminPanel("add_user"));
-    bindClick("#btnQuickBulkUser", () => App.openAdminPanel("bulk_users"));
     bindClick("#btnAdminPanel", () => App.openAdminPanel("accounts"));
     bindClick("#btnHackerConsole", () => App.openHackerConsole && App.openHackerConsole());
     bindClick("#btnTeacherPanel", () => App.openTeacherPanel("assignments"));
@@ -75,10 +73,9 @@
     bindClick("#btnAssignments", () => App.openAssignmentsModal());
     bindClick("#btnDailyQuests", () => App.openDailyQuestsModal("quests"));
     bindClick("#btnShop", () => App.openShopModal());
-    bindClick("#btnWorldList", () => App.openWorldListModal());
     bindClick("#btnBattleLogs", () => App.openBattleLogsModal());
     bindClick("#btnGuilds", () => App.openGuildsModal("my"));
-    bindClick("#btnLeaderboard", () => App.openLeaderboardModal("player"));
+    bindClick("#btnLeaderboard", () => App.openLeaderboardModal("world"));
     bindClick("#btnGuide", () => App.openGuideModal());
     bindClick("#btnChangePwd", App.openChangeOwnPassword);
     bindClick("#logout", App.handleLogout);
@@ -88,7 +85,7 @@
     if (muteBtn) {
       const syncMuteIcon = () => {
         const muted = Boolean(App.sfx?.isMuted?.());
-        muteBtn.textContent = muted ? "🔇" : "🔊";
+        muteBtn.textContent = muted ? "🔇 靜音" : "🔊 音效";
         muteBtn.title = muted ? "取消靜音" : "切換靜音";
       };
       syncMuteIcon();
@@ -99,16 +96,14 @@
       };
     }
 
-    // YouTube 歌單背景音樂控制
+    // 背景音樂開關
     const bgmBtn = $("#btnToggleBgm");
-    const nextBgmBtn = $("#btnNextBgm");
     if (bgmBtn) {
       const syncBgmUI = () => {
         const on = Boolean(App.bgm?.isOn?.());
-        bgmBtn.textContent = on ? "🎵" : "🔕";
+        bgmBtn.textContent = on ? "🎵 音樂" : "🔕 關樂";
         bgmBtn.title = on ? "關閉背景音樂" : "開啟背景音樂";
         bgmBtn.style.opacity = on ? "1" : "0.65";
-        if (nextBgmBtn) nextBgmBtn.style.display = on ? "" : "none";
       };
       syncBgmUI();
       if (App.bgm?.onChange) App.bgm.onChange(syncBgmUI);
@@ -116,32 +111,49 @@
         if (App.bgm?.toggle) App.bgm.toggle();
         syncBgmUI();
       };
-      if (nextBgmBtn) {
-        nextBgmBtn.onclick = () => {
-          if (App.bgm?.next) App.bgm.next();
-          App.sfx?.click?.();
-        };
-      }
     }
 
-    // 資源列與快速操作
-    bindClick("#btnClaimSync", App.handleClaimSync);
+    // 資源列核心動作
     bindClick("#btnHomeQuiz", App.openHomeQuizModal);
-    bindClick("#btnRecruitQuick", App.openRecruitQuickModal);
 
     // 攻城列操作
     bindClick("#btnSiegeQuizBoost", App.triggerSiegeQuizBoost);
     bindClick("#btnSiegeRetreat", () => {
-      if (state.siege && confirm("確定要立即撤軍並結算已掠奪的戰利品嗎？")) {
-        App.finishSiegeEarly(true, "retreat");
+      if (!state.siege) return;
+      const cap = state.siege.broken ? state.siege.broken.size : 0;
+      const msg = cap > 0
+        ? `已攻下 ${cap} 格目標土地，確定立刻收兵並將領土劃入王國版圖嗎？`
+        : "目前尚未奪下任何土地，確定要撤軍嗎？";
+      if (confirm(msg)) {
+        App.finishSiegeEarly(true, cap > 0 ? "partial" : "defeat");
       }
     });
 
-    // 右上地圖控制（含 真3D / 流暢2.5D / 2D 視角與左右拖曳傾斜滑桿＋360°旋轉＋日夜光影＋拍王國）
-    const tiltSlider = $("#tiltSlider");
-    const tiltLabel = $("#tiltValueLabel");
-    const rotPair = $("#rotate3dControls");
+    // 右上精簡控制列（👑 回首都、🌗 日夜光影、⚙️ 設定浮層）
     const btn3dTime = $("#btn3dTime");
+    const settingsBtn = $("#btnMapSettings");
+    const settingsPop = $("#mapSettingsPopover");
+    const setSettingsOpen = (open) => {
+      if (!settingsBtn || !settingsPop) return;
+      settingsPop.classList.toggle("hidden", !open);
+      settingsBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    if (settingsBtn && settingsPop) {
+      settingsBtn.onclick = (e) => {
+        e.stopPropagation();
+        App.sfx?.click?.();
+        setSettingsOpen(settingsPop.classList.contains("hidden"));
+      };
+      document.addEventListener("pointerdown", (e) => {
+        if (!settingsPop.classList.contains("hidden") && !e.target.closest("#mapControls")) {
+          setSettingsOpen(false);
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !settingsPop.classList.contains("hidden")) setSettingsOpen(false);
+      });
+    }
+
     const getTimeIcon = () => {
       const tod = App.get3DTimeOfDay ? App.get3DTimeOfDay() : "cycle";
       if (tod === "cycle") return "🌗";
@@ -181,13 +193,8 @@
       document.querySelectorAll("[data-rmode]").forEach((b) => {
         b.classList.toggle("active", b.dataset.rmode === cur);
       });
-      if (rotPair) rotPair.style.display = cur === "3d" ? "flex" : "none";
       if (btn3dTime) btn3dTime.style.display = cur === "3d" ? "" : "none";
       sync3dTimeIcon();
-      const ty = App.getTiltY ? App.getTiltY() : (cur === "2d" ? 1.0 : 0.72);
-      const pct = Math.round(ty * 100);
-      if (tiltSlider) tiltSlider.value = String(pct);
-      if (tiltLabel) tiltLabel.textContent = cur === "2d" ? "2D" : `${pct}%`;
     };
     if (btn3dTime) {
       btn3dTime.onclick = () => {
@@ -198,29 +205,18 @@
       };
     }
     bindClick("#btnPhotoShot", () => {
+      setSettingsOpen(false);
       App.captureKingdomPhoto?.();
       App.sfx?.click?.();
     });
     document.querySelectorAll("[data-rmode]").forEach((btn) => {
       btn.onclick = () => {
-        const target = btn.dataset.rmode;
-        if (target !== "2d" && App.getTiltY && App.getTiltY() >= 0.99 && App.setTiltY) {
-          App.setTiltY(0.72);
-        }
+        const target = btn.dataset.rmode === "2d" ? "2d" : "3d";
         if (App.setRenderMode) App.setRenderMode(target);
         syncModeBtns();
         App.sfx?.click?.();
       };
     });
-    bindClick("#rotLeft3d", () => { App.rotateCamera3D?.(-Math.PI / 6); App.sfx?.click?.(); });
-    bindClick("#rotRight3d", () => { App.rotateCamera3D?.(Math.PI / 6); App.sfx?.click?.(); });
-    if (tiltSlider) {
-      tiltSlider.oninput = (e) => {
-        const val = Number(e.target.value) / 100;
-        if (App.setTiltY) App.setTiltY(val);
-        syncModeBtns();
-      };
-    }
     syncModeBtns();
 
     bindClick("#goHome", () => { if (App.centerOnHome) App.centerOnHome(); });
@@ -228,6 +224,7 @@
       const btn = $("#btnRefreshWorld");
       if (btn) btn.disabled = true;
       try {
+        await App.handleClaimSync?.();
         await App.loadWorldKingdoms();
       } catch (err) {
         alert(err.message);
@@ -246,10 +243,10 @@
       if (App.renderMap) App.renderMap();
     });
 
-    // 手機／平板底部懸浮 Dock 與蘋果風九宮格選單
+    // 手機／平板底部懸浮 Dock 與精簡九宮格選單
     bindClick("#mobQuiz", () => { App.sfx?.click?.(); App.openHomeQuizModal(); });
     bindClick("#mobAssign", () => { App.sfx?.click?.(); App.openAssignmentsModal(); });
-    bindClick("#mobWorld", () => { App.sfx?.click?.(); App.openWorldListModal(); });
+    bindClick("#mobWorld", () => { App.sfx?.click?.(); App.openLeaderboardModal("world"); });
     bindClick("#mobGuild", () => { App.sfx?.click?.(); App.openGuildsModal("my"); });
     bindClick("#mobMore", () => {
       App.sfx?.click?.();
@@ -257,8 +254,7 @@
       const isTeacher = state.role === "teacher" || isAdmin;
       const muted = Boolean(App.sfx?.isMuted?.());
       const bgmOn = Boolean(App.bgm?.isOn?.());
-      const curMode = App.getRenderMode ? App.getRenderMode() : "2.5d";
-      const curTilt = Math.round((App.getTiltY ? App.getTiltY() : 0.72) * 100);
+      const curMode = App.getRenderMode ? App.getRenderMode() : "3d";
       const unread = Number(state.unreadBattles || 0);
       const dailyClaimable = Number($("#dailyQuestBadge")?.textContent || 0);
       const timeIcon = getTimeIcon();
@@ -274,15 +270,10 @@
         </div>
 
         <div class="mob-view-strip">
-          <div class="mob-seg">
-            <button type="button" class="mob-seg-btn ${curMode === "3d" ? "active" : ""}" data-mob-rmode="3d">3D</button>
-            <button type="button" class="mob-seg-btn ${curMode === "2.5d" ? "active" : ""}" data-mob-rmode="2.5d">流暢</button>
-            <button type="button" class="mob-seg-btn ${curMode === "2d" ? "active" : ""}" data-mob-rmode="2d">2D</button>
+          <div class="mob-seg" style="flex:1">
+            <button type="button" class="mob-seg-btn ${curMode === "3d" ? "active" : ""}" data-mob-rmode="3d">3D 精緻</button>
+            <button type="button" class="mob-seg-btn ${curMode === "2d" ? "active" : ""}" data-mob-rmode="2d">2D 極速</button>
           </div>
-          <label class="mob-tilt-wrap">
-            <span>📐 <b id="mobTiltVal">${curTilt >= 99 ? "2D" : curTilt + "%"}</b></span>
-            <input id="mobTiltSlider" type="range" min="50" max="100" step="1" value="${curTilt}" />
-          </label>
         </div>
 
         <div class="mob-grid">
@@ -291,11 +282,10 @@
           ${curMode === "3d" ? `<button type="button" class="mob-tile" id="mob3dTime"><span>${timeIcon}</span><b>光影</b></button>` : ""}
           <button type="button" class="mob-tile" id="mobPhotoShot"><span>📷</span><b>拍王國</b></button>
           <button type="button" class="mob-tile" id="mobGoHome"><span>👑</span><b>回首都</b></button>
-          <button type="button" class="mob-tile" id="mobRefresh"><span>🔄</span><b>刷新地圖</b></button>
+          <button type="button" class="mob-tile" id="mobRefresh"><span>🔄</span><b>刷新同步</b></button>
           <button type="button" class="mob-tile" id="mobAnnounce"><span>📢</span><b>公告</b></button>
           <button type="button" class="mob-tile" id="mobBattles"><span>📜</span><b>戰報${unread > 0 ? ` (${unread})` : ""}</b></button>
-          <button type="button" class="mob-tile" id="mobLeader"><span>🏆</span><b>排行榜</b></button>
-          <button type="button" class="mob-tile" id="mobGuide"><span>📖</span><b>玩法教學</b></button>
+          <button type="button" class="mob-tile" id="mobGuide"><span>📖</span><b>玩法說明</b></button>
           <button type="button" class="mob-tile" id="mobSfx"><span>${muted ? "🔇" : "🔊"}</span><b>${muted ? "已靜音" : "音效開"}</b></button>
           <button type="button" class="mob-tile" id="mobBgm"><span>${bgmOn ? "🎵" : "🔕"}</span><b>${bgmOn ? "音樂開" : "音樂關"}</b></button>
           <button type="button" class="mob-tile" id="mobPwd"><span>🔑</span><b>改密碼</b></button>
@@ -323,10 +313,13 @@
       });
       bindClick("#mobEditName", () => { App.closeModal(); setTimeout(() => $("#editPlayer")?.click(), 170); });
       bindClick("#mobGoHome", () => { App.closeModal(); App.centerOnHome?.(); });
-      bindClick("#mobRefresh", async () => { App.closeModal(); await App.loadWorldKingdoms?.().catch(() => {}); });
+      bindClick("#mobRefresh", async () => {
+        App.closeModal();
+        await App.handleClaimSync?.().catch(() => {});
+        await App.loadWorldKingdoms?.().catch(() => {});
+      });
       bindClick("#mobAnnounce", () => App.openAnnouncementsModal(false));
       bindClick("#mobBattles", () => App.openBattleLogsModal());
-      bindClick("#mobLeader", () => App.openLeaderboardModal("player"));
       bindClick("#mobGuide", () => App.openGuideModal());
       bindClick("#mobPwd", () => App.openChangeOwnPassword());
       bindClick("#mobTeacher", () => App.openTeacherPanel("assignments"));
@@ -339,40 +332,25 @@
         const m = Boolean(App.sfx?.isMuted?.());
         const el = $("#mobSfx");
         if (el) el.innerHTML = `<span>${m ? "🔇" : "🔊"}</span><b>${m ? "已靜音" : "音效開"}</b>`;
-        if ($("#btnToggleMute")) $("#btnToggleMute").textContent = m ? "🔇" : "🔊";
+        if ($("#btnToggleMute")) $("#btnToggleMute").textContent = m ? "🔇 靜音" : "🔊 音效";
       });
       bindClick("#mobBgm", () => {
         App.bgm?.toggle?.();
         const on = Boolean(App.bgm?.isOn?.());
         const el = $("#mobBgm");
         if (el) el.innerHTML = `<span>${on ? "🎵" : "🔕"}</span><b>${on ? "音樂開" : "音樂關"}</b>`;
-        if ($("#btnToggleBgm")) $("#btnToggleBgm").textContent = on ? "🎵" : "🔕";
+        if ($("#btnToggleBgm")) $("#btnToggleBgm").textContent = on ? "🎵 音樂" : "🔕 關樂";
       });
 
       document.querySelectorAll("[data-mob-rmode]").forEach((b) => {
         b.onclick = () => {
-          const m = b.dataset.mobRmode;
-          if (m === "2.5d" && App.getTiltY?.() >= 0.99) App.setTiltY?.(0.72);
-          else App.setRenderMode?.(m);
+          const m = b.dataset.mobRmode === "2d" ? "2d" : "3d";
+          App.setRenderMode?.(m);
           syncModeBtns();
           const curM = App.getRenderMode?.() || m;
-          const pct = Math.round((App.getTiltY?.() || 0.72) * 100);
           document.querySelectorAll("[data-mob-rmode]").forEach((x) => x.classList.toggle("active", x.dataset.mobRmode === curM));
-          if ($("#mobTiltSlider")) $("#mobTiltSlider").value = String(pct);
-          if ($("#mobTiltVal")) $("#mobTiltVal").textContent = pct >= 99 ? "2D" : `${pct}%`;
         };
       });
-      const mSlider = $("#mobTiltSlider");
-      if (mSlider) {
-        mSlider.oninput = (e) => {
-          const pct = Number(e.target.value);
-          App.setTiltY?.(pct / 100);
-          syncModeBtns();
-          const curM = App.getRenderMode?.() || "2.5d";
-          document.querySelectorAll("[data-mob-rmode]").forEach((x) => x.classList.toggle("active", x.dataset.mobRmode === curM));
-          if ($("#mobTiltVal")) $("#mobTiltVal").textContent = pct >= 99 ? "2D" : `${pct}%`;
-        };
-      }
     });
 
     // 王國名稱與旗幟顏色編輯

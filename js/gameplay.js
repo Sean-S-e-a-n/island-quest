@@ -558,6 +558,7 @@
         }
         if (type === "barracks") {
           actionsHtml += `<button type="button" class="emerald-btn" id="actBarracksQuizRecruit">⚔️ 答題徵兵 (+${stats.quizSoldiersPerCorrect}/題)</button>`;
+          actionsHtml += `<button type="button" class="secondary" id="actBarracksQuickRecruit">🪙 糧金徵兵</button>`;
         }
         if (type !== "capital") {
           actionsHtml += `<button type="button" class="danger" id="actDemolishTile">🗑️ 拆除</button>`;
@@ -579,6 +580,8 @@
       if (demBtn) demBtn.onclick = () => handleDemolishTile(q, r);
       const barRecBtn = $("#actBarracksQuizRecruit");
       if (barRecBtn) barRecBtn.onclick = () => App.openHomeQuizModal();
+      const barQuickBtn = $("#actBarracksQuickRecruit");
+      if (barQuickBtn) barQuickBtn.onclick = () => App.openRecruitQuickModal();
       return;
     }
 
@@ -2149,81 +2152,9 @@
     }
   };
 
-  /* -------------------- 世界王國清單 (openWorldListModal) -------------------- */
+  /* -------------------- 世界王國與排行榜合一 (openLeaderboardModal / openWorldListModal) -------------------- */
   App.openWorldListModal = function (keyword = "") {
-    const all = Object.values(App.worldKingdoms || {}).sort((a, b) => {
-      const tDiff = Number(b.trophies || 0) - Number(a.trophies || 0);
-      if (tDiff !== 0) return tDiff;
-      return Object.keys(b.tiles || {}).length - Object.keys(a.tiles || {}).length;
-    });
-
-    function renderRows(kw) {
-      const q = kw.trim().toLowerCase();
-      const list = all.filter((k) =>
-        !q ||
-        kName(k).toLowerCase().includes(q) ||
-        (k.class_name || "").toLowerCase().includes(q)
-      );
-      return list.map((k, idx) => {
-        const isMe = k.account_id === state.playerId;
-        const isAlly = App.isAlly(k.account_id);
-        const shieldMins = getShieldMinutesLeft(k);
-        const allyDefBonus = Math.max(0, Number(k.ally_defense_bonus || 0));
-        const size = Object.keys(k.tiles || {}).length;
-        return `<tr>
-          <td>#${idx + 1}</td>
-          <td>
-            <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(kColor(k))};margin-right:6px"></span>
-            <b>${esc(kName(k))}</b>
-            ${renderRankTierPill(k.account_id)}
-            ${isMe ? `<span class="pill ok">你</span>` : ""}
-            ${isAlly ? `<span class="pill ok">🤝 盟友</span>` : ""}
-            ${shieldMins > 0 ? `<span class="pill student">🛡️ ${shieldMins}分</span>` : ""}
-            ${!isMe && !isAlly && allyDefBonus > 0 ? `<span class="pill ok">🛡️ 聯防 +${allyDefBonus}兵</span>` : ""}
-          </td>
-          <td>${esc(k.class_name || "未分班")}</td>
-          <td>⬡ ${size} 格</td>
-          <td>🏆 ${Number(k.trophies || 0).toLocaleString()}</td>
-          <td>
-            <div class="actions-inline">
-              <button type="button" class="secondary sm-btn" data-visit-k="${esc(k.account_id)}">📍 前往查看</button>
-              ${!isMe && !isAlly && shieldMins <= 0 ? `<button type="button" class="danger sm-btn" data-siege-k="${esc(k.account_id)}">⚔️ 出兵入侵</button>` : ""}
-            </div>
-          </td>
-        </tr>`;
-      }).join("");
-    }
-
-    App.openModal("🌍 世界王國一覽", `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-        <input id="worldSearchInput" value="${esc(keyword)}" placeholder="搜尋王國名稱或班級…" style="padding:7px 11px;border:1px solid #cbd5e1;border-radius:8px;width:240px">
-        <span style="font-size:12px;color:#64748b">共 ${all.length} 座王國</span>
-      </div>
-      <div class="table-wrap" style="max-height:420px">
-        <table>
-          <thead><tr><th>#</th><th>王國</th><th>班級</th><th>領地</th><th>獎盃</th><th>操作</th></tr></thead>
-          <tbody id="worldListTbody">${renderRows(keyword) || `<tr><td colspan="6" style="text-align:center;padding:18px;color:#64748b">尚無王國資料</td></tr>`}</tbody>
-        </table>
-      </div>
-    `, true);
-
-    function bindWorldButtons() {
-      document.querySelectorAll("[data-visit-k]").forEach((btn) => {
-        btn.onclick = () => {
-          App.closeModal();
-          if (App.centerOnKingdom) App.centerOnKingdom(btn.dataset.visitK);
-        };
-      });
-      document.querySelectorAll("[data-siege-k]").forEach((btn) => {
-        btn.onclick = () => App.startSiege(btn.dataset.siegeK);
-      });
-    }
-    bindWorldButtons();
-
-    $("#worldSearchInput").oninput = (e) => {
-      $("#worldListTbody").innerHTML = renderRows(e.target.value) || `<tr><td colspan="6" style="text-align:center;padding:18px;color:#64748b">沒有符合的王國</td></tr>`;
-      bindWorldButtons();
-    };
+    return App.openLeaderboardModal("world", keyword);
   };
 
   /* -------------------- 戰報與一鍵復仇 (openBattleLogsModal) -------------------- */
@@ -2278,52 +2209,102 @@
     }
   };
 
-  /* -------------------- 排行榜（王國個人榜 / 班級爭霸榜 / 自訂公會榜） -------------------- */
-  App.openLeaderboardModal = async function (tab = "player") {
+  /* -------------------- 世界王國與排行榜（世界王國榜 / 班級爭霸榜 / 自訂公會榜） -------------------- */
+  App.openLeaderboardModal = async function (tab = "world", keyword = "") {
+    const activeTab = tab === "player" ? "world" : tab;
     App.openModal(
-      "🏆 六角王國排行榜",
+      "🏆 世界王國與排行榜",
       `<div class="tabs">
-         <button type="button" class="tab-btn ${tab === "player" ? "active" : ""}" id="lbPlayer">🏆 王國個人榜</button>
-         <button type="button" class="tab-btn ${tab === "class" ? "active" : ""}" id="lbClass">🏫 班級爭霸榜</button>
-         <button type="button" class="tab-btn ${tab === "guild" ? "active" : ""}" id="lbGuild">🛡️ 自訂公會榜</button>
+         <button type="button" class="tab-btn ${activeTab === "world" ? "active" : ""}" id="lbWorld">🌍 世界王國榜</button>
+         <button type="button" class="tab-btn ${activeTab === "class" ? "active" : ""}" id="lbClass">🏫 班級爭霸榜</button>
+         <button type="button" class="tab-btn ${activeTab === "guild" ? "active" : ""}" id="lbGuild">🛡️ 自訂公會榜</button>
        </div>
        <div id="lbBody"><p class="info-text">載入最新戰績…</p></div>`,
       true
     );
-    $("#lbPlayer").onclick = () => App.openLeaderboardModal("player");
+    $("#lbWorld").onclick = () => App.openLeaderboardModal("world");
     $("#lbClass").onclick = () => App.openLeaderboardModal("class");
     $("#lbGuild").onclick = () => App.openLeaderboardModal("guild");
 
     try { await App.refreshGuilds(); } catch {}
 
-    if (tab === "player") {
-      const list = Object.values(App.worldKingdoms || {})
-        .map((k) => ({
-          id: k.account_id,
-          name: kName(k),
-          className: k.class_name || "未分班",
-          color: kColor(k),
-          trophies: Number(k.trophies || 0),
-          tiles: Object.keys(k.tiles || {}).length,
-          streak: Number(k.streak || 0)
-        }))
-        .sort((a, b) => b.trophies - a.trophies || b.tiles - a.tiles)
-        .slice(0, 50);
+    if (activeTab === "world") {
+      const all = Object.values(App.worldKingdoms || {}).sort((a, b) => {
+        const tDiff = Number(b.trophies || 0) - Number(a.trophies || 0);
+        if (tDiff !== 0) return tDiff;
+        return Object.keys(b.tiles || {}).length - Object.keys(a.tiles || {}).length;
+      });
 
-      const rows = list.map((p, idx) => {
-        const isMe = p.id === state.playerId;
-        const allyTag = App.isAlly(p.id) ? ` <span class="pill ok">🤝 盟友</span>` : "";
-        return `<tr style="${isMe ? "background:#ecfdf5;font-weight:800" : ""}">
-          <td>#${idx + 1}</td>
-          <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(p.color)};margin-right:6px"></span>${esc(p.name)}${isMe ? "（你）" : ""} ${renderRankTierPill(p.id)}${allyTag}</td>
-          <td>${esc(p.className)}</td>
-          <td><b>🏆 ${p.trophies.toLocaleString()}</b></td>
-          <td>⬡ ${p.tiles} 格</td>
-          <td>🔥 ${p.streak}</td>
-        </tr>`;
-      }).join("");
-      $("#lbBody").innerHTML = `<div class="table-wrap"><table><thead><tr><th>排名</th><th>王國</th><th>班級</th><th>獎盃</th><th>領地</th><th>連勝</th></tr></thead><tbody>${rows || `<tr><td colspan="6" style="text-align:center;padding:16px">尚無資料</td></tr>`}</tbody></table></div>`;
-    } else if (tab === "class") {
+      const renderRows = (kw) => {
+        const q = String(kw || "").trim().toLowerCase();
+        const list = all.filter((k) =>
+          !q ||
+          kName(k).toLowerCase().includes(q) ||
+          (k.class_name || "").toLowerCase().includes(q)
+        );
+        return list.map((k, idx) => {
+          const isMe = k.account_id === state.playerId;
+          const isAlly = App.isAlly(k.account_id);
+          const shieldMins = getShieldMinutesLeft(k);
+          const allyDefBonus = Math.max(0, Number(k.ally_defense_bonus || 0));
+          const size = Object.keys(k.tiles || {}).length;
+          return `<tr style="${isMe ? "background:#ecfdf5;font-weight:800" : ""}">
+            <td>#${idx + 1}</td>
+            <td>
+              <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(kColor(k))};margin-right:6px"></span>
+              <b>${esc(kName(k))}</b>${isMe ? "（你）" : ""}
+              ${renderRankTierPill(k.account_id)}
+              ${isAlly ? `<span class="pill ok">🤝 盟友</span>` : ""}
+              ${shieldMins > 0 ? `<span class="pill student">🛡️ ${shieldMins}分</span>` : ""}
+              ${!isMe && !isAlly && allyDefBonus > 0 ? `<span class="pill ok">🛡️ 聯防 +${allyDefBonus}兵</span>` : ""}
+            </td>
+            <td>${esc(k.class_name || "未分班")}</td>
+            <td><b>🏆 ${Number(k.trophies || 0).toLocaleString()}</b></td>
+            <td>⬡ ${size} 格</td>
+            <td>
+              <div class="actions-inline">
+                <button type="button" class="secondary sm-btn" data-visit-k="${esc(k.account_id)}">📍 查看</button>
+                ${!isMe && !isAlly && shieldMins <= 0 ? `<button type="button" class="danger sm-btn" data-siege-k="${esc(k.account_id)}">⚔️ 攻打</button>` : ""}
+              </div>
+            </td>
+          </tr>`;
+        }).join("");
+      };
+
+      $("#lbBody").innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+          <input id="worldSearchInput" value="${esc(keyword)}" placeholder="搜尋王國名稱或班級…" style="padding:7px 11px;border:1px solid #cbd5e1;border-radius:10px;width:230px">
+          <span style="font-size:12px;color:#64748b">共 ${all.length} 座王國 · 點「📍 查看」可飛去挑單格偷襲</span>
+        </div>
+        <div class="table-wrap" style="max-height:400px">
+          <table>
+            <thead><tr><th>排名</th><th>王國</th><th>班級</th><th>獎盃</th><th>領地</th><th>操作</th></tr></thead>
+            <tbody id="worldListTbody">${renderRows(keyword) || `<tr><td colspan="6" style="text-align:center;padding:18px;color:#64748b">尚無王國資料</td></tr>`}</tbody>
+          </table>
+        </div>
+      `;
+
+      const bindWorldButtons = () => {
+        document.querySelectorAll("[data-visit-k]").forEach((btn) => {
+          btn.onclick = () => {
+            App.closeModal();
+            if (App.centerOnKingdom) App.centerOnKingdom(btn.dataset.visitK);
+          };
+        });
+        document.querySelectorAll("[data-siege-k]").forEach((btn) => {
+          btn.onclick = () => App.startSiege(btn.dataset.siegeK);
+        });
+      };
+      bindWorldButtons();
+
+      const searchEl = $("#worldSearchInput");
+      if (searchEl) {
+        searchEl.oninput = (e) => {
+          $("#worldListTbody").innerHTML = renderRows(e.target.value) || `<tr><td colspan="6" style="text-align:center;padding:18px;color:#64748b">沒有符合的王國</td></tr>`;
+          bindWorldButtons();
+        };
+      }
+    } else if (activeTab === "class") {
       const list = (state.guilds?.class_leaderboard || []).slice().sort((a, b) =>
         Number(b.trophies || 0) - Number(a.trophies || 0) || Number(b.territories || 0) - Number(a.territories || 0)
       );
@@ -2577,9 +2558,9 @@
     }
   };
 
-  /* -------------------- 新手互動遊戲介紹 (openOnboardingGuide / openGuideModal) -------------------- */
+  /* -------------------- 新手實戰操作說明 (openOnboardingGuide / openGuideModal) -------------------- */
   function onboardingStorageKey() {
-    return `hex_realm_seen_guide_v1_${state.playerId || "guest"}`;
+    return `hex_realm_seen_guide_v2_${state.playerId || "guest"}`;
   }
 
   App.maybeShowOnboarding = function (delayMs = 480) {
@@ -2598,43 +2579,53 @@
   App.openOnboardingGuide = function (isFirstTime = false) {
     const steps = [
       {
-        badge: "STEP 1 / 4",
-        hero: "👑",
-        title: "歡迎來到《六角王國》",
-        items: [
-          ["🗺️", "專屬王國起點", "你在 19,441 格共享大地圖上擁有自己的 7 格起始王國，自由向外擴張版圖。"],
-          ["📐", "2D / 2.5D 自由視角", "拖曳移動、滾輪縮放，右上角可切換 2D 平面或左右拖曳調整 2.5D 傾斜透視。"],
-          ["📊", "五大核心資源", "👥 人口上限、🌾 糧食、🪙 金幣、⚔️ 士兵、🏆 國家獎盃皆於頂部即時顯示。"]
+        badge: "第 1 步 / 共 5 步",
+        hero: "🧭",
+        title: "先學會滑動地圖與看懂畫面",
+        actions: [
+          ["移動與縮放地圖", "電腦按住「左鍵拖曳」移動、「滾輪」縮放；手機用「單指滑動」移動、「雙指捏合」放大縮小。"],
+          ["3D 旋轉與抬頭看星空", "在 3D 模式下，按住「滑鼠右鍵拖曳」可 360° 旋轉並上下調整仰角（晚上低頭拉到底就能抬頭看滿天星空！）。"],
+          ["右上角 3 顆必用按鈕", "點 👑 立刻飛回自己首都；點 🌗 切換 20 分鐘日夜循環／固定日光／夕陽／星夜；點 ⚙️ 可切換 3D／2D 省電模式與開關聲音。"]
         ]
       },
       {
-        badge: "STEP 2 / 4",
-        hero: "🌱",
-        title: "擴張領土 × 蓋堡壘 × 答題加速",
-        items: [
-          ["📚", "答題審批開工", "點相鄰無主地擴張（答對 1 題）、建造設施（1 題）、升級 Lv.2/Lv.3（2～3 題），答錯不扣資源。"],
-          ["🧱", "6 大設施與連續城牆", "民宅加人口、農田產糧、金礦產金、兵營增徵兵、城牆擋路（相鄰自動連成一體！）、箭塔防禦射擊。"],
-          ["⚡", "答題省 1 分鐘", "開工後進入施工倒數（越高級等越久）；不想等就點「⚡ 答題加速完工」，每答對 1 題立刻縮短 1 分鐘！"]
+        badge: "第 2 步 / 共 5 步",
+        hero: "🏗️",
+        title: "開局怎麼賺資源、佔空地、蓋建築？",
+        actions: [
+          ["第一步：點上方「📚 答題」", "隨時都能答題，每答對 1 題立刻拿到糧食、金幣與士兵（答錯完全不扣資源，放心作答）。"],
+          ["第二步：擴張新領地", "點自己領土旁邊「有白色虛線框」的無主空地 → 按下方彈出卡的「擴張」，答對 3 題並付費就能把那格納入王國。"],
+          ["第三步：蓋建築並一路升到 Lv.5", "點自家空地就能蓋建築（🌾農田優先蓋黃色麥田、⛏️金礦優先蓋金色礦脈、🏠民宅加人口上限）。所有建築皆可升到 Lv.5、每級產出暴漲！升級答題可分次累積，施工中按「⚡ 答題加速」每題省 1 分鐘。"]
         ]
       },
       {
-        badge: "STEP 3 / 4",
-        hero: "⚔️",
-        title: "兵營出征 × 破盾滅國搶地",
-        items: [
-          ["🚶", "自家兵營真實行軍", "點「🌍 世界」或敵國出兵，小兵會從自家兵營實際走過去！有圍牆必先拆牆、經過箭塔會被射擊、遇敵守軍會當場交鋒。"],
-          ["🛡️", "30% 知識護盾破盾", "敵方建築剩 30% 血量會開護盾，點「⚡ 答題衝鋒」答對立刻破盾重擊並空降增援！"],
-          ["🚩", "真實拆家與滅國搶地", "打爆建築不會自動修復還會搶走最多 2 格；攻陷敵國首都直接滅國，並兼併對方半數核心領土！"]
+        badge: "第 3 步 / 共 5 步",
+        hero: "🛡️",
+        title: "怎麼守住領土？（重點：兵營藍圈！）",
+        actions: [
+          ["點兵營查看「藍色駐防覆蓋範圍」", "蓋了 ⚔️ 兵營後點它，地上會亮起藍色圓圈（Lv.1 覆蓋 2 格 → Lv.5 覆蓋 5 格）。只有在藍圈內的土地被敵人攻擊時，你的守軍才會衝出來打架！"],
+          ["重要設施請蓋在藍圈與城牆內", "沒有被兵營藍圈罩到的偏遠土地，敵人打過去時不會出守軍，容易被偷襲；蓋 🧱 城牆可擋路、蓋 🏰 箭塔會自動射擊 2 格內的敵軍。"],
+          ["被動防守不怕被車輪戰", "每次被動防守結束後，你的守軍士兵會「100% 完整恢復戰前數量」，並自動啟動 10 分鐘護盾（只有主動去打別人才會損兵）。"]
         ]
       },
       {
-        badge: "STEP 4 / 4",
+        badge: "第 4 步 / 共 5 步",
+        hero: "🎯",
+        title: "怎麼出兵搶別人的地？（指哪打哪）",
+        actions: [
+          ["找目標飛過去挑格子", "打開左上角「☰ → 🏆 世界與排行」，對非盟友國家點「📍 查看」飛過去，再直接點地圖上你想搶的那一格土地。"],
+          ["看提示判斷要不要打", "下方卡片會直接標示「✅ 無兵營覆蓋（不會出守軍）」或「⚔️ 兵營駐防範圍內（會出兵）」。按「⚔️ 指定攻打此地」，士兵只會直攻你點的那格，絕不會自己亂跑去打旁邊箭塔！"],
+          ["答題破盾＆立刻「收兵奪地」", "若敵方建築剩 30% 血開護盾，按上方「⚡ 答題破盾」即可擊破。只要打下目標格，上方按鈕就會變綠色「🚩 收兵奪地」，點下去立刻把那塊地劃進你的王國版圖（單場最多搶 3 格）！"]
+        ]
+      },
+      {
+        badge: "第 5 步 / 共 5 步",
         hero: "🤝",
-        title: "雙軌公會 × 聯軍聯防 × 班級作業",
-        items: [
-          ["🏫", "雙軌公會外交", "系統綁定「班級公會」參與全班爭霸；最多可再加入 3 個「自訂公會」（同公會為盟友 🤝 禁打）。"],
-          ["🛡️", "全員同意聯軍＆聯防", "公會全員同意可簽「共同防守條約（遭襲盟友自動派兵協防）」或發起「⚔️ 聯軍總攻」！"],
-          ["📝", "完成班級作業領大獎", "點頂部「📝 作業」寫老師指派的題目，達標立刻領取豐厚糧食、金幣與士兵獎勵！"]
+        title: "加公會、寫作業、換 3D 城堡皮膚",
+        actions: [
+          ["加公會找盟友（最多 3 個）", "點「☰ → 🤝 公會」輸入同學的 6 碼邀請碼加入。同自訂公會為盟友禁止互打，還能一起發起「⚔️ 聯軍總攻」合兵、簽「🛡️ 聯防條約」派兵互救、在公會留言板揪團！"],
+          ["寫作業＆每日任務領大獎", "點「☰ → 📝 作業」完成老師指派題目，或點「🏅 每日任務」領每日獎勵，是前期衝資源最快的方法。"],
+          ["去商城換專屬 3D 城堡外觀", "金幣存夠後打開「☰ → 🛍️ 商城」，就能替首都換上會發光旋轉的宇宙能量塔皮膚，全服同學在地圖上都看得到！"]
         ]
       }
     ];
@@ -2657,16 +2648,16 @@
       const dotsHtml = steps.map((_, i) =>
         `<button type="button" class="ob-dot ${i === cur ? "active" : ""}" data-ob-step="${i}" aria-label="第 ${i + 1} 步"></button>`
       ).join("");
-      const itemsHtml = s.items.map(([ico, head, desc]) => `
-        <li class="ob-item">
-          <span class="ob-ico">${ico}</span>
+      const itemsHtml = s.actions.map(([head, desc], idx) => `
+        <div class="ob-step-box">
+          <span class="ob-step-num">${idx + 1}</span>
           <div><b>${esc(head)}</b><p>${esc(desc)}</p></div>
-        </li>
+        </div>
       `).join("");
 
       const isLast = cur === steps.length - 1;
       App.openModal(
-        isFirstTime ? "📖 新手領主入門指南" : "📖 六角王國玩法教學",
+        isFirstTime ? "📖 新手操作教學（1 分鐘上手）" : "📖 六角王國實戰操作說明",
         `
           <div class="ob-wrap">
             <div class="ob-hero-row">
@@ -2676,13 +2667,13 @@
                 <h3 class="ob-title">${esc(s.title)}</h3>
               </div>
             </div>
-            <ul class="ob-list">${itemsHtml}</ul>
+            <div>${itemsHtml}</div>
             <div class="ob-footer">
               <button type="button" class="secondary sm-btn" id="obPrev" ${cur === 0 ? "disabled" : ""}>← 上一步</button>
               <div class="ob-dots">${dotsHtml}</div>
-              <button type="button" class="primary sm-btn" id="obNext">${isLast ? (isFirstTime ? "🚀 開始建國！" : "✅ 完成複習") : "下一步 →"}</button>
+              <button type="button" class="primary sm-btn" id="obNext">${isLast ? (isFirstTime ? "🚀 懂了，開始玩！" : "✅ 看完了") : "下一步 →"}</button>
             </div>
-            <div class="ob-tip">隨時可點擊頂部「<b>📖 教學</b>」重新複習本指南</div>
+            <div class="ob-tip">忘記怎麼操作？隨時點左上角「<b>☰ → 📖 玩法說明</b>」重看</div>
           </div>
         `
       );
