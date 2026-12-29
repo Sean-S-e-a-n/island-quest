@@ -12,9 +12,9 @@ window.HexRealm = window.HexRealm || {};
   const HEX_R = 1.0;
   const HEX_HEIGHT = 0.45;
   const GROUND_Y = HEX_HEIGHT * 0.5; // +0.225
-  const WINDOW_RADIUS = 14;
-  const REBUILD_SHIFT_THRESHOLD = 5;
-  const MAX_DPR = 1.25;
+  const WINDOW_RADIUS = 24;
+  const REBUILD_SHIFT_THRESHOLD = 6;
+  const MAX_DPR = 2;
 
   const RENDER_MODE_KEY = "hex_realm_render_mode";
   const RENDER_MODE_PREF_KEY = "hex_realm_render_mode_pref";
@@ -584,11 +584,10 @@ window.HexRealm = window.HexRealm || {};
   }
 
   function enableShadows(obj) {
-    // 關閉即時重繪陰影以大幅降低 GPU 三角形繪製負擔，維持 60fps 絲滑體驗
     obj.traverse((child) => {
       if (child.isMesh) {
-        child.castShadow = false;
-        child.receiveShadow = false;
+        child.castShadow = true;
+        child.receiveShadow = true;
       }
     });
     return obj;
@@ -628,16 +627,22 @@ window.HexRealm = window.HexRealm || {};
     // 底部厚實石基
     const wallFoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, len), sharedMats.stoneDark);
     wallFoot.position.y = 0.06;
+    wallFoot.castShadow = true;
+    wallFoot.receiveShadow = true;
     g.add(wallFoot);
 
     // 主城牆暖白石身
     const wallBody = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.50, len), sharedMats.stoneLight);
     wallBody.position.y = 0.31;
+    wallBody.castShadow = true;
+    wallBody.receiveShadow = true;
     g.add(wallBody);
 
     // 頂部走道石板＋木棧道
     const walk = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.07, len), sharedMats.stoneMid);
     walk.position.y = 0.56;
+    walk.castShadow = true;
+    walk.receiveShadow = true;
     g.add(walk);
     const plank = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.025, len * 0.96), sharedMats.woodLight);
     plank.position.y = 0.60;
@@ -880,13 +885,16 @@ window.HexRealm = window.HexRealm || {};
 
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: false,
+        antialias: true,
         powerPreference: "high-performance",
         alpha: false,
         preserveDrawingBuffer: false
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
-      renderer.shadowMap.enabled = false;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
       renderer.outputEncoding = THREE.sRGBEncoding || renderer.outputEncoding;
       if (THREE.ACESFilmicToneMapping !== undefined) {
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -928,7 +936,16 @@ window.HexRealm = window.HexRealm || {};
 
     dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
     dirLight.position.set(18, 26, 14);
-    dirLight.castShadow = false;
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 5;
+    dirLight.shadow.camera.far = 105;
+    dirLight.shadow.camera.left = -28;
+    dirLight.shadow.camera.right = 28;
+    dirLight.shadow.camera.top = 28;
+    dirLight.shadow.camera.bottom = -28;
+    dirLight.shadow.bias = -0.0008;
     scene.add(dirLight);
     scene.add(dirLight.target);
 
@@ -2358,8 +2375,8 @@ window.HexRealm = window.HexRealm || {};
       }
     }
 
-    const MAX_TOTAL_CITIZENS = 16;
-    // 優先生成自己王國的活潑人民（輕量化至 12 位，兼顧生動與滿幀流暢）
+    const MAX_TOTAL_CITIZENS = 78;
+    // 優先生成自己王國的活潑人民（依人口與領土大小，12~44 位）
     const orderedIds = Array.from(kingdomTiles.keys()).sort((a, b) => (a === myId ? -1 : b === myId ? 1 : 0));
 
     let seedCounter = 1;
@@ -2373,7 +2390,10 @@ window.HexRealm = window.HexRealm || {};
       const k = kingdoms[ownerId];
       const bannerColor = (k && k.banner_color) || "#2563eb";
       const isMine = ownerId === myId;
-      const targetCount = isMine ? Math.min(12, Math.max(5, tileArr.length)) : 2;
+      const pop = Number((k && k.population) || (App.getDisplayResources && k ? App.getDisplayResources(k).pop : 12) || 12);
+      const targetCount = isMine
+        ? Math.min(44, Math.max(12, Math.round(tileArr.length * 1.9 + pop * 0.25)))
+        : Math.min(10, Math.max(3, Math.round(tileArr.length * 0.7)));
 
       const count = Math.min(targetCount, MAX_TOTAL_CITIZENS - citizensList.length);
       for (let i = 0; i < count; i++) {
@@ -3580,12 +3600,9 @@ window.HexRealm = window.HexRealm || {};
       updateSiege3D(now);
       updateEffects3D(now);
 
-      // 6. 執行 WebGL 渲染與 2D 銳利疊層繪製（拖曳中每 2 幀繪製一次疊層，把幀率穩鎖 60fps）
+      // 6. 執行 WebGL 渲染與每幀同步 2D 銳利疊層繪製
       renderer.render(scene, camera);
-      overlayFrameSkip = (overlayFrameSkip + 1) & 1;
-      if (!isUserInteracting || overlayFrameSkip === 0) {
-        renderOverlay2D(now);
-      }
+      renderOverlay2D(now);
 
       rafId = requestAnimationFrame(tick);
     };
