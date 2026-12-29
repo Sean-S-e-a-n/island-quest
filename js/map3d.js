@@ -12,8 +12,8 @@ window.HexRealm = window.HexRealm || {};
   const HEX_R = 1.0;
   const HEX_HEIGHT = 0.45;
   const GROUND_Y = HEX_HEIGHT * 0.5; // +0.225
-  const WINDOW_RADIUS = 22;
-  const REBUILD_SHIFT_THRESHOLD = 3;
+  const WINDOW_RADIUS = 17;
+  const REBUILD_SHIFT_THRESHOLD = 6;
 
   const RENDER_MODE_KEY = "hex_realm_render_mode";
   const RENDER_MODE_PREF_KEY = "hex_realm_render_mode_pref";
@@ -173,6 +173,9 @@ window.HexRealm = window.HexRealm || {};
   let nightMoon = null;
   let windowGlowMat = null;
   let dirLightOffset = { x: 18, y: 26, z: 14 };
+  let skinPointLights = [];
+  let isUserInteracting = false;
+  let lastShadowUpdateMs = 0;
   let raycaster = null;
   let groundPlane = null;
 
@@ -272,7 +275,6 @@ window.HexRealm = window.HexRealm || {};
       const saved = localStorage.getItem(RENDER_MODE_KEY);
       const pref = localStorage.getItem(RENDER_MODE_PREF_KEY);
       if (saved === "2d" || pref === "2d") return "2d";
-      if (pref === "2.5d") return "2.5d";
       return "3d";
     } catch (_) {
       return "3d";
@@ -280,7 +282,7 @@ window.HexRealm = window.HexRealm || {};
   }
 
   let activeMode = resolveInitialMode();
-  let lastNon2DMode = activeMode === "2.5d" ? "2.5d" : "3d";
+  let lastNon2DMode = "3d";
 
   // 每次進入網站預設皆啟用 20 分鐘日夜循環；使用者可隨時點擊按鈕固定為日光／夕陽／星夜
   let currentTimeOfDay = "cycle";
@@ -832,11 +834,13 @@ window.HexRealm = window.HexRealm || {};
         antialias: true,
         powerPreference: "high-performance",
         alpha: false,
-        preserveDrawingBuffer: true
+        preserveDrawingBuffer: false
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
       renderer.outputEncoding = THREE.sRGBEncoding || renderer.outputEncoding;
       if (THREE.ACESFilmicToneMapping !== undefined) {
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -846,7 +850,7 @@ window.HexRealm = window.HexRealm || {};
         "position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;";
       hostEl.appendChild(renderer.domElement);
     } catch (err) {
-      console.warn("[map3d] WebGL initialization failed, falling back to 2.5D:", err);
+      console.warn("[map3d] WebGL initialization failed, falling back to 2D:", err);
       webglSupported = false;
       if (hostEl) hostEl.style.display = "none";
       return false;
@@ -879,17 +883,26 @@ window.HexRealm = window.HexRealm || {};
     dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
     dirLight.position.set(18, 26, 14);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 1024;
-    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.mapSize.width = 512;
+    dirLight.shadow.mapSize.height = 512;
     dirLight.shadow.camera.near = 5;
-    dirLight.shadow.camera.far = 95;
-    dirLight.shadow.camera.left = -24;
-    dirLight.shadow.camera.right = 24;
-    dirLight.shadow.camera.top = 24;
-    dirLight.shadow.camera.bottom = -24;
-    dirLight.shadow.bias = -0.0008;
+    dirLight.shadow.camera.far = 88;
+    dirLight.shadow.camera.left = -22;
+    dirLight.shadow.camera.right = 22;
+    dirLight.shadow.camera.top = 22;
+    dirLight.shadow.camera.bottom = -22;
+    dirLight.shadow.bias = -0.0012;
     scene.add(dirLight);
     scene.add(dirLight.target);
+
+    // 固定點光源池（常駐於場景，永不動態增刪 PointLight，徹底杜絕 GPU Shader 重編譯卡頓！）
+    skinPointLights = [];
+    for (let i = 0; i < 2; i++) {
+      const pl = new THREE.PointLight(0x7e22ce, 0, 12, 1.4);
+      pl.position.set(0, -50, 0);
+      scene.add(pl);
+      skinPointLights.push(pl);
+    }
 
     // 蔚藍日光大海平面
     const oceanGeo = new THREE.PlaneGeometry(460, 460);
@@ -1837,13 +1850,15 @@ window.HexRealm = window.HexRealm || {};
       if (!bj.isBroken) {
         if (isHacker) {
           const hrig = {
+            x: bj.x,
+            y: bj.y,
+            z: bj.z,
             core: null,
             ring1: null,
             ring2: null,
             swarm: null,
             up1: null,
             up2: null,
-            coreLight: null,
             coreAura: null,
             matrixCurtain: null,
             matrixTex: null,
@@ -1861,9 +1876,9 @@ window.HexRealm = window.HexRealm || {};
             else if (child.name === "HackerUploadRing2") hrig.up2 = child;
           });
 
-          // 1. 全息核心螢光綠微光罩 + 綠光點光源
+          // 1. 全息核心螢光綠微光罩（點光源改由固定場景光池驅動，零 Shader 重編譯）
           const coreAura = new THREE.Mesh(
-            new THREE.SphereGeometry(0.46, 14, 10),
+            new THREE.SphereGeometry(0.46, 12, 8),
             new THREE.MeshBasicMaterial({
               color: 0x10b981,
               transparent: true,
@@ -1875,11 +1890,6 @@ window.HexRealm = window.HexRealm || {};
           coreAura.position.set(0, 2.12, 0);
           inst.add(coreAura);
           hrig.coreAura = coreAura;
-
-          const coreLight = new THREE.PointLight(0x22c55e, 1.4, 11.5, 1.4);
-          coreLight.position.set(0, 2.12, 0);
-          inst.add(coreLight);
-          hrig.coreLight = coreLight;
 
           // 2. 環繞主堡流動的《駭客任務》綠色代碼雨全息光幕圓柱
           const matTex = hackerMatrixTex.clone();
@@ -1957,6 +1967,9 @@ window.HexRealm = window.HexRealm || {};
           animatedHacker.push(hrig);
         } else if (isCosmic) {
           const rig = {
+            x: bj.x,
+            y: bj.y,
+            z: bj.z,
             awakened: isAwakened,
             orb: null,
             ring1: null,
@@ -1964,7 +1977,6 @@ window.HexRealm = window.HexRealm || {};
             orbitals: null,
             pulse1: null,
             pulse2: null,
-            orbLight: null,
             auraInner: null,
             auraOuter: null,
             feedBeam: null,
@@ -1982,9 +1994,9 @@ window.HexRealm = window.HexRealm || {};
             else if (child.name === "CosmicPulseRing1") rig.pulse1 = child;
             else if (child.name === "CosmicPulseRing2") rig.pulse2 = child;
           });
-          // 上方懸浮紫黑能量球光暈與點光源
+          // 上方懸浮紫黑能量球光暈（點光源改由固定場景光池驅動，徹底免重編譯 Shader）
           const auraInner = new THREE.Mesh(
-            new THREE.SphereGeometry(isAwakened ? 0.50 : 0.45, 16, 12),
+            new THREE.SphereGeometry(isAwakened ? 0.50 : 0.45, 12, 10),
             new THREE.MeshBasicMaterial({
               color: 0x2e0659,
               transparent: true,
@@ -1998,7 +2010,7 @@ window.HexRealm = window.HexRealm || {};
           rig.auraInner = auraInner;
 
           const auraOuter = new THREE.Mesh(
-            new THREE.SphereGeometry(isAwakened ? 0.76 : 0.64, 16, 12),
+            new THREE.SphereGeometry(isAwakened ? 0.76 : 0.64, 12, 10),
             new THREE.MeshBasicMaterial({
               color: 0x7e22ce,
               transparent: true,
@@ -2010,17 +2022,6 @@ window.HexRealm = window.HexRealm || {};
           auraOuter.position.set(0, 2.08, 0);
           inst.add(auraOuter);
           rig.auraOuter = auraOuter;
-
-          // 覺醒時點光源半徑大幅擴展至 14.5（覆蓋周圍 5 格漸層照亮！）
-          const orbLight = new THREE.PointLight(
-            isAwakened ? 0x9333ea : 0x7e22ce,
-            0,
-            isAwakened ? 14.5 : 8.5,
-            isAwakened ? 1.25 : 1.6
-          );
-          orbLight.position.set(0, 2.08, 0);
-          inst.add(orbLight);
-          rig.orbLight = orbLight;
 
           if (isAwakened) {
             // 1. 下方能量塔轟擊能量球的超載光柱
@@ -2135,6 +2136,9 @@ window.HexRealm = window.HexRealm || {};
 
     builtCenterQ = cq;
     builtCenterR = cr;
+    if (renderer && renderer.shadowMap) {
+      renderer.shadowMap.needsUpdate = true;
+    }
   }
 
   /* -------------------- 領土上自由漫步的迷你 3D 人民系統 -------------------- */
@@ -3200,8 +3204,8 @@ window.HexRealm = window.HexRealm || {};
         cam.lastSyncedZoom = App.view.zoom;
       }
 
-      // 2. 平滑相機插值
-      const lerpFactor = 0.16;
+      // 2. 平滑相機插值（拖曳期間拉高跟手係數至 0.45，零拖泥帶水！）
+      const lerpFactor = isUserInteracting ? 0.45 : 0.22;
       cam.x += (cam.tx - cam.x) * lerpFactor;
       cam.z += (cam.tz - cam.z) * lerpFactor;
       cam.yaw += (cam.tyaw - cam.yaw) * lerpFactor;
@@ -3258,10 +3262,13 @@ window.HexRealm = window.HexRealm || {};
         nightMoon.position.set(cam.x - 36, 22, cam.z - 42);
       }
 
-      // 3. 檢查動態地形視窗是否需要重建
+      // 3. 檢查動態地形視窗是否需要重建（拖曳中暫緩非必要重建，徹底杜絕一拖就卡！）
       const centerHex = pixelToHex3D(cam.x, cam.z);
-      const shifted = App.hexDistance(centerHex.q, centerHex.r, builtCenterQ, builtCenterR) >= REBUILD_SHIFT_THRESHOLD;
-      if (shifted || worldCheckNeeded) {
+      const shiftDist = App.hexDistance(centerHex.q, centerHex.r, builtCenterQ, builtCenterR);
+      const shifted = isUserInteracting
+        ? shiftDist >= 11
+        : shiftDist >= REBUILD_SHIFT_THRESHOLD;
+      if (shifted || (!isUserInteracting && worldCheckNeeded)) {
         worldCheckNeeded = false;
         const sig = computeWorldSignature(centerHex.q, centerHex.r);
         if (shifted || sig !== lastWorldSig) {
@@ -3459,7 +3466,68 @@ window.HexRealm = window.HexRealm || {};
         }
       }
 
-      // 5. 迷你人民漫步、高亮環、攻城部隊與 3D 特效更新
+      // 4e. 以固定場景點光源池照亮離鏡頭最近的 2 座特效城堡（0 次 Shader 重編譯！）
+      if (skinPointLights.length > 0) {
+        const lightCands = [];
+        const secNow = now * 0.001;
+        for (let i = 0; i < animatedCosmic.length; i++) {
+          const r = animatedCosmic[i];
+          const t = secNow + r.seed;
+          const nightGlow = r.awakened ? Math.max(0.45, currentNightFactor) : currentNightFactor;
+          const breath = 0.86 + 0.14 * Math.sin(t * 3.2);
+          const intensity = r.awakened ? (2.4 + currentNightFactor * 3.8) * breath : nightGlow * 3.0 * breath;
+          if (intensity > 0.04) {
+            const d2 = (r.x - cam.x) * (r.x - cam.x) + (r.z - cam.z) * (r.z - cam.z);
+            lightCands.push({
+              d2,
+              x: r.x,
+              y: r.y + 2.08 + Math.sin(t * 2.2) * 0.075,
+              z: r.z,
+              color: r.awakened ? 0x9333ea : 0x7e22ce,
+              intensity,
+              distance: r.awakened ? 14.5 : 8.5,
+              decay: r.awakened ? 1.25 : 1.6
+            });
+          }
+        }
+        for (let i = 0; i < animatedHacker.length; i++) {
+          const h = animatedHacker[i];
+          const t = secNow + h.seed;
+          const breath = 0.85 + 0.15 * Math.sin(t * 4.2);
+          const intensity = (1.2 + currentNightFactor * 3.2) * breath;
+          const d2 = (h.x - cam.x) * (h.x - cam.x) + (h.z - cam.z) * (h.z - cam.z);
+          lightCands.push({
+            d2,
+            x: h.x,
+            y: h.y + 2.12 + Math.sin(t * 2.4) * 0.075,
+            z: h.z,
+            color: 0x22c55e,
+            intensity,
+            distance: 11.5,
+            decay: 1.4
+          });
+        }
+        lightCands.sort((a, b) => a.d2 - b.d2);
+        for (let i = 0; i < skinPointLights.length; i++) {
+          const pl = skinPointLights[i];
+          const c = lightCands[i];
+          if (c) {
+            pl.position.set(c.x, c.y, c.z);
+            pl.color.setHex(c.color);
+            pl.intensity = c.intensity;
+            pl.distance = c.distance;
+            pl.decay = c.decay;
+          } else {
+            pl.intensity = 0;
+          }
+        }
+      }
+
+      // 5. 迷你人民漫步、高亮環、攻城部隊與 3D 特效更新（靜止時每 180ms 更新一次陰影即可）
+      if (!isUserInteracting && renderer && renderer.shadowMap && now - lastShadowUpdateMs > 180) {
+        renderer.shadowMap.needsUpdate = true;
+        lastShadowUpdateMs = now;
+      }
       updateCitizens3D(now);
       updateSelectionHighlights();
       updateSiege3D(now);
@@ -3572,7 +3640,7 @@ window.HexRealm = window.HexRealm || {};
   }
 
   function panByScreenDelta(dx, dy) {
-    const scale = cam.dist * 0.00145;
+    const scale = cam.dist * 0.00185;
     const cosY = Math.cos(cam.yaw);
     const sinY = Math.sin(cam.yaw);
     // 右方向 = (cosY, -sinY), 前方向 = (-sinY, -cosY)
@@ -3596,6 +3664,8 @@ window.HexRealm = window.HexRealm || {};
     let lastY = 0;
     let downX = 0;
     let downY = 0;
+    let lastHoverRayMs = 0;
+    let lastHoverKey = "";
 
     let pinchDist = 0;
     let pinchStartDist = DIST_DEFAULT;
@@ -3613,8 +3683,10 @@ window.HexRealm = window.HexRealm || {};
       lastY = e.clientY;
       if (e.button === 0) {
         panDragging = true;
+        isUserInteracting = true;
       } else if (e.button === 2) {
         rotDragging = true;
+        isUserInteracting = true;
       }
     });
 
@@ -3629,7 +3701,7 @@ window.HexRealm = window.HexRealm || {};
         if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) moved = true;
         panByScreenDelta(dx, dy);
         const tip = App.$("#tileTooltip");
-        if (tip) tip.style.display = "none";
+        if (tip && tip.style.display !== "none") tip.style.display = "none";
         return;
       }
 
@@ -3641,38 +3713,61 @@ window.HexRealm = window.HexRealm || {};
         cam.tyaw -= dx * 0.0075;
         cam.tpitch = Math.max(0.10, Math.min(1.33, cam.tpitch + dy * 0.0065));
         const tip = App.$("#tileTooltip");
-        if (tip) tip.style.display = "none";
+        if (tip && tip.style.display !== "none") tip.style.display = "none";
         return;
       }
 
       if (e.target !== renderer.domElement && e.target !== hostEl) return;
+      const nowMs = performance.now();
+      if (nowMs - lastHoverRayMs < 48) return;
+      lastHoverRayMs = nowMs;
       const hit = raycastGround(e.clientX, e.clientY);
       if (!hit) {
         App.state.hovered = null;
+        lastHoverKey = "";
         updateTooltip3D(e.clientX, e.clientY, null, null);
         return;
       }
       const { q, r } = pixelToHex3D(hit.x, hit.z);
       App.state.hovered = { q, r };
-      updateTooltip3D(e.clientX, e.clientY, q, r);
+      const hk = `${q}_${r}`;
+      if (hk !== lastHoverKey) {
+        lastHoverKey = hk;
+        updateTooltip3D(e.clientX, e.clientY, q, r);
+      } else {
+        const tip = App.$("#tileTooltip");
+        if (tip && tip.style.display === "block") {
+          tip.style.left = Math.max(8, Math.min(window.innerWidth - 180, e.clientX + 14)) + "px";
+          tip.style.top = Math.max(8, Math.min(window.innerHeight - 80, e.clientY + 14)) + "px";
+        }
+      }
     });
 
     window.addEventListener("mouseup", (e) => {
       if (activeMode !== "3d") return;
       if (panDragging && e.button === 0) {
         panDragging = false;
+        isUserInteracting = rotDragging;
         if (!moved && (e.target === renderer.domElement || e.target === hostEl)) {
           handleHexClick3D(e.clientX, e.clientY);
         }
       }
       if (rotDragging && e.button === 2) {
         rotDragging = false;
+        isUserInteracting = panDragging;
       }
+    });
+
+    window.addEventListener("blur", () => {
+      panDragging = false;
+      rotDragging = false;
+      isUserInteracting = false;
     });
 
     hostEl.addEventListener("mouseleave", () => {
       if (activeMode !== "3d") return;
       App.state.hovered = null;
+      lastHoverKey = "";
       const tip = App.$("#tileTooltip");
       if (tip) tip.style.display = "none";
     });
@@ -3687,6 +3782,7 @@ window.HexRealm = window.HexRealm || {};
     // 觸控支援（單指平移 / 雙指捏合流暢縮放，防止瀏覽器搶走手勢）
     hostEl.addEventListener("touchstart", (e) => {
       if (activeMode !== "3d") return;
+      isUserInteracting = true;
       if (e.touches.length === 1) {
         const t = e.touches[0];
         panDragging = true;
@@ -3747,6 +3843,7 @@ window.HexRealm = window.HexRealm || {};
         lastY = e.touches[0].clientY;
       } else if (e.touches.length === 0) {
         panDragging = false;
+        isUserInteracting = false;
         pinchDist = 0;
       }
     });
