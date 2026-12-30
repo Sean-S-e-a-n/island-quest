@@ -683,9 +683,12 @@
         tower: "射程 2格 · 4→85傷"
       };
 
+      const facIco = (t, cls) => (App.facilityIcon ? App.facilityIcon(t, cls) : getFacilityCfg(t).icon);
+      const resIco = (n, cls) => (App.icon ? App.icon(n, cls) : "");
+
       let bodyHtml = `
         <div class="sector-head">
-          <h3>${fCfg.icon} ${esc(fCfg.name)}${type !== "empty" ? ` <small>Lv.${lv}</small>` : ""} <small>(${q}, ${r})</small></h3>
+          <h3 class="ico-heading">${facIco(type, "ui-ico-hd")}<span>${esc(fCfg.name)}${type !== "empty" ? ` <small>Lv.${lv}</small>` : ""} <small>(${q}, ${r})</small></span></h3>
           <span class="pill ${remSec > 0 ? "warn" : "ok"}">${remSec > 0 ? "⏳ 施工中" : "我的領地"}</span>
         </div>
         <div class="sector-meta">
@@ -717,9 +720,9 @@
           const gCls = curRes.gold >= gNeed ? "cost-ok" : "cost-lack";
           return `
             <button type="button" class="facility-btn" data-build-type="${bType}">
-              <div class="fac-top"><span>${b.icon}</span><b>${esc(b.name)}</b></div>
+              <div class="fac-top">${facIco(bType, "ui-ico-fac")}<b>${esc(b.name)}</b></div>
               ${tag ? `<div class="fac-tag">${esc(tag)}</div>` : ""}
-              <div class="fac-cost"><span class="${fCls}">🌾${fNeed}</span> <span class="${gCls}">🪙${gNeed}</span> · ⏱️${buildMin}分</div>
+              <div class="fac-cost"><span class="${fCls}">${resIco("food", "ui-ico-xs")}${fNeed}</span> <span class="${gCls}">${resIco("gold", "ui-ico-xs")}${gNeed}</span> · ⏱️${buildMin}分</div>
             </button>
           `;
         }).join("");
@@ -732,8 +735,8 @@
           const upCost = App.getUpgradeCost(type, nextLv);
           const fLack = Math.max(0, upCost.food - curRes.food);
           const gLack = Math.max(0, upCost.gold - curRes.gold);
-          const fHtml = `<span class="${fLack === 0 ? "cost-ok" : "cost-lack"}">🌾 ${upCost.food.toLocaleString()}${fLack > 0 ? ` (缺${fLack.toLocaleString()})` : ""}</span>`;
-          const gHtml = `<span class="${gLack === 0 ? "cost-ok" : "cost-lack"}">🪙 ${upCost.gold.toLocaleString()}${gLack > 0 ? ` (缺${gLack.toLocaleString()})` : ""}</span>`;
+          const fHtml = `<span class="${fLack === 0 ? "cost-ok" : "cost-lack"}">${resIco("food", "ui-ico-xs")} ${upCost.food.toLocaleString()}${fLack > 0 ? ` (缺${fLack.toLocaleString()})` : ""}</span>`;
+          const gHtml = `<span class="${gLack === 0 ? "cost-ok" : "cost-lack"}">${resIco("gold", "ui-ico-xs")} ${upCost.gold.toLocaleString()}${gLack > 0 ? ` (缺${gLack.toLocaleString()})` : ""}</span>`;
           const durSec = App.getUpgradeDurationSec(type, nextLv);
           const durMin = Math.round(durSec / 60);
           const qEst = Math.max(1, Math.ceil(durSec / (CONFIG.QUIZ_SPEEDUP_SEC || 60)));
@@ -860,16 +863,18 @@
       actionHtml = `<button type="button" class="danger" id="actStartSiege">⚔️ 指定攻打此地 (${q},${r})</button>`;
     }
 
+    const enemyFacIco = App.facilityIcon ? App.facilityIcon(tile?.type || "empty", "ui-ico-hd") : fCfg.icon;
+    const enemyBadgeIco = App.facilityIcon ? App.facilityIcon(tile?.type || "empty", "ui-ico-xs") : fCfg.icon;
     $("#sectorCardBody").innerHTML = `
       <div class="sector-head">
-        <h3>${fCfg.icon} ${esc(enemyName)} <small>(${q}, ${r})</small></h3>
+        <h3 class="ico-heading">${enemyFacIco}<span>${esc(enemyName)} <small>(${q}, ${r})</small></span></h3>
         ${isAlly ? `<span class="pill ok">🤝 盟友</span>` : `<span class="pill warn">🚩 敵國</span>`}
       </div>
       <div class="sector-meta">
         <span class="pill student">${esc(enemyClass)}</span>
-        <span class="pill student">🏆 ${enemyTrophies}</span>
+        <span class="pill student">${App.icon ? App.icon("trophies", "ui-ico-xs") : "🏆"} ${enemyTrophies}</span>
         <span class="pill student">⬡ ${enemyTiles}</span>
-        ${tile?.type && tile.type !== "empty" ? `<span class="pill student">${fCfg.icon} ${esc(fCfg.name)} Lv.${tile.lv || 1}</span>` : `<span class="pill student">🌿 領地空地 (60 HP)</span>`}
+        ${tile?.type && tile.type !== "empty" ? `<span class="pill student">${enemyBadgeIco} ${esc(fCfg.name)} Lv.${tile.lv || 1}</span>` : `<span class="pill student">🌿 領地空地 (60 HP)</span>`}
         ${covTag}
         ${shieldMins > 0 ? `<span class="pill ok">🛡️ ${shieldMins}分</span>` : ""}
         ${!isAlly && allyDefBonus > 0 ? `<span class="pill ok">🛡️ 聯防 +${allyDefBonus}兵</span>` : ""}
@@ -3194,12 +3199,8 @@
 
         return `
           <div class="shop-hacker-card">
-            <div class="shop-hacker-stage" aria-hidden="true">
-              <div class="shop-hacker-rain">01011001<br>ROOT:HEX<br>10110100<br>0x7F_SYS<br>01101010</div>
-              <div class="shop-hacker-ring"></div>
-              <div class="shop-hacker-cube"></div>
-              <div class="shop-hacker-beam"></div>
-              <div class="shop-hacker-tower"></div>
+            <div class="shop-art-stage hacker-art" aria-hidden="true">
+              <img src="assets/skin_hacker.jpg?v=20261230c" alt="ROOT://矩陣駭客要塞" width="116" height="116" class="shop-art-img" loading="lazy" />
             </div>
             <div class="shop-card-body">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -3219,12 +3220,8 @@
 
       return `
         <div class="shop-cosmic-card">
-          <div class="shop-orb-stage" aria-hidden="true">
-            <div class="shop-orb-ring r1"></div>
-            <div class="shop-orb-ring r2"></div>
-            <div class="shop-orb-core"></div>
-            <div class="shop-orb-beam"></div>
-            <div class="shop-orb-tower"></div>
+          <div class="shop-art-stage cosmic-art" aria-hidden="true">
+            <img src="assets/skin_cosmic.jpg?v=20261230c" alt="虛空星核能量塔" width="116" height="116" class="shop-art-img" loading="lazy" />
           </div>
           <div class="shop-card-body">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">

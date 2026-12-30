@@ -11,19 +11,20 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261230a" />
+  <link rel="stylesheet" href="css/style.css?v=20261230c" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
-  <script defer src="js/config.js?v=20261230a"></script>
+  <script defer src="js/config.js?v=20261230c"></script>
+  <script defer src="js/icons.js?v=20261230c"></script>
   <script defer src="js/sound.js?v=20261230a"></script>
   <script defer src="js/map.js?v=20261230a"></script>
   <script defer src="js/map3d.js?v=20261230b"></script>
   <script defer src="js/auth.js?v=20261230a"></script>
   <script defer src="js/guilds.js?v=20261230a"></script>
-  <script defer src="js/gameplay.js?v=20261230a"></script>
+  <script defer src="js/gameplay.js?v=20261230c"></script>
   <script defer src="js/admin.js?v=20261230a"></script>
-  <script defer src="js/main.js?v=20261230a"></script>
+  <script defer src="js/main.js?v=20261230c"></script>
 </head>
 <body>
   <!-- Boot Splash Loader (在判定登入前先平滑載入，避免閃現登入視窗) -->
@@ -31,7 +32,9 @@
     <div class="boot-splash-card">
       <div class="boot-hex-wrap" aria-hidden="true">
         <div class="boot-hex-ring"></div>
-        <div class="boot-hex-core">👑</div>
+        <div class="boot-hex-core">
+          <img src="assets/crest_royal.jpg?v=20261230c" alt="六角王國皇家徽章" width="60" height="60" class="boot-crest-img" />
+        </div>
       </div>
       <h1 class="boot-title">六角王國</h1>
       <p class="boot-sub">HEX REALM</p>
@@ -44,7 +47,9 @@
   <div id="authOverlay" class="auth-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <div class="auth-card">
       <div class="auth-brand">
-        <div class="auth-emblem" aria-hidden="true">⬡</div>
+        <div class="auth-emblem" aria-hidden="true">
+          <img src="assets/crest_royal.jpg?v=20261230c" alt="六角王國皇家徽章" width="48" height="48" class="auth-crest-img" />
+        </div>
         <div>
           <h1 id="authTitle">六角王國</h1>
           <p class="auth-subtitle">HEX REALM</p>
@@ -108,18 +113,18 @@
       </div>
 
       <nav class="drawer-nav" aria-label="主要導覽">
-        <button type="button" class="navbtn drawer-item" id="btnAnnouncements">📢 公告</button>
-        <button type="button" class="navbtn drawer-item" id="btnAssignments">📝 作業 <span id="assignmentBadge" class="badge-pill" style="display:none">0</span></button>
-        <button type="button" class="navbtn drawer-item" id="btnDailyQuests">🏅 每日任務 <span id="dailyQuestBadge" class="badge-pill alert-pill" style="display:none">0</span></button>
-        <button type="button" class="navbtn drawer-item" id="btnShop">🛍️ 商城</button>
-        <button id="btnLeaderboard" type="button" class="navbtn drawer-item">🏆 世界與排行</button>
-        <button id="btnBattleLogs" type="button" class="navbtn drawer-item">📜 戰報 <span id="unreadBattlesBadge" class="badge-pill">0</span></button>
-        <button id="btnGuilds" type="button" class="navbtn drawer-item">🤝 公會 <span id="guildCountBadge" class="badge-pill">0/3</span> <span id="guildPendingBadge" class="badge-pill alert-pill" style="display:none">0</span></button>
-        <button id="btnGuide" type="button" class="navbtn drawer-item" title="新手實戰操作說明">📖 玩法說明</button>
+        <button type="button" class="navbtn drawer-item" id="btnAnnouncements"><i class="nav-ico" data-ico="announce"></i><span>公告</span></button>
+        <button type="button" class="navbtn drawer-item" id="btnAssignments"><i class="nav-ico" data-ico="assign"></i><span>作業</span> <span id="assignmentBadge" class="badge-pill" style="display:none">0</span></button>
+        <button type="button" class="navbtn drawer-item" id="btnDailyQuests"><i class="nav-ico" data-ico="daily"></i><span>每日任務</span> <span id="dailyQuestBadge" class="badge-pill alert-pill" style="display:none">0</span></button>
+        <button type="button" class="navbtn drawer-item" id="btnShop"><i class="nav-ico" data-ico="shop"></i><span>商城</span></button>
+        <button id="btnLeaderboard" type="button" class="navbtn drawer-item"><i class="nav-ico" data-ico="world"></i><span>世界與排行</span></button>
+        <button id="btnBattleLogs" type="button" class="navbtn drawer-item"><i class="nav-ico" data-ico="logs"></i><span>戰報</span> <span id="unreadBattlesBadge" class="badge-pill">0</span></button>
+        <button id="btnGuilds" type="button" class="navbtn drawer-item"><i class="nav-ico" data-ico="guild"></i><span>公會</span> <span id="guildCountBadge" class="badge-pill">0/3</span> <span id="guildPendingBadge" class="badge-pill alert-pill" style="display:none">0</span></button>
+        <button id="btnGuide" type="button" class="navbtn drawer-item" title="新手實戰操作說明"><i class="nav-ico" data-ico="guide"></i><span>玩法說明</span></button>
 
-        <button type="button" class="navbtn drawer-item teacher-btn teacher-only" id="btnTeacherPanel" style="display:none">👩‍🏫 教師作業台</button>
-        <button id="btnAdminPanel" type="button" class="navbtn drawer-item admin-btn admin-only" style="display:none">🛠 管理後台</button>
-        <button id="btnHackerConsole" type="button" class="navbtn drawer-item hacker-nav-btn admin-only" style="display:none" title="管理員外掛終端">💻 外掛終端</button>
+        <button type="button" class="navbtn drawer-item teacher-btn teacher-only" id="btnTeacherPanel" style="display:none"><i class="nav-ico" data-ico="teacher"></i><span>教師作業台</span></button>
+        <button id="btnAdminPanel" type="button" class="navbtn drawer-item admin-btn admin-only" style="display:none"><i class="nav-ico" data-ico="admin"></i><span>管理後台</span></button>
+        <button id="btnHackerConsole" type="button" class="navbtn drawer-item hacker-nav-btn admin-only" style="display:none" title="管理員外掛終端"><i class="nav-ico" data-ico="hacker"></i><span>外掛終端</span></button>
       </nav>
     </div>
   </header>
@@ -136,30 +141,30 @@
     <section id="resBar" class="hud-panel" aria-label="資源與快捷操作">
       <div class="res-metrics">
         <div class="res-item" title="人口 / 上限">
-          <span class="res-ico">👥</span>
+          <span class="res-ico" data-ico="pop" data-ico-cls="ui-ico-res"></span>
           <b id="resPop">0/20</b>
         </div>
         <div class="res-item" title="糧食與時產">
-          <span class="res-ico">🌾</span>
+          <span class="res-ico" data-ico="food" data-ico-cls="ui-ico-res"></span>
           <b id="resFood">0</b>
           <small id="resFoodRate">+0/h</small>
         </div>
         <div class="res-item" title="金幣與時產">
-          <span class="res-ico">🪙</span>
+          <span class="res-ico" data-ico="gold" data-ico-cls="ui-ico-res"></span>
           <b id="resGold">0</b>
           <small id="resGoldRate">+0/h</small>
         </div>
         <div class="res-item" title="可用兵力">
-          <span class="res-ico">⚔️</span>
+          <span class="res-ico" data-ico="soldiers" data-ico-cls="ui-ico-res"></span>
           <b id="resSoldiers">0</b>
         </div>
         <div class="res-item" title="榮譽獎盃">
-          <span class="res-ico">🏆</span>
+          <span class="res-ico" data-ico="trophies" data-ico-cls="ui-ico-res"></span>
           <b id="resTrophies">0</b>
         </div>
       </div>
       <div class="res-actions">
-        <button id="btnHomeQuiz" type="button" class="sm-btn emerald-btn">📚 答題</button>
+        <button id="btnHomeQuiz" type="button" class="sm-btn emerald-btn"><i class="btn-ico" data-ico="quiz" data-ico-cls="ui-ico-btn"></i><span>答題</span></button>
       </div>
     </section>
 
@@ -180,9 +185,9 @@
 
     <!-- Top-right Streamlined Map Controls + Settings Popover -->
     <aside id="mapControls" class="map-controls" aria-label="地圖控制">
-      <button id="goHome" type="button" class="hud-btn map-sq-btn" title="回到首都" aria-label="回到首都">👑</button>
-      <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btn3dTime" title="切換日夜光影（循環／日光／夕陽／星夜）" aria-label="切換日夜光影">🌗</button>
-      <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btnMapSettings" title="畫面與聲音設定" aria-label="畫面與聲音設定" aria-expanded="false" aria-controls="mapSettingsPopover">⚙️</button>
+      <button id="goHome" type="button" class="hud-btn map-sq-btn" title="回到首都" aria-label="回到首都"><i data-ico="home" data-ico-cls="ui-ico-ctrl"></i></button>
+      <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btn3dTime" title="切換日夜光影（循環／日光／夕陽／星夜）" aria-label="切換日夜光影"><i data-ico="time-cycle" data-ico-cls="ui-ico-ctrl"></i></button>
+      <button type="button" class="hud-btn map-sq-btn ctrl-btn" id="btnMapSettings" title="畫面與聲音設定" aria-label="畫面與聲音設定" aria-expanded="false" aria-controls="mapSettingsPopover"><i data-ico="settings" data-ico-cls="ui-ico-ctrl"></i></button>
 
       <div id="mapSettingsPopover" class="map-settings-popover hidden" role="group" aria-label="畫面與聲音設定">
         <div class="msp-row">
@@ -243,21 +248,21 @@
     <!-- Mobile & Tablet Floating Bottom Dock (<= 960px) -->
     <nav id="mobileDock" class="mobile-dock" aria-label="行動快捷列">
       <button type="button" class="mob-dock-btn primary-dock" id="mobQuiz">
-        <span class="mob-ico">📚</span><span class="mob-txt">答題</span>
+        <span class="mob-ico" data-ico="quiz" data-ico-cls="ui-ico-mob"></span><span class="mob-txt">答題</span>
       </button>
       <button type="button" class="mob-dock-btn" id="mobAssign">
-        <span class="mob-ico">📝</span><span class="mob-txt">作業</span>
+        <span class="mob-ico" data-ico="assign" data-ico-cls="ui-ico-mob"></span><span class="mob-txt">作業</span>
         <span id="mobAssignBadge" class="mob-badge" style="display:none">0</span>
       </button>
       <button type="button" class="mob-dock-btn" id="mobWorld">
-        <span class="mob-ico">🌍</span><span class="mob-txt">世界</span>
+        <span class="mob-ico" data-ico="world" data-ico-cls="ui-ico-mob"></span><span class="mob-txt">世界</span>
       </button>
       <button type="button" class="mob-dock-btn" id="mobGuild">
-        <span class="mob-ico">🤝</span><span class="mob-txt">公會</span>
+        <span class="mob-ico" data-ico="guild" data-ico-cls="ui-ico-mob"></span><span class="mob-txt">公會</span>
         <span id="mobGuildBadge" class="mob-badge alert" style="display:none">0</span>
       </button>
       <button type="button" class="mob-dock-btn" id="mobMore">
-        <span class="mob-ico">☰</span><span class="mob-txt">選單</span>
+        <span class="mob-ico" data-ico="menu" data-ico-cls="ui-ico-mob"></span><span class="mob-txt">選單</span>
         <span id="mobMoreBadge" class="mob-badge alert" style="display:none">0</span>
       </button>
     </nav>

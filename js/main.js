@@ -184,7 +184,12 @@
     };
     const sync3dTimeIcon = () => {
       if (btn3dTime) {
-        btn3dTime.textContent = getTimeIcon();
+        const m = App.get3DTimeOfDay ? App.get3DTimeOfDay() : "cycle";
+        if (App.timeIconSvg) {
+          btn3dTime.innerHTML = App.timeIconSvg(m);
+        } else {
+          btn3dTime.textContent = getTimeIcon();
+        }
         btn3dTime.title = `${getTimeLabel()}（點擊切換循環／強制固定時段）`;
       }
     };
