@@ -206,11 +206,11 @@
       try {
         const res = await App.api("admin_bulk_delete_accounts", { account_ids: ids });
         selectedAccountIds.clear();
-        alert(`✅ 已成功批量刪除 ${res.deleted_count} 位使用者！`);
+        (App.toast || alert)(`✅ 已成功批量刪除 ${res.deleted_count} 位使用者！`);
         await loadAdminAccounts();
         if (App.loadWorldKingdoms) App.loadWorldKingdoms().catch(() => {});
       } catch (err) {
-        alert(err.message);
+        (App.toast || alert)(err.message);
         syncBulkBtn();
       }
     };
@@ -222,14 +222,14 @@
           if (act === "setpwd") {
             const np = prompt(`請輸入帳號「${user}」的新密碼（至少 6 碼）：`);
             if (np === null) return;
-            if (np.length < 6) { alert("密碼長度至少需 6 個字元"); return; }
+            if (np.length < 6) { (App.toast || alert)("密碼長度至少需 6 個字元"); return; }
             await App.api("admin_set_password", { account_id: id, new_password: np });
-            alert(`已成功修改「${user}」的密碼！`);
+            (App.toast || alert)(`已成功修改「${user}」的密碼！`);
             await loadAdminAccounts();
           } else if (act === "resetpwd") {
             if (!confirm(`確定要清除「${user}」的密碼，讓該帳號下次登入時自行重設密碼嗎？`)) return;
             await App.api("admin_set_password", { account_id: id, force_first_login: true });
-            alert(`已重設「${user}」為首次登入狀態！`);
+            (App.toast || alert)(`已重設「${user}」為首次登入狀態！`);
             await loadAdminAccounts();
           } else if (act === "toggle") {
             await App.api("admin_update_account", { account_id: id, is_active: active !== "1" });
@@ -241,7 +241,7 @@
             await loadAdminAccounts();
           }
         } catch (err) {
-          alert(err.message);
+          (App.toast || alert)(err.message);
         }
       };
     });
@@ -623,7 +623,7 @@
           mode,
           default_category: $("#importDefaultCat").value.trim() || "自訂題庫"
         });
-        alert(`匯入完成！成功匯入 ${res.imported_count} 題${res.skipped_count ? `，略過 ${res.skipped_count} 題` : ""}。`);
+        (App.toast || alert)(`匯入完成！成功匯入 ${res.imported_count} 題${res.skipped_count ? `，略過 ${res.skipped_count} 題` : ""}。`);
         adminQCategory = "all";
         await loadAdminQuestions(targetSelector);
       } catch (err) {
@@ -1025,7 +1025,7 @@
           });
           await loadAdminAnnouncements(null);
         } catch (err) {
-          alert(err.message);
+          (App.toast || alert)(err.message);
           btn.disabled = false;
         }
       };
@@ -1040,7 +1040,7 @@
           await App.api("admin_delete_announcement", { id, announcement_id: id });
           await loadAdminAnnouncements(null);
         } catch (err) {
-          alert(err.message);
+          (App.toast || alert)(err.message);
           btn.disabled = false;
         }
       };
@@ -1227,7 +1227,7 @@
             await App.api("teacher_delete_assignment", { assignment_id: btn.dataset.delAssign });
             await loadTeacherAssignments();
           } catch (err) {
-            alert(err.message);
+            (App.toast || alert)(err.message);
             btn.disabled = false;
           }
         };

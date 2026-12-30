@@ -606,7 +606,7 @@
         setTimeout(() => { btn.textContent = old; }, 1000);
       }
     } catch (err) {
-      alert(err.message);
+      (App.toast || alert)(err.message);
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -935,7 +935,7 @@
         return res;
       } catch (err) {
         session.pendingSpeedups += count;
-        if (!silent) alert(err.message || "加速套用失敗");
+        if (!silent) (App.toast || alert)(err.message || "加速套用失敗");
         return null;
       } finally {
         session.flushing = false;
@@ -1157,7 +1157,7 @@
     if (passed >= req) {
       Promise.resolve(onSuccess()).then(() => {
         if (progKey) setActionQuizProgress(progKey, 0);
-      }).catch((err) => alert(err?.message || "動工失敗"));
+      }).catch((err) => (App.toast || alert)(err?.message || "動工失敗"));
       return;
     }
 
@@ -1293,7 +1293,7 @@
     const tk = App.tileKey(q, r);
     const progKey = `bld_${tk}_${type}`;
     if (getActionQuizProgress(progKey) >= 3 && (cur.food < needFood || cur.gold < needGold)) {
-      alert(`答題進度已滿，但資源不足！建造 ${fCfg.name} 需要 🌾${needFood} 糧食、🪙${needGold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
+      (App.toast || alert)(`答題進度已滿，但資源不足！建造 ${fCfg.name} 需要 🌾${needFood} 糧食、🪙${needGold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
     runActionQuiz(
@@ -1322,7 +1322,7 @@
     const progKey = `upg_${tk}_${type}_${nextLv}`;
     const cur = App.getDisplayResources(state.kingdom);
     if (getActionQuizProgress(progKey) >= reqQ && (cur.food < upCost.food || cur.gold < upCost.gold)) {
-      alert(`答題進度已滿，但資源不足！升級 ${fCfg.name} 至 Lv.${nextLv} 需要 🌾${upCost.food} 糧食、🪙${upCost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
+      (App.toast || alert)(`答題進度已滿，但資源不足！升級 ${fCfg.name} 至 Lv.${nextLv} 需要 🌾${upCost.food} 糧食、🪙${upCost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
     const durMin = Math.round(App.getUpgradeDurationSec(type, nextLv) / 60);
@@ -1341,13 +1341,17 @@
   }
 
   async function handleDemolishTile(q, r) {
-    if (!confirm("確定要拆除這座設施嗎？將退還 50% 建造成本。")) return;
+    const ok = App.confirmModal
+      ? await App.confirmModal("確定要拆除這座設施嗎？將退還 50% 建造成本。", { title: "拆除設施", okText: "確定拆除", danger: true })
+      : confirm("確定要拆除這座設施嗎？將退還 50% 建造成本。");
+    if (!ok) return;
     try {
       const res = await App.api("demolish_facility", { q, r, tile_key: App.tileKey(q, r) });
       applyKingdomUpdate(res);
       App.openTileCard(q, r);
+      App.toast?.("已拆除設施並退還 50% 建造成本", "ok");
     } catch (err) {
-      alert(err.message);
+      App.toast?.(err.message, "error");
     }
   }
 
@@ -1358,7 +1362,7 @@
     const progKey = `exp_${tk}`;
     const cur = App.getDisplayResources(state.kingdom);
     if (getActionQuizProgress(progKey) >= 3 && (cur.food < cost.food || cur.gold < cost.gold)) {
-      alert(`答題進度已滿，但資源不足！擴張國土需要 🌾${cost.food} 糧食、🪙${cost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
+      (App.toast || alert)(`答題進度已滿，但資源不足！擴張國土需要 🌾${cost.food} 糧食、🪙${cost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`);
       return;
     }
     const expMin = Math.round((CONFIG.EXPAND_TIME_SEC || 480) / 60);
@@ -1404,7 +1408,7 @@
         return res;
       } catch (err) {
         session.pendingCorrect += count;
-        if (!silent) alert(err.message);
+        if (!silent) (App.toast || alert)(err.message);
         return null;
       } finally {
         session.claiming = false;
@@ -2037,21 +2041,21 @@
 
   App.startSiege = function (defenderId, coalitionOpts = null) {
     if (!state.playerId || !state.kingdom) return;
-    if (defenderId === state.playerId) { alert("無法攻打自己的王國！"); return; }
-    if (App.isAlly(defenderId)) { alert("對方是同自訂公會盟友，禁止互打！"); return; }
+    if (defenderId === state.playerId) { (App.toast || alert)("無法攻打自己的王國！"); return; }
+    if (App.isAlly(defenderId)) { (App.toast || alert)("對方是同自訂公會盟友，禁止互打！"); return; }
 
     const defender = App.worldKingdoms?.[defenderId];
-    if (!defender) { alert("找不到目標王國資料，請刷新大地圖。"); return; }
+    if (!defender) { (App.toast || alert)("找不到目標王國資料，請刷新大地圖。"); return; }
 
     const shieldMins = getShieldMinutesLeft(defender);
-    if (shieldMins > 0) { alert(`對方王國正處於和平護盾中（剩餘 ${shieldMins} 分鐘），暫時無法入侵。`); return; }
+    if (shieldMins > 0) { (App.toast || alert)(`對方王國正處於和平護盾中（剩餘 ${shieldMins} 分鐘），暫時無法入侵。`); return; }
 
     const mySoldiers = Number(state.kingdom.soldiers || 0);
     const bonusSoldiers = Math.max(0, Number(coalitionOpts?.bonusSoldiers || 0));
     const coalitionId = coalitionOpts?.coalitionId || null;
     const totalInvading = mySoldiers + bonusSoldiers;
     if (totalInvading < 5) {
-      alert(`出兵入侵至少需要 5 名士兵！你目前有 ${mySoldiers} 名士兵，請先徵兵或答題補給。`);
+      (App.toast || alert)(`出兵入侵至少需要 5 名士兵！你目前有 ${mySoldiers} 名士兵，請先徵兵或答題補給。`);
       return;
     }
 
@@ -2703,7 +2707,7 @@
             }
             App.openAssignmentsModal();
           } catch (err) {
-            alert(err.message);
+            (App.toast || alert)(err.message);
             btn.disabled = false;
           }
         };
@@ -3121,7 +3125,7 @@
           applyKingdomUpdate(res);
           App.openDailyQuestsModal("quests");
         } catch (err) {
-          alert(err.message);
+          (App.toast || alert)(err.message);
           btn.disabled = false;
         }
       };
@@ -3269,15 +3273,19 @@
           }
         }
         if (!targetItem) return;
-        if (!confirm(`確定要花費 🪙 ${targetItem.priceGold.toLocaleString()} 金幣解鎖「${targetItem.name}」嗎？`)) return;
+        const ok = App.confirmModal
+          ? await App.confirmModal(`確定要花費 🪙 ${targetItem.priceGold.toLocaleString()} 金幣解鎖「${targetItem.name}」嗎？`, { title: "確認購買外觀", okText: "立即解鎖" })
+          : confirm(`確定要花費 🪙 ${targetItem.priceGold.toLocaleString()} 金幣解鎖「${targetItem.name}」嗎？`);
+        if (!ok) return;
         btn.disabled = true;
         try {
           const r = await App.api("buy_skin", { skin_id: skinId });
           App.sfx?.victory?.();
           applyKingdomUpdate(r);
           App.openShopModal();
+          App.toast?.(`已解鎖「${targetItem.name}」！`, "ok");
         } catch (err) {
-          alert(err.message);
+          App.toast?.(err.message, "error");
           btn.disabled = false;
         }
       };
@@ -3293,7 +3301,7 @@
           applyKingdomUpdate(r);
           App.openShopModal();
         } catch (err) {
-          alert(err.message);
+          (App.toast || alert)(err.message);
           btn.disabled = false;
         }
       };

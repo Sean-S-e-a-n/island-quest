@@ -118,13 +118,20 @@
 
     // 攻城列操作
     bindClick("#btnSiegeQuizBoost", App.triggerSiegeQuizBoost);
-    bindClick("#btnSiegeRetreat", () => {
+    bindClick("#btnSiegeRetreat", async () => {
       if (!state.siege) return;
       const cap = state.siege.broken ? state.siege.broken.size : 0;
       const msg = cap > 0
         ? `已攻下 ${cap} 格目標土地，確定立刻收兵並將領土劃入王國版圖嗎？`
         : "目前尚未奪下任何土地，確定要撤軍嗎？";
-      if (confirm(msg)) {
+      const ok = App.confirmModal
+        ? await App.confirmModal(msg, {
+          title: cap > 0 ? "收兵奪地確認" : "撤軍確認",
+          okText: cap > 0 ? "收兵奪地" : "確定撤軍",
+          danger: cap === 0
+        })
+        : confirm(msg);
+      if (ok) {
         App.finishSiegeEarly(true, cap > 0 ? "partial" : "defeat");
       }
     });
@@ -232,7 +239,7 @@
         await App.handleClaimSync?.();
         await App.loadWorldKingdoms();
       } catch (err) {
-        alert(err.message);
+        (App.toast || alert)(err.message, "error");
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -414,6 +421,70 @@
         if (e.target === modal) handleCloseModalSafe();
       });
     }
+
+    // 全域鍵盤快捷操控：Esc 關閉浮層、Space 回主堡、2D 模式下 WASD/方向鍵與 +/- 操作
+    window.addEventListener("keydown", (e) => {
+      if (document.getElementById("glassConfirmOverlay")) return;
+      const ae = document.activeElement;
+      const inInput = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT" || ae.isContentEditable);
+
+      if (e.key === "Escape") {
+        if (modal && !modal.classList.contains("hidden")) {
+          e.preventDefault();
+          handleCloseModalSafe();
+          return;
+        }
+        if (settingsPop && !settingsPop.classList.contains("hidden")) {
+          e.preventDefault();
+          setSettingsOpen(false);
+          return;
+        }
+        const drawer = $("#navDrawer");
+        if (drawer && drawer.classList.contains("open")) {
+          e.preventDefault();
+          setDrawerOpen(false);
+          return;
+        }
+        const sec = $("#sectorCard");
+        if (sec && !sec.classList.contains("hidden")) {
+          e.preventDefault();
+          App.closeTileCard?.();
+        }
+        return;
+      }
+
+      if (inInput || e.ctrlKey || e.metaKey || e.altKey) return;
+      const authOv = $("#authOverlay");
+      if (authOv && !authOv.classList.contains("hidden")) return;
+      if (modal && !modal.classList.contains("hidden")) return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        App.centerOnHome?.();
+        return;
+      }
+
+      // 2D 視角鍵盤平移與縮放（3D 視角由 map3d.js 以 60fps 慣性處理）
+      if (App.getRenderMode && App.getRenderMode() === "2d") {
+        const step = 96 / (App.view?.zoom || 1);
+        let moved2d = false;
+        if (e.code === "KeyW" || e.code === "ArrowUp") { App.view.y -= step; moved2d = true; }
+        else if (e.code === "KeyS" || e.code === "ArrowDown") { App.view.y += step; moved2d = true; }
+        else if (e.code === "KeyA" || e.code === "ArrowLeft") { App.view.x -= step; moved2d = true; }
+        else if (e.code === "KeyD" || e.code === "ArrowRight") { App.view.x += step; moved2d = true; }
+        else if (e.code === "Equal" || e.code === "NumpadAdd") {
+          App.view.zoom = Math.min(CONFIG.ZOOM_MAX, App.view.zoom * 1.15);
+          moved2d = true;
+        } else if (e.code === "Minus" || e.code === "NumpadSubtract") {
+          App.view.zoom = Math.max(CONFIG.ZOOM_MIN, App.view.zoom * 0.87);
+          moved2d = true;
+        }
+        if (moved2d) {
+          if (e.code.startsWith("Arrow")) e.preventDefault();
+          App.renderMap?.();
+        }
+      }
+    });
 
     if (App.resizeMap) App.resizeMap();
     App.updateHUD();

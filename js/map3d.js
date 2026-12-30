@@ -182,8 +182,22 @@ window.HexRealm = window.HexRealm || {};
   let yawVel = 0;
   let lastDragSampleMs = 0;
   let lastTickMs = 0;
+  const heldNavKeys = new Set();
   let raycaster = null;
   let groundPlane = null;
+
+  function isKeyboardBlocked() {
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT" || ae.isContentEditable)) {
+      return true;
+    }
+    const auth = App.$("#authOverlay");
+    if (auth && !auth.classList.contains("hidden")) return true;
+    const modal = App.$("#modal");
+    if (modal && !modal.classList.contains("hidden")) return true;
+    if (document.getElementById("glassConfirmOverlay")) return true;
+    return false;
+  }
 
   function stopCameraInertia() {
     panVelX = 0;
@@ -3283,12 +3297,63 @@ window.HexRealm = window.HexRealm || {};
         cam.lastSyncedZoom = App.view.zoom;
       }
 
-      // 2. 幀率無關滑動慣性與平滑相機阻尼（支援 60/120/144Hz 一致手感）
+      // 2. 幀率無關滑動慣性、鍵盤平滑驅動與相機阻尼（支援 60/120/144Hz 一致手感）
       const dtMs = lastTickMs > 0 ? Math.min(64, Math.max(1, now - lastTickMs)) : 16.67;
       lastTickMs = now;
       const dt60 = dtMs / 16.67;
 
-      if (!isUserInteracting) {
+      // 2a. 鍵盤 WASD / 方向鍵平移、Q/E 旋轉、+/- 縮放（放開後自然銜接慣性滑行）
+      let keyActive = false;
+      if (heldNavKeys.size > 0) {
+        if (isKeyboardBlocked()) {
+          heldNavKeys.clear();
+        } else {
+          let moveX = 0;
+          let moveY = 0;
+          if (heldNavKeys.has("KeyW") || heldNavKeys.has("ArrowUp")) moveY += 1;
+          if (heldNavKeys.has("KeyS") || heldNavKeys.has("ArrowDown")) moveY -= 1;
+          if (heldNavKeys.has("KeyA") || heldNavKeys.has("ArrowLeft")) moveX -= 1;
+          if (heldNavKeys.has("KeyD") || heldNavKeys.has("ArrowRight")) moveX += 1;
+          if (moveX !== 0 || moveY !== 0) {
+            const len = Math.hypot(moveX, moveY) || 1;
+            const nx = moveX / len;
+            const ny = moveY / len;
+            const speed = cam.dist * 0.022;
+            const cosY = Math.cos(cam.yaw);
+            const sinY = Math.sin(cam.yaw);
+            const targetVx = (nx * cosY - ny * sinY) * speed;
+            const targetVz = (-nx * sinY - ny * cosY) * speed;
+            const kBlend = 1 - Math.pow(1 - 0.28, dt60);
+            panVelX += (targetVx - panVelX) * kBlend;
+            panVelZ += (targetVz - panVelZ) * kBlend;
+            cam.tx += panVelX * dt60;
+            cam.tz += panVelZ * dt60;
+            const maxR = ((App.CONFIG && App.CONFIG.WORLD_RADIUS) || 80) * HEX_R * 1.78;
+            cam.tx = Math.max(-maxR, Math.min(maxR, cam.tx));
+            cam.tz = Math.max(-maxR, Math.min(maxR, cam.tz));
+            keyActive = true;
+          }
+          let rotDir = 0;
+          if (heldNavKeys.has("KeyQ")) rotDir -= 1;
+          if (heldNavKeys.has("KeyE")) rotDir += 1;
+          if (rotDir !== 0) {
+            const targetYawV = rotDir * 0.032;
+            yawVel += (targetYawV - yawVel) * (1 - Math.pow(1 - 0.26, dt60));
+            cam.tyaw += yawVel * dt60;
+            keyActive = true;
+          }
+          if (heldNavKeys.has("Equal") || heldNavKeys.has("NumpadAdd")) {
+            cam.tdist = Math.max(DIST_MIN, cam.tdist * Math.pow(0.972, dt60));
+            keyActive = true;
+          }
+          if (heldNavKeys.has("Minus") || heldNavKeys.has("NumpadSubtract")) {
+            cam.tdist = Math.min(DIST_MAX, cam.tdist * Math.pow(1.028, dt60));
+            keyActive = true;
+          }
+        }
+      }
+
+      if (!isUserInteracting && !keyActive) {
         if (Math.abs(panVelX) > 0.0008 || Math.abs(panVelZ) > 0.0008) {
           cam.tx += panVelX * dt60;
           cam.tz += panVelZ * dt60;
@@ -3310,7 +3375,7 @@ window.HexRealm = window.HexRealm || {};
         }
       }
 
-      const baseLerp = isUserInteracting ? 0.24 : 0.15;
+      const baseLerp = (isUserInteracting || keyActive) ? 0.24 : 0.15;
       const lerpFactor = 1 - Math.pow(1 - baseLerp, dt60);
       cam.x += (cam.tx - cam.x) * lerpFactor;
       cam.z += (cam.tz - cam.z) * lerpFactor;
@@ -3906,7 +3971,27 @@ window.HexRealm = window.HexRealm || {};
       panDragging = false;
       rotDragging = false;
       isUserInteracting = false;
+      heldNavKeys.clear();
       stopCameraInertia();
+    });
+
+    const NAV_CODES = new Set([
+      "KeyW", "KeyA", "KeyS", "KeyD",
+      "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+      "KeyQ", "KeyE",
+      "Equal", "Minus", "NumpadAdd", "NumpadSubtract"
+    ]);
+    window.addEventListener("keydown", (e) => {
+      if (activeMode !== "3d") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isKeyboardBlocked()) return;
+      if (NAV_CODES.has(e.code)) {
+        heldNavKeys.add(e.code);
+        if (e.code.startsWith("Arrow")) e.preventDefault();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (heldNavKeys.has(e.code)) heldNavKeys.delete(e.code);
     });
 
     hostEl.addEventListener("mouseleave", () => {

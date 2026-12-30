@@ -194,15 +194,19 @@
 
     document.querySelectorAll("[data-leaveguild]").forEach((btn) => {
       btn.onclick = async () => {
-        if (!confirm(`確定要退出自訂公會「${btn.dataset.gname}」嗎？退出後將解除與該公會成員的互不侵犯同盟。`)) return;
+        const ok = App.confirmModal
+          ? await App.confirmModal(`確定要退出自訂公會「${btn.dataset.gname}」嗎？退出後將解除與該公會成員的互不侵犯同盟。`, { title: "退出公會", okText: "確定退出", danger: true })
+          : confirm(`確定要退出自訂公會「${btn.dataset.gname}」嗎？退出後將解除與該公會成員的互不侵犯同盟。`);
+        if (!ok) return;
         try {
           const res = await App.api("leave_guild", { guild_id: btn.dataset.leaveguild });
           if (res.guilds) state.guilds = res.guilds;
           if (App.updateHUD) App.updateHUD();
           if (App.renderMap) App.renderMap();
           App.openGuildsModal("my");
+          App.toast?.(`已退出公會「${btn.dataset.gname}」`, "info");
         } catch (err) {
-          alert(err.message);
+          App.toast?.(err.message, "error");
         }
       };
     });
@@ -215,7 +219,7 @@
           if (res.guilds) state.guilds = res.guilds;
           App.openGuildsModal("my");
         } catch (err) {
-          alert(err.message);
+          (App.toast || alert)(err.message);
           btn.disabled = false;
         }
       };
@@ -236,7 +240,7 @@
           if (res.guilds) state.guilds = res.guilds;
           App.openGuildsModal("my");
         } catch (err) {
-          alert(err.message);
+          (App.toast || alert)(err.message);
           btn.disabled = false;
         }
       };
@@ -309,7 +313,7 @@
         if (Array.isArray(res.messages)) renderGuildMessages(guildId, res.messages);
         else await loadGuildMessages(guildId);
       } catch (err) {
-        alert(err.message);
+        (App.toast || alert)(err.message);
       }
     }
 
@@ -361,7 +365,7 @@
         if (res.guilds) state.guilds = res.guilds;
         if (App.updateHUD) App.updateHUD();
         if (App.renderMap) App.renderMap();
-        alert(`🎉 已成功加入公會「${res.joined_guild}」！`);
+        (App.toast || alert)(`🎉 已成功加入公會「${res.joined_guild}」！`);
         App.openGuildsModal("my");
       } catch (err) {
         msg.textContent = err.message;
@@ -384,7 +388,7 @@
         if (res.guilds) state.guilds = res.guilds;
         if (App.updateHUD) App.updateHUD();
         if (App.renderMap) App.renderMap();
-        alert(`🎉 公會「${res.guild.name}」建立成功！\n分享碼：${res.guild.invite_code}\n快把這組 6 碼分享給好友加入吧！`);
+        (App.toast || alert)(`🎉 公會「${res.guild.name}」建立成功！\n分享碼：${res.guild.invite_code}\n快把這組 6 碼分享給好友加入吧！`);
         App.openGuildsModal("my");
       } catch (err) {
         msg.textContent = err.message;
@@ -454,7 +458,7 @@
             if (res.guilds) state.guilds = res.guilds;
             App.openGuildsModal("my");
           } catch (err) {
-            alert(err.message);
+            (App.toast || alert)(err.message);
             btn.disabled = false;
           }
         };

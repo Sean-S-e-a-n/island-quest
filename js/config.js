@@ -727,4 +727,112 @@ window.HexRealm = window.HexRealm || {};
   App.allyGuildNames = function (ownerId) {
     return (App.state.guilds.ally_guild_map || {})[ownerId] || [];
   };
+
+  /* -------------------- 極簡毛玻璃 Toast 與確認視窗（取代原生 alert / confirm） -------------------- */
+  App.toast = function (message, type = "", durationMs = 2800) {
+    const text = String(message ?? "").trim();
+    if (!text) return;
+    let stack = document.getElementById("glassToastStack");
+    if (!stack && document.body) {
+      stack = document.createElement("div");
+      stack.id = "glassToastStack";
+      stack.className = "glass-toast-stack";
+      stack.setAttribute("role", "status");
+      stack.setAttribute("aria-live", "polite");
+      document.body.appendChild(stack);
+    }
+    if (!stack) return;
+
+    let kind = type;
+    if (!kind) {
+      if (/^[✅🎉✓]/.test(text) || /成功|完成|已複製/.test(text)) kind = "ok";
+      else if (/^⚠️|護盾|不足|至少|禁止|無法|失敗|錯誤/.test(text)) kind = "warn";
+      else kind = "info";
+    }
+
+    // 避免同時堆疊過多氣泡
+    while (stack.children.length >= 3) {
+      stack.firstElementChild.remove();
+    }
+
+    const el = document.createElement("div");
+    el.className = `glass-toast toast-${kind}`;
+    el.innerHTML = `<span class="toast-dot" aria-hidden="true"></span><span class="toast-text"></span>`;
+    el.querySelector(".toast-text").textContent = text;
+    stack.appendChild(el);
+
+    const dismiss = () => {
+      if (el._closing) return;
+      el._closing = true;
+      el.classList.add("toast-out");
+      setTimeout(() => el.remove(), 220);
+    };
+    el.onclick = dismiss;
+    const ms = Math.max(1600, Math.min(7000, Number(durationMs) || (text.length > 36 ? 3800 : 2800)));
+    setTimeout(dismiss, ms);
+  };
+
+  App.confirmModal = function (message, opts = {}) {
+    return new Promise((resolve) => {
+      const existing = document.getElementById("glassConfirmOverlay");
+      if (existing) existing.remove();
+
+      const overlay = document.createElement("div");
+      overlay.id = "glassConfirmOverlay";
+      overlay.className = "glass-confirm-overlay";
+      overlay.setAttribute("role", "alertdialog");
+      overlay.setAttribute("aria-modal", "true");
+
+      const title = opts.title || "請確認操作";
+      const okText = opts.okText || "確定";
+      const cancelText = opts.cancelText || "取消";
+      const isDanger = Boolean(opts.danger);
+
+      overlay.innerHTML = `
+        <div class="glass-confirm-card">
+          <div class="glass-confirm-title"></div>
+          <div class="glass-confirm-msg"></div>
+          <div class="glass-confirm-actions">
+            <button type="button" class="secondary" data-gconf="cancel"></button>
+            <button type="button" class="${isDanger ? "danger" : "primary"}" data-gconf="ok"></button>
+          </div>
+        </div>
+      `;
+      overlay.querySelector(".glass-confirm-title").textContent = title;
+      overlay.querySelector(".glass-confirm-msg").textContent = String(message ?? "");
+      const btnCancel = overlay.querySelector('[data-gconf="cancel"]');
+      const btnOk = overlay.querySelector('[data-gconf="ok"]');
+      btnCancel.textContent = cancelText;
+      btnOk.textContent = okText;
+
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        window.removeEventListener("keydown", onKey, true);
+        overlay.classList.add("closing");
+        setTimeout(() => overlay.remove(), 160);
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          done(false);
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          done(true);
+        }
+      };
+
+      btnCancel.onclick = () => done(false);
+      btnOk.onclick = () => done(true);
+      overlay.onclick = (e) => { if (e.target === overlay) done(false); };
+      window.addEventListener("keydown", onKey, true);
+
+      document.body.appendChild(overlay);
+      requestAnimationFrame(() => btnOk.focus());
+    });
+  };
 })(window.HexRealm);

@@ -318,7 +318,10 @@
   };
 
   App.handleLogout = async function () {
-    if (!confirm("確定要登出目前帳號嗎？")) return;
+    const ok = App.confirmModal
+      ? await App.confirmModal("確定要登出目前帳號嗎？", { title: "登出確認", okText: "登出", danger: true })
+      : confirm("確定要登出目前帳號嗎？");
+    if (!ok) return;
     try { await App.api("logout"); } catch {}
 
     if (state.siege?.timerId) {
