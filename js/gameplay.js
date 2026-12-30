@@ -3199,8 +3199,12 @@
 
         return `
           <div class="shop-hacker-card">
-            <div class="shop-art-stage hacker-art" aria-hidden="true">
-              <img src="assets/skin_hacker.jpg?v=20261230c" alt="ROOT://矩陣駭客要塞" width="116" height="116" class="shop-art-img" loading="lazy" />
+            <div class="shop-hacker-stage" aria-hidden="true">
+              <div class="shop-hacker-rain">01011001<br>ROOT:HEX<br>10110100<br>0x7F_SYS<br>01101010</div>
+              <div class="shop-hacker-ring"></div>
+              <div class="shop-hacker-cube"></div>
+              <div class="shop-hacker-beam"></div>
+              <div class="shop-hacker-tower"></div>
             </div>
             <div class="shop-card-body">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -3220,8 +3224,12 @@
 
       return `
         <div class="shop-cosmic-card">
-          <div class="shop-art-stage cosmic-art" aria-hidden="true">
-            <img src="assets/skin_cosmic.jpg?v=20261230c" alt="虛空星核能量塔" width="116" height="116" class="shop-art-img" loading="lazy" />
+          <div class="shop-orb-stage" aria-hidden="true">
+            <div class="shop-orb-ring r1"></div>
+            <div class="shop-orb-ring r2"></div>
+            <div class="shop-orb-core"></div>
+            <div class="shop-orb-beam"></div>
+            <div class="shop-orb-tower"></div>
           </div>
           <div class="shop-card-body">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">

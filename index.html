@@ -11,18 +11,18 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261230c" />
+  <link rel="stylesheet" href="css/style.css?v=20261230d" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
   <script defer src="js/config.js?v=20261230c"></script>
-  <script defer src="js/icons.js?v=20261230c"></script>
+  <script defer src="js/icons.js?v=20261230d"></script>
   <script defer src="js/sound.js?v=20261230a"></script>
   <script defer src="js/map.js?v=20261230a"></script>
   <script defer src="js/map3d.js?v=20261230b"></script>
   <script defer src="js/auth.js?v=20261230a"></script>
   <script defer src="js/guilds.js?v=20261230a"></script>
-  <script defer src="js/gameplay.js?v=20261230c"></script>
+  <script defer src="js/gameplay.js?v=20261230d"></script>
   <script defer src="js/admin.js?v=20261230a"></script>
   <script defer src="js/main.js?v=20261230c"></script>
 </head>
@@ -33,7 +33,11 @@
       <div class="boot-hex-wrap" aria-hidden="true">
         <div class="boot-hex-ring"></div>
         <div class="boot-hex-core">
-          <img src="assets/crest_royal.jpg?v=20261230c" alt="六角王國皇家徽章" width="60" height="60" class="boot-crest-img" />
+          <svg class="ui-ico ui-ico-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2.5L20 7.1v9.8L12 21.5 4 16.9V7.1z" fill="currentColor" fill-opacity="0.12"/>
+            <path d="M7.5 14.5l1-5 3.5 2.5 3.5-2.5 1 5z"/>
+            <path d="M7.5 14.5h9"/>
+          </svg>
         </div>
       </div>
       <h1 class="boot-title">六角王國</h1>
@@ -47,9 +51,7 @@
   <div id="authOverlay" class="auth-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <div class="auth-card">
       <div class="auth-brand">
-        <div class="auth-emblem" aria-hidden="true">
-          <img src="assets/crest_royal.jpg?v=20261230c" alt="六角王國皇家徽章" width="48" height="48" class="auth-crest-img" />
-        </div>
+        <div class="auth-emblem" aria-hidden="true" data-ico="brand" data-ico-cls="ui-ico-brand-sm"></div>
         <div>
           <h1 id="authTitle">六角王國</h1>
           <p class="auth-subtitle">HEX REALM</p>
