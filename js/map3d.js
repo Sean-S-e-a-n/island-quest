@@ -177,8 +177,19 @@ window.HexRealm = window.HexRealm || {};
   let skinPointLights = [];
   let isUserInteracting = false;
   let lastShadowUpdateMs = 0;
+  let panVelX = 0;
+  let panVelZ = 0;
+  let yawVel = 0;
+  let lastDragSampleMs = 0;
+  let lastTickMs = 0;
   let raycaster = null;
   let groundPlane = null;
+
+  function stopCameraInertia() {
+    panVelX = 0;
+    panVelZ = 0;
+    yawVel = 0;
+  }
 
   // 動態場景群組
   let terrainGroup = null;
@@ -3272,8 +3283,35 @@ window.HexRealm = window.HexRealm || {};
         cam.lastSyncedZoom = App.view.zoom;
       }
 
-      // 2. 平滑相機插值（拖曳期間拉高跟手係數至 0.82，完全跟手零延遲！）
-      const lerpFactor = isUserInteracting ? 0.82 : 0.26;
+      // 2. 幀率無關滑動慣性與平滑相機阻尼（支援 60/120/144Hz 一致手感）
+      const dtMs = lastTickMs > 0 ? Math.min(64, Math.max(1, now - lastTickMs)) : 16.67;
+      lastTickMs = now;
+      const dt60 = dtMs / 16.67;
+
+      if (!isUserInteracting) {
+        if (Math.abs(panVelX) > 0.0008 || Math.abs(panVelZ) > 0.0008) {
+          cam.tx += panVelX * dt60;
+          cam.tz += panVelZ * dt60;
+          const maxR = ((App.CONFIG && App.CONFIG.WORLD_RADIUS) || 80) * HEX_R * 1.78;
+          cam.tx = Math.max(-maxR, Math.min(maxR, cam.tx));
+          cam.tz = Math.max(-maxR, Math.min(maxR, cam.tz));
+          const damp = Math.pow(0.90, dt60);
+          panVelX *= damp;
+          panVelZ *= damp;
+        } else {
+          panVelX = 0;
+          panVelZ = 0;
+        }
+        if (Math.abs(yawVel) > 0.0002) {
+          cam.tyaw += yawVel * dt60;
+          yawVel *= Math.pow(0.88, dt60);
+        } else {
+          yawVel = 0;
+        }
+      }
+
+      const baseLerp = isUserInteracting ? 0.24 : 0.15;
+      const lerpFactor = 1 - Math.pow(1 - baseLerp, dt60);
       cam.x += (cam.tx - cam.x) * lerpFactor;
       cam.z += (cam.tz - cam.z) * lerpFactor;
       cam.yaw += (cam.tyaw - cam.yaw) * lerpFactor;
@@ -3707,18 +3745,29 @@ window.HexRealm = window.HexRealm || {};
     }
   }
 
-  function panByScreenDelta(dx, dy) {
+  function panByScreenDelta(dx, dy, dtMs) {
     const scale = cam.dist * 0.0022;
     const cosY = Math.cos(cam.yaw);
     const sinY = Math.sin(cam.yaw);
     // 右方向 = (cosY, -sinY), 前方向 = (-sinY, -cosY)
-    cam.tx += (-dx * cosY - dy * sinY) * scale;
-    cam.tz += (dx * sinY - dy * cosY) * scale;
+    const wx = (-dx * cosY - dy * sinY) * scale;
+    const wz = (dx * sinY - dy * cosY) * scale;
+    cam.tx += wx;
+    cam.tz += wz;
 
     // 限制在世界大陸範圍內
     const maxR = ((App.CONFIG && App.CONFIG.WORLD_RADIUS) || 80) * HEX_R * 1.78;
     cam.tx = Math.max(-maxR, Math.min(maxR, cam.tx));
     cam.tz = Math.max(-maxR, Math.min(maxR, cam.tz));
+
+    // 記錄滑動慣性速度（以 60fps 單幀位移量做指數平滑）
+    if (dtMs && dtMs > 0) {
+      const clampedDt = Math.max(4, Math.min(60, dtMs));
+      const instVx = wx * (16.67 / clampedDt);
+      const instVz = wz * (16.67 / clampedDt);
+      panVelX = panVelX * 0.55 + instVx * 0.45;
+      panVelZ = panVelZ * 0.55 + instVz * 0.45;
+    }
   }
 
   function bind3DInteractions() {
@@ -3744,11 +3793,13 @@ window.HexRealm = window.HexRealm || {};
 
     hostEl.addEventListener("mousedown", (e) => {
       if (activeMode !== "3d") return;
+      stopCameraInertia();
       moved = false;
       downX = e.clientX;
       downY = e.clientY;
       lastX = e.clientX;
       lastY = e.clientY;
+      lastDragSampleMs = performance.now();
       if (e.button === 0) {
         panDragging = true;
         isUserInteracting = true;
@@ -3762,23 +3813,31 @@ window.HexRealm = window.HexRealm || {};
       if (activeMode !== "3d") return;
 
       if (panDragging) {
+        const nowMs = performance.now();
+        const dtMs = nowMs - lastDragSampleMs;
+        lastDragSampleMs = nowMs;
         const dx = e.clientX - lastX;
         const dy = e.clientY - lastY;
         lastX = e.clientX;
         lastY = e.clientY;
         if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) moved = true;
-        panByScreenDelta(dx, dy);
+        panByScreenDelta(dx, dy, dtMs);
         const tip = App.$("#tileTooltip");
         if (tip && tip.style.display !== "none") tip.style.display = "none";
         return;
       }
 
       if (rotDragging) {
+        const nowMs = performance.now();
+        const dtMs = Math.max(4, Math.min(60, nowMs - lastDragSampleMs));
+        lastDragSampleMs = nowMs;
         const dx = e.clientX - lastX;
         const dy = e.clientY - lastY;
         lastX = e.clientX;
         lastY = e.clientY;
-        cam.tyaw -= dx * 0.0075;
+        const dyaw = -dx * 0.0075;
+        cam.tyaw += dyaw;
+        yawVel = yawVel * 0.55 + (dyaw * (16.67 / dtMs)) * 0.45;
         cam.tpitch = Math.max(0.10, Math.min(1.33, cam.tpitch + dy * 0.0065));
         const tip = App.$("#tileTooltip");
         if (tip && tip.style.display !== "none") tip.style.display = "none";
@@ -3816,6 +3875,17 @@ window.HexRealm = window.HexRealm || {};
       if (panDragging && e.button === 0) {
         panDragging = false;
         isUserInteracting = rotDragging;
+        if (!moved || performance.now() - lastDragSampleMs > 90) {
+          panVelX = 0;
+          panVelZ = 0;
+        } else {
+          const maxSpd = cam.dist * 0.14;
+          const spd = Math.hypot(panVelX, panVelZ);
+          if (spd > maxSpd) {
+            panVelX = (panVelX / spd) * maxSpd;
+            panVelZ = (panVelZ / spd) * maxSpd;
+          }
+        }
         const onHud = e.target && e.target.closest && e.target.closest("#topbar, #resBar, #mapControls, #playerCard, #sectorCard, #siegeBar, #mobileDock, #modal, #authOverlay");
         if (!moved && !onHud) {
           handleHexClick3D(e.clientX, e.clientY);
@@ -3824,6 +3894,11 @@ window.HexRealm = window.HexRealm || {};
       if (rotDragging && e.button === 2) {
         rotDragging = false;
         isUserInteracting = panDragging;
+        if (performance.now() - lastDragSampleMs > 90) {
+          yawVel = 0;
+        } else {
+          yawVel = Math.max(-0.12, Math.min(0.12, yawVel));
+        }
       }
     });
 
@@ -3831,6 +3906,7 @@ window.HexRealm = window.HexRealm || {};
       panDragging = false;
       rotDragging = false;
       isUserInteracting = false;
+      stopCameraInertia();
     });
 
     hostEl.addEventListener("mouseleave", () => {
@@ -3848,10 +3924,12 @@ window.HexRealm = window.HexRealm || {};
       cam.tdist = Math.max(DIST_MIN, Math.min(DIST_MAX, cam.tdist * factor));
     }, { passive: false });
 
-    // 觸控支援（單指平移 / 雙指捏合流暢縮放，防止瀏覽器搶走手勢）
+    // 觸控支援（單指平移＋慣性滑行 / 雙指捏合流暢縮放，防止瀏覽器搶走手勢）
     hostEl.addEventListener("touchstart", (e) => {
       if (activeMode !== "3d") return;
+      stopCameraInertia();
       isUserInteracting = true;
+      lastDragSampleMs = performance.now();
       if (e.touches.length === 1) {
         const t = e.touches[0];
         panDragging = true;
@@ -3876,13 +3954,16 @@ window.HexRealm = window.HexRealm || {};
       if (activeMode !== "3d") return;
       if (e.touches.length === 1 && panDragging) {
         e.preventDefault();
+        const nowMs = performance.now();
+        const dtMs = nowMs - lastDragSampleMs;
+        lastDragSampleMs = nowMs;
         const t = e.touches[0];
         const dx = t.clientX - lastX;
         const dy = t.clientY - lastY;
         lastX = t.clientX;
         lastY = t.clientY;
         if (Math.hypot(t.clientX - downX, t.clientY - downY) > 6) moved = true;
-        panByScreenDelta(dx, dy);
+        panByScreenDelta(dx, dy, dtMs);
       } else if (e.touches.length >= 2) {
         e.preventDefault();
         const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -3905,12 +3986,25 @@ window.HexRealm = window.HexRealm || {};
       }
       if (e.touches.length === 1) {
         // 雙指放開一指時平滑銜接單指平移，不跳動
+        stopCameraInertia();
         pinchDist = 0;
         panDragging = true;
         moved = true;
         lastX = e.touches[0].clientX;
         lastY = e.touches[0].clientY;
+        lastDragSampleMs = performance.now();
       } else if (e.touches.length === 0) {
+        if (!moved || performance.now() - lastDragSampleMs > 90) {
+          panVelX = 0;
+          panVelZ = 0;
+        } else {
+          const maxSpd = cam.dist * 0.14;
+          const spd = Math.hypot(panVelX, panVelZ);
+          if (spd > maxSpd) {
+            panVelX = (panVelX / spd) * maxSpd;
+            panVelZ = (panVelZ / spd) * maxSpd;
+          }
+        }
         panDragging = false;
         isUserInteracting = false;
         pinchDist = 0;
@@ -4062,6 +4156,7 @@ window.HexRealm = window.HexRealm || {};
   App.centerOnTile = function (q, r, zoom) {
     if (origCenterOnTile) origCenterOnTile(q, r, zoom);
     if (activeMode === "3d") {
+      stopCameraInertia();
       const p = hexTo3D(q, r);
       cam.tx = p.x;
       cam.tz = p.z;
