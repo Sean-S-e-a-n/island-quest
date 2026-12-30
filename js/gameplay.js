@@ -300,17 +300,219 @@
     }
   };
 
+  /* -------------------- 本機版本快取題庫系統（無更新時 0 重複下載） + 批次作答上傳 -------------------- */
+  const QUIZ_CACHE_KEY = "hex_realm_quiz_cache_v1";
+  let quizBankMem = { version: "", categories: [], questions: [] };
+  const quizDeckByCat = Object.create(null);
+  let quizSyncPromise = null;
+  let pendingQuizAttempts = [];
+  let flushingAttempts = false;
+
+  function loadQuizCacheFromDisk() {
+    if (quizBankMem.questions.length > 0) return quizBankMem;
+    try {
+      const raw = localStorage.getItem(QUIZ_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+          quizBankMem = {
+            version: String(parsed.version || ""),
+            categories: Array.isArray(parsed.categories) ? parsed.categories : [],
+            questions: parsed.questions
+          };
+          if (quizBankMem.categories.length > 0 && (!state.categories || state.categories.length === 0)) {
+            state.categories = quizBankMem.categories.slice();
+          }
+        }
+      }
+    } catch {}
+    return quizBankMem;
+  }
+
+  function saveQuizCacheToDisk(version, categories, questions) {
+    quizBankMem = {
+      version: String(version || ""),
+      categories: Array.isArray(categories) ? categories : [],
+      questions: Array.isArray(questions) ? questions : []
+    };
+    for (const k in quizDeckByCat) delete quizDeckByCat[k];
+    if (quizBankMem.categories.length > 0) state.categories = quizBankMem.categories.slice();
+    try {
+      localStorage.setItem(QUIZ_CACHE_KEY, JSON.stringify(quizBankMem));
+    } catch {}
+  }
+
+  App.syncQuizBankCache = async function (serverVersion = "") {
+    loadQuizCacheFromDisk();
+    const targetVer = String(serverVersion || state.quizVersion || "").trim();
+    // 只要本機已有同版本題庫，直接 0 網路請求、0 流量消耗！
+    if (targetVer && quizBankMem.version === targetVer && quizBankMem.questions.length > 0) {
+      return quizBankMem;
+    }
+    if (quizSyncPromise) return quizSyncPromise;
+    quizSyncPromise = (async () => {
+      try {
+        const res = await App.api("get_quiz_bundle", { client_version: quizBankMem.version || "" });
+        if (res.up_to_date && quizBankMem.questions.length > 0) {
+          if (Array.isArray(res.categories) && res.categories.length > 0) {
+            state.categories = res.categories;
+          }
+          return quizBankMem;
+        }
+        if (Array.isArray(res.questions) && res.questions.length > 0) {
+          saveQuizCacheToDisk(res.quiz_version || targetVer, res.categories || [], res.questions);
+        }
+        return quizBankMem;
+      } finally {
+        quizSyncPromise = null;
+      }
+    })();
+    return quizSyncPromise;
+  };
+
+  function drawFromLocalDeck(category, count) {
+    const cat = String(category || "all").trim() || "all";
+    const all = quizBankMem.questions || [];
+    if (all.length === 0) return [];
+    let filtered = cat === "all" ? all : all.filter((q) => q && q.category === cat);
+    if (filtered.length === 0) filtered = all;
+
+    let deck = quizDeckByCat[cat];
+    if (!Array.isArray(deck)) {
+      deck = [];
+      quizDeckByCat[cat] = deck;
+    }
+    const out = [];
+    const need = Math.max(1, Number(count || 5));
+    while (out.length < need) {
+      if (deck.length === 0) {
+        // Fisher-Yates 洗牌，整輪刷完才重洗，避免重複抽題
+        const fresh = filtered.slice();
+        for (let i = fresh.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = fresh[i];
+          fresh[i] = fresh[j];
+          fresh[j] = tmp;
+        }
+        deck.push(...fresh);
+      }
+      out.push(deck.pop());
+    }
+    return out;
+  }
+
+  async function getQuestionsFast(category, count) {
+    loadQuizCacheFromDisk();
+    if (quizBankMem.questions.length === 0) {
+      await App.syncQuizBankCache(state.quizVersion || "");
+    }
+    if (quizBankMem.questions.length > 0) {
+      return { questions: drawFromLocalDeck(category, count), categories: quizBankMem.categories };
+    }
+    // 極端後備：若 bundle 失敗才退回舊 API
+    const res = await App.api("get_questions", { category: category || "all", count: count || 5 });
+    if (Array.isArray(res.categories)) state.categories = res.categories;
+    return { questions: res.questions || [], categories: res.categories || [] };
+  }
+
+  async function flushQuizAttempts(useKeepalive = false) {
+    if (pendingQuizAttempts.length === 0) return;
+    if (flushingAttempts && !useKeepalive) return;
+    const batch = pendingQuizAttempts.splice(0, 50);
+    if (batch.length === 0) return;
+
+    if (useKeepalive) {
+      try {
+        const headers = {
+          "Content-Type": "application/json",
+          "apikey": App.SUPABASE_PUBLISHABLE_KEY
+        };
+        if (state.token) headers["x-game-session"] = state.token;
+        fetch(App.API_URL, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ action: "record_quiz_attempts_batch", attempts: batch }),
+          keepalive: true
+        }).catch(() => {});
+      } catch {}
+      return;
+    }
+
+    flushingAttempts = true;
+    try {
+      const r = await App.api("record_quiz_attempts_batch", { attempts: batch });
+      if (r && Array.isArray(r.assignments)) {
+        state.assignments = r.assignments;
+      }
+      if (r && r.kingdom) {
+        applyKingdomUpdate(r);
+      } else {
+        App.updateHUD();
+      }
+    } catch {
+      // 失敗則放回佇列下次補傳
+      pendingQuizAttempts.unshift(...batch);
+    } finally {
+      flushingAttempts = false;
+    }
+  }
+
   function recordQuizAttempt(questionId, correct) {
     if (!questionId) return;
-    App.api("record_quiz_attempt", { question_id: questionId, correct: Boolean(correct) })
-      .then((r) => {
-        if (r && Array.isArray(r.assignments)) {
-          state.assignments = r.assignments;
-          App.updateHUD();
-        }
-      })
-      .catch(() => {});
+    pendingQuizAttempts.push({ question_id: Number(questionId), correct: Boolean(correct) });
+    // 每累積滿 5 題於背景靜默批次上傳，不中斷答題！
+    if (pendingQuizAttempts.length >= 5) {
+      flushQuizAttempts(false);
+    }
   }
+
+  // 關分頁／切 App 保底上傳未送出的答題紀錄與獎勵
+  window.addEventListener("pagehide", () => {
+    flushQuizAttempts(true);
+    if (state.quiz && typeof state.quiz.onKeepaliveUnload === "function") {
+      try { state.quiz.onKeepaliveUnload(); } catch {}
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      flushQuizAttempts(true);
+    }
+  });
+
+  // 全域答題鍵盤快捷鍵（1~6 / A~F 選選項、Enter / Space 進下一題）
+  document.addEventListener("keydown", (e) => {
+    const modal = $("#modal");
+    if (!modal || modal.classList.contains("hidden") || !modal.classList.contains("show")) return;
+    if (!modal.querySelector(".quiz-clean")) return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+    const key = String(e.key || "").toLowerCase();
+    let optIdx = -1;
+    if (key >= "1" && key <= "6") optIdx = Number(key) - 1;
+    else if (key >= "a" && key <= "f") optIdx = key.charCodeAt(0) - 97;
+
+    if (optIdx >= 0) {
+      const opts = modal.querySelectorAll(".quiz-opt:not(:disabled)");
+      if (opts && opts[optIdx]) {
+        e.preventDefault();
+        opts[optIdx].click();
+      }
+      return;
+    }
+
+    if (key === "enter" || key === " ") {
+      const nextIds = ["#hqNext", "#gateNext", "#spNext", "#sqNext"];
+      for (let i = 0; i < nextIds.length; i++) {
+        const nb = modal.querySelector(nextIds[i]);
+        if (nb && nb.style.display !== "none" && !nb.disabled) {
+          e.preventDefault();
+          nb.click();
+          return;
+        }
+      }
+    }
+  });
 
   let syncingBusyTiles = false;
   let lastBusySyncAt = 0;
@@ -364,7 +566,7 @@
       }
     }
 
-    if (hasActiveBusy && App.renderMap && !state.siege) {
+    if (hasActiveBusy && App.renderMap && !state.siege && (!App.getRenderMode || App.getRenderMode() !== "3d")) {
       App.renderMap();
     }
 
@@ -505,14 +707,19 @@
           </div>
         `;
       } else if (type === "empty") {
+        const curRes = App.getDisplayResources(state.kingdom);
         const cards = BUILDABLE_TYPES.map((bType) => {
           const b = getFacilityCfg(bType);
           const tag = BUILD_TAGS[bType] || "";
+          const fNeed = Number(b.food || 0);
+          const gNeed = Number(b.gold || 0);
+          const fCls = curRes.food >= fNeed ? "cost-ok" : "cost-lack";
+          const gCls = curRes.gold >= gNeed ? "cost-ok" : "cost-lack";
           return `
             <button type="button" class="facility-btn" data-build-type="${bType}">
               <div class="fac-top"><span>${b.icon}</span><b>${esc(b.name)}</b></div>
               ${tag ? `<div class="fac-tag">${esc(tag)}</div>` : ""}
-              <div class="fac-cost">🌾${b.food || 0} 🪙${b.gold || 0} · ⏱️${buildMin}分</div>
+              <div class="fac-cost"><span class="${fCls}">🌾${fNeed}</span> <span class="${gCls}">🪙${gNeed}</span> · ⏱️${buildMin}分</div>
             </button>
           `;
         }).join("");
@@ -520,8 +727,13 @@
       } else {
         let actionsHtml = "";
         if (lv < (fCfg.maxLv || 5)) {
+          const curRes = App.getDisplayResources(state.kingdom);
           const nextLv = lv + 1;
           const upCost = App.getUpgradeCost(type, nextLv);
+          const fLack = Math.max(0, upCost.food - curRes.food);
+          const gLack = Math.max(0, upCost.gold - curRes.gold);
+          const fHtml = `<span class="${fLack === 0 ? "cost-ok" : "cost-lack"}">🌾 ${upCost.food.toLocaleString()}${fLack > 0 ? ` (缺${fLack.toLocaleString()})` : ""}</span>`;
+          const gHtml = `<span class="${gLack === 0 ? "cost-ok" : "cost-lack"}">🪙 ${upCost.gold.toLocaleString()}${gLack > 0 ? ` (缺${gLack.toLocaleString()})` : ""}</span>`;
           const durSec = App.getUpgradeDurationSec(type, nextLv);
           const durMin = Math.round(durSec / 60);
           const qEst = Math.max(1, Math.ceil(durSec / (CONFIG.QUIZ_SPEEDUP_SEC || 60)));
@@ -543,7 +755,7 @@
             <div class="upgrade-diff">
               <div class="upgrade-diff-head">
                 <b>升級至 Lv.${nextLv}</b>
-                <span class="upgrade-diff-cost">🌾 ${upCost.food.toLocaleString()}  🪙 ${upCost.gold.toLocaleString()}</span>
+                <span class="upgrade-diff-cost">${fHtml} &nbsp;${gHtml}</span>
               </div>
               <div class="upgrade-diff-time">📚 動工累積 ${savedDone}/${reqQ} 題（可分次） · ⏱️ 施工 ${durMin} 分</div>
               <div class="upgrade-diff-rows">${diffRowsHtml}</div>
@@ -674,10 +886,11 @@
     else App.openTileCard(cellOrQ, r);
   };
 
-  /* -------------------- 答題加速完工 (openSpeedupQuizModal) -------------------- */
+  /* -------------------- 答題加速完工 (openSpeedupQuizModal — 0ms 本地秒刷 + 批次結算) -------------------- */
   App.openSpeedupQuizModal = async function (q, r, initialTile) {
     const tk = App.tileKey(q, r);
     const getLiveTile = () => (state.kingdom?.tiles || {})[tk] || initialTile || {};
+    const stepSec = CONFIG.QUIZ_SPEEDUP_SEC || 60;
     let autoCloseTimer = null;
     const clearAutoClose = () => {
       if (autoCloseTimer) {
@@ -690,26 +903,71 @@
       questions: [],
       index: 0,
       answered: false,
-      onClose: clearAutoClose
+      pendingSpeedups: 0,
+      flushing: false,
+      completed: false,
+      onClose: null,
+      onKeepaliveUnload: null
     };
     state.quiz = session;
 
+    function getProjectedRemSec() {
+      const baseRem = App.getTileBusyRemaining(getLiveTile());
+      return Math.max(0, baseRem - session.pendingSpeedups * stepSec);
+    }
+
+    async function flushSpeedups(silent = false) {
+      if (session.pendingSpeedups <= 0 || session.flushing) return null;
+      session.flushing = true;
+      const count = session.pendingSpeedups;
+      session.pendingSpeedups = 0;
+      try {
+        const res = await App.api("speedup_tile", { q, r, tile_key: tk, correct_count: count });
+        applyKingdomUpdate(res);
+        if (res.completed || App.getTileBusyRemaining(getLiveTile()) <= 0) {
+          session.completed = true;
+        }
+        return res;
+      } catch (err) {
+        session.pendingSpeedups += count;
+        if (!silent) alert(err.message || "加速套用失敗");
+        return null;
+      } finally {
+        session.flushing = false;
+      }
+    }
+
+    session.onClose = () => {
+      clearAutoClose();
+      flushSpeedups(true);
+      flushQuizAttempts(false);
+    };
+    session.onKeepaliveUnload = () => {
+      if (session.pendingSpeedups > 0 && state.token) {
+        const count = session.pendingSpeedups;
+        session.pendingSpeedups = 0;
+        fetch(App.API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "apikey": App.SUPABASE_PUBLISHABLE_KEY, "x-game-session": state.token },
+          body: JSON.stringify({ action: "speedup_tile", q, r, tile_key: tk, correct_count: count }),
+          keepalive: true
+        }).catch(() => {});
+      }
+    };
+
     async function loadBatch() {
       clearAutoClose();
-      const liveTile = getLiveTile();
-      const remSec = App.getTileBusyRemaining(liveTile);
+      const remSec = getProjectedRemSec();
       if (remSec <= 0) {
+        await flushSpeedups(true);
         App.closeModal();
         App.openTileCard(q, r);
         return;
       }
-      const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 60)));
-      const fetchCount = Math.min(5, qNeed);
-      App.openModal("⚡ 答題加速完工", `<div class="quiz-clean"><p class="info-text">正在準備加速題目…</p></div>`);
-      state.quiz = session;
+      const qNeed = Math.max(1, Math.ceil(remSec / stepSec));
+      const fetchCount = Math.min(10, Math.max(5, qNeed));
       try {
-        const res = await App.api("get_questions", { category: state.category || "all", count: fetchCount });
-        if (Array.isArray(res.categories)) state.categories = res.categories;
+        const res = await getQuestionsFast(state.category || "all", fetchCount);
         session.questions = res.questions || [];
         session.index = 0;
         session.answered = false;
@@ -725,8 +983,8 @@
 
     function renderQuestion() {
       const liveTile = getLiveTile();
-      const remSec = App.getTileBusyRemaining(liveTile);
-      const qNeed = Math.max(1, Math.ceil(remSec / (CONFIG.QUIZ_SPEEDUP_SEC || 60)));
+      const remSec = getProjectedRemSec();
+      const qNeed = Math.max(1, Math.ceil(remSec / stepSec));
       const item = session.questions[session.index];
       session.answered = false;
 
@@ -739,25 +997,34 @@
         <div class="quiz-clean">
           <div class="quiz-meta">
             <span>${esc(getBusyActionLabel(liveTile))}</span>
-            <span id="spRemMeta">剩餘 <b>${App.formatDuration(remSec)}</b> · 需 <b>${qNeed}</b> 題</span>
+            <span id="spRemMeta">剩餘 <b>${App.formatDuration(remSec)}</b> · 還需 <b>${qNeed}</b> 題</span>
           </div>
           <div style="font-size:13px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-weight:600">
-            每答對 1 題立即縮短 <b>1 分鐘</b> 施工時間（答錯零懲罰）
+            每答對 1 題立即縮短 <b>1 分鐘</b> 施工時間（零等待連刷，每 5 題或完工自動同步）
           </div>
           <div class="quiz-question">${esc(item.question)}</div>
           <div class="quiz-options">${optsHtml}</div>
           <div id="spFeedback" style="font-weight:800;margin-top:10px"></div>
           <div id="spExplain" class="quiz-explain" style="display:none"></div>
           <div id="spActions" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px">
-            <button type="button" class="secondary" id="spClose">稍後再答</button>
+            <button type="button" class="secondary" id="spClose">套用加速並離開</button>
             <button type="button" class="primary" id="spNext" style="display:none">下一題加速 →</button>
           </div>
+          <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · Enter 下一題</div>
         </div>
       `);
       state.quiz = session;
 
       const closeBtn = $("#spClose");
-      if (closeBtn) closeBtn.onclick = () => { clearAutoClose(); App.closeModal(); };
+      if (closeBtn) {
+        closeBtn.onclick = async () => {
+          clearAutoClose();
+          await flushSpeedups(true);
+          flushQuizAttempts(false);
+          App.closeModal();
+          App.openTileCard(q, r);
+        };
+      }
 
       const nextBtn = $("#spNext");
       if (nextBtn) {
@@ -798,47 +1065,44 @@
 
           const fb = $("#spFeedback");
           if (good) {
-            fb.style.color = "#16a34a";
-            fb.textContent = "✓ 答對了！正在套用 -3 分鐘加速…";
-            try {
-              const res = await App.api("speedup_tile", { q, r, tile_key: tk, correct_count: 1 });
-              applyKingdomUpdate(res);
-              const updatedTile = getLiveTile();
-              const newRem = App.getTileBusyRemaining(updatedTile);
-              const done = Boolean(res.completed || newRem <= 0);
-
-              if (done) {
-                const metaEl = $("#spRemMeta");
-                if (metaEl) metaEl.innerHTML = `<b style="color:#16a34a">🎉 施工完成！</b>`;
-                fb.textContent = "🎉 施工完成！設施已立即啟用！";
-                if (closeBtn) closeBtn.style.display = "none";
-                if (nextBtn) {
-                  nextBtn.textContent = "完成";
-                  nextBtn.style.display = "inline-flex";
-                  nextBtn.onclick = () => {
-                    clearAutoClose();
-                    App.closeModal();
-                    App.openTileCard(q, r);
-                  };
-                }
-                App.openTileCard(q, r);
-                if (App.renderMap) App.renderMap();
-                autoCloseTimer = setTimeout(() => {
-                  autoCloseTimer = null;
+            session.pendingSpeedups++;
+            const newRem = getProjectedRemSec();
+            if (newRem <= 0) {
+              fb.style.color = "#16a34a";
+              fb.textContent = "✓ 加速歸零！正在完工啟用設施…";
+              await flushSpeedups(false);
+              flushQuizAttempts(false);
+              const metaEl = $("#spRemMeta");
+              if (metaEl) metaEl.innerHTML = `<b style="color:#16a34a">🎉 施工完成！</b>`;
+              fb.textContent = "🎉 施工完成！設施已立即啟用！";
+              if (closeBtn) closeBtn.style.display = "none";
+              if (nextBtn) {
+                nextBtn.textContent = "完成";
+                nextBtn.style.display = "inline-flex";
+                nextBtn.onclick = () => {
+                  clearAutoClose();
                   App.closeModal();
                   App.openTileCard(q, r);
-                }, 1100);
-              } else {
-                const newQNeed = Math.max(1, Math.ceil(newRem / (CONFIG.QUIZ_SPEEDUP_SEC || 60)));
-                const metaEl = $("#spRemMeta");
-                if (metaEl) metaEl.innerHTML = `剩餘 <b>${App.formatDuration(newRem)}</b> · 需 <b>${newQNeed}</b> 題`;
-                fb.textContent = `⚡ 加速成功！剩餘時間 -1 分鐘（目前剩餘 ${App.formatDuration(newRem)}）`;
-                App.openTileCard(q, r);
-                if (nextBtn) nextBtn.style.display = "inline-flex";
+                };
               }
-            } catch (err) {
-              fb.style.color = "#dc2626";
-              fb.textContent = err.message || "加速失敗";
+              App.openTileCard(q, r);
+              if (App.renderMap) App.renderMap();
+              autoCloseTimer = setTimeout(() => {
+                autoCloseTimer = null;
+                App.closeModal();
+                App.openTileCard(q, r);
+              }, 1000);
+            } else {
+              const newQNeed = Math.max(1, Math.ceil(newRem / stepSec));
+              const metaEl = $("#spRemMeta");
+              if (metaEl) metaEl.innerHTML = `剩餘 <b>${App.formatDuration(newRem)}</b> · 還需 <b>${newQNeed}</b> 題`;
+              fb.style.color = "#16a34a";
+              fb.textContent = `⚡ 答對！剩餘時間 -1 分鐘（目前剩餘 ${App.formatDuration(newRem)}）`;
+              if (nextBtn) nextBtn.style.display = "inline-flex";
+              // 每累積 5 題在背景靜默同步一次，不卡答題手感！
+              if (session.pendingSpeedups >= 5) {
+                flushSpeedups(true);
+              }
             }
           } else {
             fb.style.color = "#64748b";
@@ -893,10 +1157,8 @@
     }
 
     async function fetchMore() {
-      App.openModal(actionTitle, `<div class="quiz-clean"><p class="info-text">正在準備動工題目…</p></div>`);
       try {
-        const res = await App.api("get_questions", { category: state.category || "all", count: Math.min(10, Math.max(5, req - passed + 2)) });
-        if (Array.isArray(res.categories)) state.categories = res.categories;
+        const res = await getQuestionsFast(state.category || "all", Math.min(12, Math.max(6, req - passed + 2)));
         pool = res.questions || [];
         idx = 0;
         if (!pool.length) {
@@ -919,13 +1181,15 @@
       const optsHtml = (item.options || []).map((opt, i) =>
         `<button type="button" class="quiz-opt" data-gate-opt="${i}">${letters[i] || i + 1}． ${esc(opt)}</button>`
       ).join("");
+      const pct = Math.min(100, Math.round((passed / req) * 100));
 
       App.openModal(actionTitle, `
         <div class="quiz-clean">
           <div class="quiz-meta">
             <span>${esc(actionSummary)}</span>
-            <span>累積進度：<b>${passed} / ${req}</b> 題（可隨時先離開、進度自動保存）</span>
+            <span id="gateProgText">累積進度：<b>${passed} / ${req}</b> 題（進度自動保存）</span>
           </div>
+          <div class="quiz-prog-track"><div id="gateProgFill" class="quiz-prog-fill" style="width:${pct}%"></div></div>
           <div class="quiz-question">${esc(item.question)}</div>
           <div class="quiz-options">${optsHtml}</div>
           <div id="gateFeedback" style="font-weight:800;margin-top:10px"></div>
@@ -934,11 +1198,14 @@
             <button type="button" class="secondary" id="gateCancel">儲存進度先離開</button>
             <button type="button" class="primary" id="gateNext" style="display:none">下一題 →</button>
           </div>
+          <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · Enter 下一題</div>
         </div>
       `);
+      state.quiz = { onClose: () => flushQuizAttempts(false) };
 
       let answered = false;
       $("#gateCancel").onclick = () => {
+        flushQuizAttempts(false);
         App.closeModal();
         if (state.selected) App.openTileCard(state.selected.q, state.selected.r);
       };
@@ -954,16 +1221,7 @@
 
           if (good) App.sfx?.correct?.();
           else App.sfx?.wrong?.();
-
-          if (item.id) {
-            App.api("record_quiz_attempt", { question_id: item.id, correct: good })
-              .then((r) => {
-                if (r && Array.isArray(r.assignments)) {
-                  state.assignments = r.assignments;
-                  App.updateHUD();
-                }
-              }).catch(() => {});
-          }
+          recordQuizAttempt(item.id, good);
 
           document.querySelectorAll("[data-gate-opt]").forEach((b, i) => {
             b.disabled = true;
@@ -982,9 +1240,14 @@
           if (good) {
             passed++;
             if (progKey) setActionQuizProgress(progKey, passed);
+            const pFill = $("#gateProgFill");
+            if (pFill) pFill.style.width = `${Math.min(100, Math.round((passed / req) * 100))}%`;
+            const pTxt = $("#gateProgText");
+            if (pTxt) pTxt.innerHTML = `累積進度：<b>${passed} / ${req}</b> 題（進度自動保存）`;
             if (passed >= req) {
               fb.style.color = "#16a34a";
               fb.textContent = `✓ 已集滿 ${passed}/${req} 題！正在付資源並啟動施工…`;
+              flushQuizAttempts(false);
               try {
                 await onSuccess();
                 if (progKey) setActionQuizProgress(progKey, 0);
@@ -1144,10 +1407,8 @@
     }
 
     async function loadBatch() {
-      App.openModal("📚 王國知識補給", `<p class="info-text">正在準備 5 題練習題…</p>`);
       try {
-        const res = await App.api("get_questions", { category: state.category || "all", count: 5 });
-        if (Array.isArray(res.categories)) state.categories = res.categories;
+        const res = await getQuestionsFast(state.category || "all", 5);
         session.questions = res.questions || [];
         session.index = 0;
         session.answered = false;
@@ -1198,8 +1459,10 @@
             <button type="button" class="secondary" id="hqLeave">領取離開</button>
             <button type="button" class="primary" id="hqNext" style="display:none">${session.index + 1 < session.questions.length ? "下一題 →" : "領取並繼續下一批 →"}</button>
           </div>
+          <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · Enter 下一題</div>
         </div>
       `);
+      state.quiz = session;
 
       $("#hqCatSelect").onchange = async (e) => {
         await claimPending(true);
@@ -1242,19 +1505,37 @@
           session.index++;
           renderQuestion();
         } else {
-          await claimPending(false);
+          // 背景靜默結算獎勵與作答紀錄，立即 0ms 切進下一批！
+          claimPending(true);
+          flushQuizAttempts(false);
           loadBatch();
         }
       };
 
       $("#hqLeave").onclick = async () => {
         await claimPending(true);
+        flushQuizAttempts(false);
         state.quiz = null;
         App.closeModal();
       };
     }
 
-    session.onClose = () => { claimPending(true); };
+    session.onClose = () => {
+      claimPending(true);
+      flushQuizAttempts(false);
+    };
+    session.onKeepaliveUnload = () => {
+      if (session.pendingCorrect > 0 && state.token) {
+        const count = session.pendingCorrect;
+        session.pendingCorrect = 0;
+        fetch(App.API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "apikey": App.SUPABASE_PUBLISHABLE_KEY, "x-game-session": state.token },
+          body: JSON.stringify({ action: "quiz_reward", correct_count: count }),
+          keepalive: true
+        }).catch(() => {});
+      }
+    };
     await loadBatch();
   };
 
@@ -1409,6 +1690,13 @@
     }
 
     if (prog) {
+      prog.classList.add("clickable");
+      prog.title = "點擊定位我軍目前位置";
+      prog.onclick = () => {
+        if (state.siege && state.siege.army && App.centerOnTile) {
+          App.centerOnTile(state.siege.army.q, state.siege.army.r);
+        }
+      };
       if (isClashing) {
         prog.textContent = `⚔️ 兵營守軍交戰 ${Math.max(0, Math.round(s.soldiersLeft))} vs ${Math.max(0, Math.round(s.enemyArmy.soldiers))}`;
       } else if (isSiegingTile) {
@@ -1900,16 +2188,15 @@
     if (!s || s.finishing) return;
     s.pausedForQuiz = true;
 
-    App.openModal("⚡ 答題加速衝鋒", `<p class="info-text">正在抽取突擊題目（答題期間已暫停敵方箭塔與守軍攻擊）…</p>`);
     try {
-      const res = await App.api("get_questions", { category: state.category || "all", count: 3 });
-      if (Array.isArray(res.categories)) state.categories = res.categories;
+      const res = await getQuestionsFast(state.category || "all", 5);
       const questions = res.questions || [];
       if (!questions.length) throw new Error("目前題庫尚無題目。");
 
       let idx = 0;
       const quizSession = {
         onClose: () => {
+          flushQuizAttempts(false);
           if (state.siege) {
             state.siege.pausedForQuiz = false;
             if (App.renderMap) App.renderMap();
@@ -1942,8 +2229,10 @@
               <button type="button" class="secondary" id="sqBack">返回戰場</button>
               <button type="button" class="primary" id="sqNext" style="display:none">再答一題衝鋒 →</button>
             </div>
+            <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · Enter 下一題</div>
           </div>
         `);
+        state.quiz = quizSession;
 
         let answered = false;
         document.querySelectorAll("[data-sq-opt]").forEach((btn) => {
@@ -2446,6 +2735,9 @@
     const activeList = list.filter((a) => a && a.is_active !== false);
 
     if (autoOnEnter && activeList.length === 0) {
+      if (App.maybeShowOnboarding && App.maybeShowOnboarding(180)) {
+        return;
+      }
       if (App.checkOfflineAttackAlert && Array.isArray(state.recentAttacks) && state.recentAttacks.length > 0) {
         App.checkOfflineAttackAlert(state.recentAttacks);
       }

@@ -68,7 +68,7 @@ window.HexRealm = window.HexRealm || {};
   };
 
   const DIST_MIN = 10;
-  const DIST_MAX = 42;
+  const DIST_MAX = 56;
   const DIST_DEFAULT = 22;
 
   // 保存 map.js 原始函式
@@ -922,13 +922,13 @@ window.HexRealm = window.HexRealm || {};
 
     ensureSharedResources();
 
-    // 場景、晴空與距離霧
+    // 場景、晴空與通透遠景霧（配合半徑 24 格廣闊視野，不發白糊遠景）
     scene = new THREE.Scene();
     scene.background = new THREE.Color("#a5d8ff");
-    scene.fog = new THREE.Fog("#bae6fd", 34, 82);
+    scene.fog = new THREE.Fog("#bae6fd", 54, 138);
 
     // 透視相機
-    camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.5, 160);
+    camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.5, 220);
 
     // 日光照明與軟陰影
     hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x3b82f6, 0.78);
@@ -2570,12 +2570,13 @@ window.HexRealm = window.HexRealm || {};
       dome.scale.set(sc, sc, sc);
     });
 
-    // 2. 脈動攻城目標環
-    if (siege.targetKey) {
-      const { q, r } = App.parseTileKey(siege.targetKey);
+    // 2. 脈動攻城目標環（開戰第 1 秒即鎖定玩家指定的 goalQ/goalR，行軍途中也一眼看清目標！）
+    const ringTargetKey = siege.targetKey || (siege.army && typeof siege.army.goalQ === "number" ? App.tileKey(siege.army.goalQ, siege.army.goalR) : null);
+    if (ringTargetKey) {
+      const { q, r } = App.parseTileKey(ringTargetKey);
       const p = hexTo3D(q, r);
       targetHexRing.position.set(p.x, GROUND_Y + 0.045, p.z);
-      const isShielded = activeShieldKeys.has(siege.targetKey);
+      const isShielded = activeShieldKeys.has(ringTargetKey);
       targetHexRing.material.color.setHex(isShielded ? 0x06b6d4 : 0xef4444);
       const sc = 0.96 + pulse * 0.07;
       targetHexRing.scale.set(sc, 1, sc);

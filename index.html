@@ -11,23 +11,37 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261229e" />
+  <link rel="stylesheet" href="css/style.css?v=20261230a" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
-  <script defer src="js/config.js?v=20261229e"></script>
-  <script defer src="js/sound.js?v=20261229e"></script>
-  <script defer src="js/map.js?v=20261229e"></script>
-  <script defer src="js/map3d.js?v=20261229e"></script>
-  <script defer src="js/auth.js?v=20261229e"></script>
-  <script defer src="js/guilds.js?v=20261229e"></script>
-  <script defer src="js/gameplay.js?v=20261229e"></script>
-  <script defer src="js/admin.js?v=20261229e"></script>
-  <script defer src="js/main.js?v=20261229e"></script>
+  <script defer src="js/config.js?v=20261230a"></script>
+  <script defer src="js/sound.js?v=20261230a"></script>
+  <script defer src="js/map.js?v=20261230a"></script>
+  <script defer src="js/map3d.js?v=20261230a"></script>
+  <script defer src="js/auth.js?v=20261230a"></script>
+  <script defer src="js/guilds.js?v=20261230a"></script>
+  <script defer src="js/gameplay.js?v=20261230a"></script>
+  <script defer src="js/admin.js?v=20261230a"></script>
+  <script defer src="js/main.js?v=20261230a"></script>
 </head>
 <body>
-  <!-- Auth Overlay -->
-  <div id="authOverlay" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <!-- Boot Splash Loader (在判定登入前先平滑載入，避免閃現登入視窗) -->
+  <div id="bootSplash" class="boot-splash" role="status" aria-live="polite" aria-label="六角王國載入中">
+    <div class="boot-splash-card">
+      <div class="boot-hex-wrap" aria-hidden="true">
+        <div class="boot-hex-ring"></div>
+        <div class="boot-hex-core">👑</div>
+      </div>
+      <h1 class="boot-title">六角王國</h1>
+      <p class="boot-sub">HEX REALM</p>
+      <div class="boot-bar"><div id="bootProgressFill" class="boot-bar-fill"></div></div>
+      <div id="bootStatusText" class="boot-status">正在啟動王國引擎…</div>
+    </div>
+  </div>
+
+  <!-- Auth Overlay (預設 hidden，確認未登入才平滑顯示) -->
+  <div id="authOverlay" class="auth-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <div class="auth-card">
       <div class="auth-brand">
         <div class="auth-emblem" aria-hidden="true">⬡</div>

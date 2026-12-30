@@ -19,6 +19,28 @@
     }
   }
 
+  App.setBootSplash = function (pct, text) {
+    const fill = $("#bootProgressFill");
+    const status = $("#bootStatusText");
+    if (fill && typeof pct === "number") {
+      fill.style.width = `${Math.max(5, Math.min(100, pct))}%`;
+    }
+    if (status && typeof text === "string") {
+      status.textContent = text;
+    }
+  };
+
+  App.hideBootSplash = function (delayMs = 180) {
+    const el = $("#bootSplash");
+    if (!el || el.classList.contains("fade-out")) return;
+    setTimeout(() => {
+      el.classList.add("fade-out");
+      setTimeout(() => {
+        el.style.display = "none";
+      }, 380);
+    }, delayMs);
+  };
+
   App.applySessionPayload = function (res) {
     if (res.token) {
       state.token = res.token;
@@ -33,6 +55,7 @@
     state.kingdom = res.kingdom || null;
     state.unreadBattles = Number(res.unread_battles ?? res.kingdom?.unread_battles ?? 0);
     state.categories = Array.isArray(res.categories) ? res.categories : [];
+    state.quizVersion = String(res.quiz_version || "");
     state.assignments = Array.isArray(res.assignments) ? res.assignments : [];
     state.announcements = Array.isArray(res.announcements) ? res.announcements : [];
     state.pendingProposals = Number(res.pending_guild_proposals_count || 0);
@@ -50,14 +73,14 @@
     if (App.openAnnouncementsModal && state.announcements.length > 0) {
       setTimeout(() => {
         if (App.openAnnouncementsModal) App.openAnnouncementsModal(true);
-      }, 420);
-    } else if (App.maybeShowOnboarding && App.maybeShowOnboarding()) {
+      }, 520);
+    } else if (App.maybeShowOnboarding && App.maybeShowOnboarding(520)) {
       // 新手導覽已自動排程顯示
     } else if (App.checkOfflineAttackAlert && state.recentAttacks.length > 0) {
       const attacks = state.recentAttacks;
       setTimeout(() => {
         if (App.checkOfflineAttackAlert) App.checkOfflineAttackAlert(attacks);
-      }, 550);
+      }, 620);
     }
   };
 
@@ -218,7 +241,10 @@
       const res = await App.api(action, { username: authPending.username, password });
       App.applySessionPayload(res);
       App.setConnection("載入王國版圖…", false);
-      await App.loadWorldKingdoms();
+      await Promise.all([
+        App.loadWorldKingdoms(),
+        App.syncQuizBankCache ? App.syncQuizBankCache(res.quiz_version).catch(() => {}) : Promise.resolve()
+      ]);
       App.initPresence();
       if (App.centerOnHome) App.centerOnHome();
     } catch (err) {
@@ -229,28 +255,40 @@
   };
 
   App.tryRestoreSession = async function () {
+    App.setBootSplash(24, "檢查領主登入狀態…");
     if (!state.token) {
+      App.setBootSplash(100, "歡迎來到六角王國");
       const overlay = $("#authOverlay");
       if (overlay) overlay.classList.remove("hidden");
-      App.showAuthStep1();
+      App.hideBootSplash(220);
+      setTimeout(() => App.showAuthStep1(), 240);
       return;
     }
     App.setConnection("驗證領主權限…", false);
+    App.setBootSplash(42, "驗證領主憑證中…");
     try {
       const res = await App.api("me");
       App.applySessionPayload(res);
-      await App.loadWorldKingdoms();
+      App.setBootSplash(68, "載入世界版圖與本機題庫…");
+      await Promise.all([
+        App.loadWorldKingdoms(),
+        App.syncQuizBankCache ? App.syncQuizBankCache(res.quiz_version).catch(() => {}) : Promise.resolve()
+      ]);
       App.initPresence();
       if (App.centerOnHome) App.centerOnHome();
+      App.setBootSplash(100, "王國就緒，歡迎歸來！");
+      App.hideBootSplash(200);
     } catch {
       state.token = "";
       localStorage.removeItem(App.SESSION_STORAGE_KEY);
       localStorage.removeItem("star_sector_session_v1");
       localStorage.removeItem("island_quest_session_v2");
       App.setConnection("待登入…", false);
+      App.setBootSplash(100, "請重新登入王國");
       const overlay = $("#authOverlay");
       if (overlay) overlay.classList.remove("hidden");
-      App.showAuthStep1();
+      App.hideBootSplash(220);
+      setTimeout(() => App.showAuthStep1(), 240);
     }
   };
 
