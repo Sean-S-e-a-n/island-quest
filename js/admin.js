@@ -8,6 +8,12 @@
   let adminAccountsCache = [];
   let selectedAccountIds = new Set();
   let adminAccClassFilter = "all";
+  let adminQuizRankCache = [];
+  let adminQuizRankToday = "";
+  let adminQuizRankClass = "all";
+  let adminQuizRankSort = "correct";
+  let adminQuizRankIncludeStaff = false;
+  let adminQuizRankKeyword = "";
   let adminQuestionsCache = [];
   let adminQCategory = "all";
   let parsedImportData = null;
@@ -27,6 +33,7 @@
       "🛠 管理員後台",
       `<div class="tabs">
         <button class="tab-btn ${tab === "accounts" ? "active" : ""}" id="tabAccounts">👥 使用者清單</button>
+        <button class="tab-btn ${tab === "quiz_rank" ? "active" : ""}" id="tabQuizRank">🏆 學校答題排行</button>
         <button class="tab-btn ${tab === "add_user" ? "active" : ""}" id="tabAddUser">➕ 增加使用者</button>
         <button class="tab-btn ${tab === "bulk_users" ? "active" : ""}" id="tabBulkUsers">📥 批量增加使用者</button>
         <button class="tab-btn ${tab === "questions" ? "active" : ""}" id="tabQuestions">📚 題庫管理（JSON）</button>
@@ -38,6 +45,7 @@
       true
     );
     $("#tabAccounts").onclick = () => App.openAdminPanel("accounts");
+    $("#tabQuizRank").onclick = () => App.openAdminPanel("quiz_rank");
     $("#tabAddUser").onclick = () => App.openAdminPanel("add_user");
     $("#tabBulkUsers").onclick = () => App.openAdminPanel("bulk_users");
     $("#tabQuestions").onclick = () => App.openAdminPanel("questions");
@@ -46,6 +54,7 @@
     $("#tabAnnouncements").onclick = () => App.openAdminPanel("announcements");
 
     if (tab === "accounts") loadAdminAccounts();
+    else if (tab === "quiz_rank") loadAdminQuizLeaderboard();
     else if (tab === "add_user") renderAdminAddUser();
     else if (tab === "bulk_users") renderAdminBulkUsers();
     else if (tab === "questions") loadAdminQuestions("#adminBody");
@@ -53,6 +62,288 @@
     else if (tab === "announcements") loadAdminAnnouncements();
     else loadAdminQuota();
   };
+
+  /* -------------------- 1B. 學校答題排行榜（僅管理員可見） -------------------- */
+  async function loadAdminQuizLeaderboard() {
+    if (state.role !== "admin") return;
+    $("#adminBody").innerHTML = `<p class="info-text">載入全校答題統計與排行榜中…</p>`;
+    try {
+      const res = await App.api("admin_quiz_leaderboard");
+      adminQuizRankCache = Array.isArray(res.rows) ? res.rows : [];
+      adminQuizRankToday = String(res.today || "");
+      renderAdminQuizLeaderboard();
+    } catch (err) {
+      $("#adminBody").innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
+    }
+  }
+
+  function formatQuizTime(iso) {
+    if (!iso) return "尚未作答";
+    try {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "尚未作答";
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mi = String(d.getMinutes()).padStart(2, "0");
+      return `${mm}/${dd} ${hh}:${mi}`;
+    } catch {
+      return "尚未作答";
+    }
+  }
+
+  function exportQuizLeaderboardCSV(list) {
+    const headers = ["名次", "班級", "帳號", "姓名", "身分", "累計答對題數", "總作答題數", "正確率(%)", "今日答對", "最後作答時間"];
+    const escCsv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [headers.map(escCsv).join(",")];
+    list.forEach((r, idx) => {
+      const roleLabel = r.role === "admin" ? "管理員" : r.role === "teacher" ? "教師" : "學員";
+      lines.push([
+        idx + 1,
+        r.class_name || "未分班",
+        r.username,
+        r.display_name || r.username,
+        roleLabel,
+        r.quiz_total_correct || 0,
+        r.quiz_total_attempts || 0,
+        r.quiz_total_attempts > 0 ? `${r.accuracy}%` : "-",
+        r.today_correct || 0,
+        r.last_quiz_at ? new Date(r.last_quiz_at).toLocaleString("zh-TW", { hour12: false }) : "尚未作答"
+      ].map(escCsv).join(","));
+    });
+    const bom = "\uFEFF";
+    const blob = new Blob([bom + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const clsTag = adminQuizRankClass === "all" ? "全校" : adminQuizRankClass;
+    const dateTag = adminQuizRankToday || new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `六角王國_答題排行榜_${clsTag}_${dateTag}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    App.toast?.(`已匯出「${clsTag}」答題排行榜（共 ${list.length} 人）`, "ok");
+  }
+
+  function renderAdminQuizLeaderboard() {
+    if (state.role !== "admin") return;
+    const basePool = adminQuizRankIncludeStaff
+      ? adminQuizRankCache.slice()
+      : adminQuizRankCache.filter((r) => r.role === "student");
+
+    const classes = Array.from(new Set(basePool.map((r) => r.class_name || "未分班"))).sort();
+    if (adminQuizRankClass !== "all" && !classes.includes(adminQuizRankClass)) {
+      adminQuizRankClass = "all";
+    }
+
+    const kw = adminQuizRankKeyword.trim().toLowerCase();
+    const filtered = basePool.filter((r) => {
+      if (adminQuizRankClass !== "all" && (r.class_name || "未分班") !== adminQuizRankClass) return false;
+      if (!kw) return true;
+      return (
+        String(r.username || "").toLowerCase().includes(kw) ||
+        String(r.display_name || "").toLowerCase().includes(kw) ||
+        String(r.class_name || "").toLowerCase().includes(kw)
+      );
+    });
+
+    filtered.sort((a, b) => {
+      if (adminQuizRankSort === "today") {
+        if (b.today_correct !== a.today_correct) return b.today_correct - a.today_correct;
+        if (b.quiz_total_correct !== a.quiz_total_correct) return b.quiz_total_correct - a.quiz_total_correct;
+      } else if (adminQuizRankSort === "accuracy") {
+        const aHas = a.quiz_total_attempts > 0 ? 1 : 0;
+        const bHas = b.quiz_total_attempts > 0 ? 1 : 0;
+        if (bHas !== aHas) return bHas - aHas;
+        if (b.accuracy !== a.accuracy) return b.accuracy - a.accuracy;
+        if (b.quiz_total_correct !== a.quiz_total_correct) return b.quiz_total_correct - a.quiz_total_correct;
+      } else {
+        if (b.quiz_total_correct !== a.quiz_total_correct) return b.quiz_total_correct - a.quiz_total_correct;
+        if (b.accuracy !== a.accuracy) return b.accuracy - a.accuracy;
+      }
+      return String(a.username).localeCompare(String(b.username));
+    });
+
+    // 計算統計摘要
+    const totalCorrectSum = filtered.reduce((s, r) => s + (r.quiz_total_correct || 0), 0);
+    const totalAttemptsSum = filtered.reduce((s, r) => s + (r.quiz_total_attempts || 0), 0);
+    const todayCorrectSum = filtered.reduce((s, r) => s + (r.today_correct || 0), 0);
+    const activeLearners = filtered.filter((r) => (r.quiz_total_correct || 0) > 0).length;
+    const avgAcc = totalAttemptsSum > 0 ? Math.round((totalCorrectSum / totalAttemptsSum) * 1000) / 10 : 0;
+    const maxCorrect = Math.max(1, ...filtered.map((r) => r.quiz_total_correct || 0));
+
+    // 班級彙總（全校檢視時顯示各班競賽對比）
+    const classMap = new Map();
+    for (const r of basePool) {
+      const cls = r.class_name || "未分班";
+      if (!classMap.has(cls)) {
+        classMap.set(cls, { cls, members: 0, active: 0, correct: 0, attempts: 0, today: 0 });
+      }
+      const c = classMap.get(cls);
+      c.members++;
+      if ((r.quiz_total_correct || 0) > 0) c.active++;
+      c.correct += r.quiz_total_correct || 0;
+      c.attempts += r.quiz_total_attempts || 0;
+      c.today += r.today_correct || 0;
+    }
+    const classStats = Array.from(classMap.values()).sort((a, b) => b.correct - a.correct);
+
+    // Top 3 頒獎台
+    const top3 = filtered.slice(0, 3);
+    const medals = ["🥇", "🥈", "🥉"];
+    const podiumCls = ["rank-1", "rank-2", "rank-3"];
+    const podiumHtml = top3.length > 0
+      ? `<div class="school-podium">
+          ${top3.map((r, i) => `
+            <div class="podium-card ${podiumCls[i]}">
+              <div class="podium-medal">${medals[i]} 第 ${i + 1} 名</div>
+              <div class="podium-name">${esc(r.display_name)}</div>
+              <div class="podium-sub">${esc(r.class_name)} · ${esc(r.username)}</div>
+              <div class="podium-score"><b>${(r.quiz_total_correct || 0).toLocaleString()}</b> 題</div>
+              <div class="podium-meta">正確率 ${r.quiz_total_attempts > 0 ? `${r.accuracy}%` : "—"} · 今日 +${r.today_correct || 0}</div>
+            </div>
+          `).join("")}
+        </div>`
+      : "";
+
+    // 班級總覽橫條
+    const classSummaryHtml = classStats.length > 1
+      ? `<div class="school-class-strip">
+          ${classStats.map((c, idx) => {
+            const avgPer = c.members > 0 ? Math.round((c.correct / c.members) * 10) / 10 : 0;
+            const cAcc = c.attempts > 0 ? Math.round((c.correct / c.attempts) * 100) : 0;
+            const isSel = adminQuizRankClass === c.cls;
+            return `
+              <button type="button" class="class-stat-chip ${isSel ? "active" : ""}" data-qrank-cls="${esc(c.cls)}">
+                <div class="csc-top"><span>#${idx + 1} ${esc(c.cls)}</span><b>${c.correct.toLocaleString()} 題</b></div>
+                <div class="csc-sub">${c.members}人 · 人均 ${avgPer}題 · 正確率 ${cAcc}%</div>
+              </button>
+            `;
+          }).join("")}
+        </div>`
+      : "";
+
+    const classOpts = [`<option value="all" ${adminQuizRankClass === "all" ? "selected" : ""}>全部班級（全校）</option>`]
+      .concat(classes.map((c) => `<option value="${esc(c)}" ${adminQuizRankClass === c ? "selected" : ""}>${esc(c)}</option>`))
+      .join("");
+
+    const rowsHtml = filtered.map((r, idx) => {
+      const rank = idx + 1;
+      const rankCell = rank <= 3
+        ? `<span class="rank-medal-badge r${rank}">${medals[rank - 1]} ${rank}</span>`
+        : `<span class="rank-num-badge">#${rank}</span>`;
+      const pct = Math.min(100, Math.round(((r.quiz_total_correct || 0) / maxCorrect) * 100));
+      const accColor = r.quiz_total_attempts === 0 ? "#94a3b8" : r.accuracy >= 80 ? "#059669" : r.accuracy >= 60 ? "#2563eb" : "#d97706";
+      const roleTag = r.role === "admin"
+        ? ` <span class="pill admin" style="font-size:10px;padding:1px 6px">管理員</span>`
+        : r.role === "teacher"
+          ? ` <span class="pill" style="font-size:10px;padding:1px 6px;background:#eef2ff;color:#4338ca">教師</span>`
+          : "";
+      return `<tr>
+        <td style="text-align:center;width:64px">${rankCell}</td>
+        <td><span class="pill student">${esc(r.class_name)}</span></td>
+        <td><b>${esc(r.display_name)}</b>${roleTag}<br><small style="color:#64748b">${esc(r.username)}${r.is_active ? "" : "（停用）"}</small></td>
+        <td style="min-width:150px">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:6px">
+            <b style="font-size:15px;color:#0f172a">${(r.quiz_total_correct || 0).toLocaleString()} 題</b>
+            <small style="color:#64748b">/ ${(r.quiz_total_attempts || 0).toLocaleString()} 次</small>
+          </div>
+          <div class="qrank-bar"><div class="qrank-bar-fill" style="width:${pct}%"></div></div>
+        </td>
+        <td style="font-weight:800;color:${accColor}">${r.quiz_total_attempts > 0 ? `${r.accuracy}%` : "—"}</td>
+        <td>${r.today_correct > 0 ? `<span class="pill ok">+${r.today_correct} 題</span>` : `<span style="color:#94a3b8">0</span>`}</td>
+        <td><small style="color:#64748b">${esc(formatQuizTime(r.last_quiz_at))}</small></td>
+      </tr>`;
+    }).join("");
+
+    $("#adminBody").innerHTML = `
+      <div class="admin-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <div>
+            <h3 style="margin:0;display:flex;align-items:center;gap:8px">🏆 學校答題排行榜 <span class="pill admin">🔒 僅管理員可見</span></h3>
+            <p class="info-text" style="margin:4px 0 0">即時統計每位學生的累計答對題數、正確率與今日進度（涵蓋主答題、升級擴張、加速與攻城全部題目）</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="secondary sm-btn" id="btnRefreshQuizRank">🔄 重新整理</button>
+            <button type="button" class="primary sm-btn" id="btnExportQuizCsv" ${filtered.length === 0 ? "disabled" : ""}>📥 匯出 Excel (CSV)</button>
+          </div>
+        </div>
+
+        <div class="school-kpi-grid">
+          <div class="school-kpi"><small>累計答對總題數</small><b>${totalCorrectSum.toLocaleString()}</b><span>題</span></div>
+          <div class="school-kpi"><small>今日答對 (${esc(adminQuizRankToday || "今日")})</small><b>+${todayCorrectSum.toLocaleString()}</b><span>題</span></div>
+          <div class="school-kpi"><small>有作答人數</small><b>${activeLearners}</b><span>/ ${filtered.length} 人</span></div>
+          <div class="school-kpi"><small>整體平均正確率</small><b>${avgAcc}%</b><span>(${totalAttemptsSum.toLocaleString()}次)</span></div>
+        </div>
+
+        ${classSummaryHtml}
+        ${podiumHtml}
+
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0">
+          <select id="qRankClassFilter" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a">${classOpts}</select>
+          <select id="qRankSortSelect" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a">
+            <option value="correct" ${adminQuizRankSort === "correct" ? "selected" : ""}>依「累計答對題數」排序</option>
+            <option value="today" ${adminQuizRankSort === "today" ? "selected" : ""}>依「今日答對題數」排序</option>
+            <option value="accuracy" ${adminQuizRankSort === "accuracy" ? "selected" : ""}>依「正確率」排序</option>
+          </select>
+          <input id="qRankSearch" value="${esc(adminQuizRankKeyword)}" placeholder="搜尋學生姓名、帳號或班級…" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;width:200px">
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#475569;cursor:pointer;margin-left:auto">
+            <input type="checkbox" id="qRankIncludeStaff" ${adminQuizRankIncludeStaff ? "checked" : ""}> 包含教師／管理員
+          </label>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="text-align:center">名次</th>
+                <th>班級</th>
+                <th>學生姓名 / 帳號</th>
+                <th>累計答對 / 總作答</th>
+                <th>正確率</th>
+                <th>今日答對</th>
+                <th>最後作答</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml || '<tr><td colspan="7" style="text-align:center;color:#64748b">目前沒有符合篩選條件的帳號資料</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    $("#btnRefreshQuizRank").onclick = () => loadAdminQuizLeaderboard();
+    $("#btnExportQuizCsv").onclick = () => exportQuizLeaderboardCSV(filtered);
+    $("#qRankClassFilter").onchange = (e) => {
+      adminQuizRankClass = e.target.value;
+      renderAdminQuizLeaderboard();
+    };
+    $("#qRankSortSelect").onchange = (e) => {
+      adminQuizRankSort = e.target.value;
+      renderAdminQuizLeaderboard();
+    };
+    $("#qRankIncludeStaff").onchange = (e) => {
+      adminQuizRankIncludeStaff = e.target.checked;
+      renderAdminQuizLeaderboard();
+    };
+    $("#qRankSearch").oninput = (e) => {
+      const pos = e.target.selectionStart;
+      adminQuizRankKeyword = e.target.value;
+      renderAdminQuizLeaderboard();
+      const inp = $("#qRankSearch");
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(pos, pos);
+      }
+    };
+    document.querySelectorAll("[data-qrank-cls]").forEach((btn) => {
+      btn.onclick = () => {
+        const cls = btn.dataset.qrankCls;
+        adminQuizRankClass = adminQuizRankClass === cls ? "all" : cls;
+        renderAdminQuizLeaderboard();
+      };
+    });
+  }
 
   /* -------------------- 1. 使用者清單 -------------------- */
   async function loadAdminAccounts() {
@@ -105,6 +396,8 @@
       const k = App.worldKingdoms?.[a.id];
       const territories = Number(a.territories ?? (k?.tiles ? Object.keys(k.tiles).length : 0));
       const trophies = Number(a.trophies ?? k?.trophies ?? 0);
+      const qCorrect = Number(a.quiz_total_correct ?? 0);
+      const qAttempts = Number(a.quiz_total_attempts ?? 0);
       return `<tr>
         <td style="text-align:center;width:36px">
           <input type="checkbox" class="acc-chk" data-sel-acc="${a.id}" ${checked ? "checked" : ""} ${isSelf ? "disabled title='無法刪除自己的帳號'" : ""} style="width:16px;height:16px;cursor:${isSelf ? "not-allowed" : "pointer"}">
@@ -113,7 +406,7 @@
         <td>${esc(a.display_name || a.username)}<br><small style="color:#64748b">${esc(a.class_name || "未填班級")}</small></td>
         <td>${roleBadge}${statusBadge}</td>
         <td>${pwdBadge}</td>
-        <td>⬡ ${territories} 格<br><small style="color:#b45309">🏆 ${trophies.toLocaleString()}</small></td>
+        <td><b style="color:#059669">✓ 答對 ${qCorrect.toLocaleString()} 題</b>${qAttempts > 0 ? ` <small style="color:#64748b">(${Math.round((qCorrect / qAttempts) * 100)}%)</small>` : ""}<br><small style="color:#64748b">⬡ ${territories} 格 · 🏆 ${trophies.toLocaleString()}</small></td>
         <td>
          <div class="actions-inline">
           <button class="secondary sm-btn" data-act="setpwd" data-id="${a.id}" data-user="${esc(a.username)}">🔑 改密碼</button>
