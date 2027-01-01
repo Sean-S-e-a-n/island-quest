@@ -1624,18 +1624,21 @@
 
               if (res.passed) {
                 triggerQuizSuccessJuice(recBtn, `🎙️ ${res.score}分 · 開始擴張！`);
-                if (curItem.id) recordQuizAttempt(curItem.id, true);
+                if (curItem.id) {
+                  recordQuizAttempt(curItem.id, true);
+                  flushQuizAttempts(false);
+                }
                 recBtn.textContent = "✓ 唸讀過關！正在佔領…";
                 try {
                   const expRes = await App.api("expand_tile", { q, r, tile_key: tk, quiz_discount: false });
-                  clearActionQuizProgress(`exp_${tk}`);
+                  setActionQuizProgress(`exp_${tk}`, 0);
                   App.sfx?.build?.();
                   applyKingdomUpdate(expRes);
                   setTimeout(() => {
                     App.closeModal();
                     App.openTileCard(q, r);
-                    App.toast?.(`🎙️ 台語唸讀 ${res.score} 分過關！已開始開墾 (${q}, ${r})`, "ok");
-                  }, 950);
+                    App.toast?.(`🎙️ 台語唸讀 ${res.score} 分過關！已開始開墾 (${q}, ${r})（施工 ${expMin} 分鐘）`, "ok");
+                  }, 750);
                 } catch (err) {
                   App.toast?.(err.message || "開墾失敗", "error");
                   recBtn.disabled = false;
