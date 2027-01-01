@@ -4441,3 +4441,170 @@ html, body {
   color: #64748b;
   font-weight: 600;
 }
+
+/* ============================================================
+   Taiwanese Hokkien Speech Capture & Live Pronunciation Scoring
+============================================================ */
+.quiz-speech-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+.quiz-speech-btn:hover {
+  background: #d1fae5;
+  border-color: #10b981;
+}
+.quiz-speech-btn.recording {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.18);
+}
+.speech-capture-sentence {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+  text-align: center;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  padding: 18px 16px;
+  border-radius: 18px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  margin: 12px 0;
+}
+.speech-meter-wrap {
+  height: 7px;
+  width: 100%;
+  border-radius: 99px;
+  background: #e2e8f0;
+  overflow: hidden;
+  margin: 10px 0;
+}
+.speech-meter-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #10b981, #2563eb);
+  transition: width 0.06s linear;
+}
+.speech-score-card {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+.speech-score-card.pass {
+  background: #f0fdf4;
+  border-color: rgba(22, 163, 74, 0.28);
+}
+.speech-score-card.fail {
+  background: #fffbeb;
+  border-color: rgba(217, 119, 6, 0.28);
+}
+.speech-score-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.speech-score-num {
+  font-size: 26px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+}
+.speech-score-card.pass .speech-score-num { color: #15803d; }
+.speech-score-card.fail .speech-score-num { color: #b45309; }
+.speech-sub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.speech-sub-item {
+  font-size: 12px;
+  color: #475569;
+  font-weight: 700;
+}
+.speech-sub-bar {
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.09);
+  margin-top: 4px;
+  overflow: hidden;
+}
+.speech-sub-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: #2563eb;
+}
+.speech-score-card.pass .speech-sub-bar i { background: #10b981; }
+.speech-feedback {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  margin-top: 8px;
+}
+
+/* 答對微粒子慶祝＋連對浮字 */
+.quiz-burst-layer {
+  position: fixed;
+  z-index: 420;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+}
+.quiz-burst-layer .qb-dot {
+  position: absolute;
+  left: -3.5px;
+  top: -3.5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  animation: qbBurst 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.quiz-burst-layer .qb-pop {
+  position: absolute;
+  left: 0;
+  top: -12px;
+  transform: translate(-50%, 0);
+  white-space: nowrap;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #fef08a;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+  animation: qbFloatUp 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes qbBurst {
+  0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.25); }
+}
+@keyframes qbFloatUp {
+  0%   { opacity: 0; transform: translate(-50%, 8px) scale(0.88); }
+  20%  { opacity: 1; transform: translate(-50%, -14px) scale(1.04); }
+  75%  { opacity: 1; transform: translate(-50%, -32px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(0.96); }
+}
+.quiz-opt.correct {
+  animation: quizOptPop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes quizOptPop {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.028); }
+  100% { transform: scale(1); }
+}

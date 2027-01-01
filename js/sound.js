@@ -101,28 +101,31 @@ window.HexRealm = window.HexRealm || {};
       } catch (_) {}
     },
 
-    correct: function () {
+    correct: function (combo) {
       try {
+        // 連對越多題音階越高（最多升 7 個半音），聽覺爽感十足！
+        const step = Math.max(0, Math.min(7, (Number(combo) || 1) - 1));
+        const mul = Math.pow(2, step / 12);
         playTone({
           type: "sine",
-          freq: 523.25, // C5
+          freq: 523.25 * mul, // C5+
           duration: 0.11,
           gain: 0.10,
           delay: 0
         });
         playTone({
           type: "sine",
-          freq: 659.25, // E5
+          freq: 659.25 * mul, // E5+
           duration: 0.12,
           gain: 0.105,
-          delay: 0.065
+          delay: 0.06
         });
         playTone({
           type: "triangle",
-          freq: 783.99, // G5
-          duration: 0.18,
-          gain: 0.11,
-          delay: 0.13
+          freq: 783.99 * mul, // G5+
+          duration: 0.20,
+          gain: 0.115,
+          delay: 0.12
         });
       } catch (_) {}
     },

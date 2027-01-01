@@ -479,9 +479,58 @@
     }
   });
 
+  /* -------------------- 答題連擊慶祝特效（微粒子＋浮動獎勵＋連對膠囊） -------------------- */
+  let quizComboStreak = 0;
+
+  function triggerQuizSuccessJuice(anchorEl, rewardText) {
+    quizComboStreak++;
+    try { App.sfx?.correct?.(quizComboStreak); } catch (_) {}
+
+    const target = anchorEl && anchorEl.getBoundingClientRect ? anchorEl : $("#modalDialog");
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.45;
+
+    const layer = document.createElement("div");
+    layer.className = "quiz-burst-layer";
+    layer.style.left = `${cx}px`;
+    layer.style.top = `${cy}px`;
+
+    const palette = ["#10b981", "#3b82f6", "#f59e0b", "#34d399", "#60a5fa", "#fbbf24"];
+    for (let i = 0; i < 12; i++) {
+      const ang = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.25;
+      const dist = 34 + Math.random() * 38;
+      const p = document.createElement("i");
+      p.className = "qb-dot";
+      p.style.background = palette[i % palette.length];
+      p.style.setProperty("--dx", `${(Math.cos(ang) * dist).toFixed(1)}px`);
+      p.style.setProperty("--dy", `${(Math.sin(ang) * dist - 14).toFixed(1)}px`);
+      layer.appendChild(p);
+    }
+
+    const labelParts = [];
+    if (quizComboStreak >= 2) labelParts.push(`🔥 連對 ×${quizComboStreak}`);
+    if (rewardText) labelParts.push(rewardText);
+    if (labelParts.length > 0) {
+      const pop = document.createElement("div");
+      pop.className = "qb-pop";
+      pop.textContent = labelParts.join(" · ");
+      layer.appendChild(pop);
+    }
+
+    document.body.appendChild(layer);
+    setTimeout(() => layer.remove(), 820);
+  }
+
+  function resetQuizCombo() {
+    quizComboStreak = 0;
+  }
+
   function renderQuizAudioBar(audioUrl) {
     const url = String(audioUrl || "").trim();
     if (!url) return "";
+    const hasMic = Boolean(App.speech && App.speech.isSupported());
     return `
       <div class="quiz-audio-bar">
         <button type="button" class="quiz-audio-btn" id="btnQuizAudio" data-audio-url="${esc(url)}">
@@ -489,13 +538,40 @@
           <span class="qa-label">播放台語語音</span>
           <span class="qa-bars" aria-hidden="true"><i></i><i></i><i></i></span>
         </button>
+        ${hasMic ? `<button type="button" class="quiz-speech-btn" id="btnQuizSpeech" data-audio-url="${esc(url)}">🎙️ 跟讀打分</button>` : ""}
         <span class="qa-hint">按 R 重聽</span>
+      </div>
+      <div id="quizSpeechArea"></div>
+    `;
+  }
+
+  function renderSpeechScoreHtml(res, myBlobUrl) {
+    const cls = res.passed ? "pass" : "fail";
+    const badge = res.passed
+      ? `<span class="pill ok">✓ 發音過關</span>`
+      : `<span class="pill warn">再試一次（滿 ${App.speech?.PASS_SCORE || 65} 分過關）</span>`;
+    return `
+      <div class="speech-score-card ${cls}">
+        <div class="speech-score-top">
+          <div><span class="speech-score-num">${res.score}</span> <small style="color:#64748b;font-weight:700">/ 100 分</small></div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            ${myBlobUrl ? `<button type="button" class="secondary sm-btn" data-replay-mine="${esc(myBlobUrl)}" style="padding:3px 9px;font-size:12px">▶ 聽我唸的</button>` : ""}
+            ${badge}
+          </div>
+        </div>
+        <div class="speech-sub-grid">
+          <div class="speech-sub-item">咬字 ${res.mfccScore}分<div class="speech-sub-bar"><i style="width:${res.mfccScore}%"></i></div></div>
+          <div class="speech-sub-item">聲調 ${res.toneScore}分<div class="speech-sub-bar"><i style="width:${res.toneScore}%"></i></div></div>
+          <div class="speech-sub-item">節奏 ${res.rhythmScore}分<div class="speech-sub-bar"><i style="width:${res.rhythmScore}%"></i></div></div>
+        </div>
+        <div class="speech-feedback">${esc(res.feedback || "")}</div>
       </div>
     `;
   }
 
   function bindQuizAudio(audioUrl, autoPlay = true) {
     App.quizAudio?.stop?.();
+    App.speech?.cancel?.();
     const url = String(audioUrl || "").trim();
     if (!url) return;
     const btn = $("#btnQuizAudio");
@@ -505,6 +581,53 @@
       setTimeout(() => {
         if (document.body.contains(btn)) App.quizAudio?.play?.(url, btn);
       }, 120);
+    }
+
+    const spBtn = $("#btnQuizSpeech");
+    const spArea = $("#quizSpeechArea");
+    if (spBtn && spArea && App.speech) {
+      App.speech.preloadRef(url);
+      let recHandle = null;
+      spBtn.onclick = async () => {
+        if (recHandle) {
+          spBtn.disabled = true;
+          spBtn.textContent = "⏳ 比對發音中…";
+          try {
+            const blob = await recHandle.stop();
+            recHandle = null;
+            const res = await App.speech.evaluateBlob(blob, url);
+            const myUrl = URL.createObjectURL(blob);
+            spArea.innerHTML = renderSpeechScoreHtml(res, myUrl);
+            const rep = spArea.querySelector("[data-replay-mine]");
+            if (rep) rep.onclick = () => App.quizAudio?.play?.(myUrl, rep);
+            if (res.passed) triggerQuizSuccessJuice(spBtn, `🎙️ ${res.score} 分過關`);
+          } catch (err) {
+            App.toast?.(err.message || "語音比對失敗", "error");
+            spArea.innerHTML = "";
+          } finally {
+            spBtn.classList.remove("recording");
+            spBtn.textContent = "🎙️ 再唸一次";
+            spBtn.disabled = false;
+          }
+          return;
+        }
+        try {
+          spArea.innerHTML = `<div class="speech-meter-wrap"><div class="speech-meter-fill" id="quizMicMeter"></div></div>`;
+          const meter = $("#quizMicMeter");
+          recHandle = await App.speech.startRecording({
+            maxMs: 6500,
+            onLevel: (lvl) => {
+              if (meter) meter.style.width = `${Math.max(4, Math.round(lvl * 100))}%`;
+            }
+          });
+          spBtn.classList.add("recording");
+          spBtn.textContent = "⏹ 唸完點此評分";
+        } catch (err) {
+          recHandle = null;
+          spArea.innerHTML = "";
+          App.toast?.(err.message || "無法開啟麥克風", "warn");
+        }
+      };
     }
   }
 
@@ -854,6 +977,9 @@
       } else {
         const expDone = getActionQuizProgress(`exp_${tk}`);
         actionsHtml = `<button type="button" class="primary" id="actExpandQuiz">${expDone > 0 ? `📚 繼續擴張（${expDone}/3 題）` : `📚 累積 3 題擴張`}（${expMin} 分 · 🌾${cost.food} 🪙${cost.gold}）</button>`;
+        if (App.speech && App.speech.isSupported()) {
+          actionsHtml += `<button type="button" class="emerald-btn" id="actExpandSpeech">🎙️ 唸台語過關擴張（1句抵3題）</button>`;
+        }
       }
 
       $("#sectorCardBody").innerHTML = `
@@ -867,6 +993,8 @@
 
       const quizBtn = $("#actExpandQuiz");
       if (quizBtn) quizBtn.onclick = () => handleExpandTile(q, r, quizBtn);
+      const speechBtn = $("#actExpandSpeech");
+      if (speechBtn) speechBtn.onclick = () => openSpeechExpandModal(q, r);
       return;
     }
 
@@ -1090,8 +1218,8 @@
           const pick = Number(btn.dataset.spOpt);
           const correct = Number(item.correct_index);
           const good = pick === correct;
-          if (good) App.sfx?.correct?.();
-          else App.sfx?.wrong?.();
+          if (good) triggerQuizSuccessJuice(btn, "⚡ 施工 -1 分鐘");
+          else { resetQuizCombo(); App.sfx?.wrong?.(); }
           recordQuizAttempt(item.id, good);
 
           document.querySelectorAll("[data-sp-opt]").forEach((b, i) => {
@@ -1266,8 +1394,8 @@
           const correct = Number(item.correct_index);
           const good = pick === correct;
 
-          if (good) App.sfx?.correct?.();
-          else App.sfx?.wrong?.();
+          if (good) triggerQuizSuccessJuice(btn, `進度 +1`);
+          else { resetQuizCombo(); App.sfx?.wrong?.(); }
           recordQuizAttempt(item.id, good);
 
           document.querySelectorAll("[data-gate-opt]").forEach((b, i) => {
@@ -1395,6 +1523,169 @@
     } catch (err) {
       App.toast?.(err.message, "error");
     }
+  }
+
+  /* -------------------- 台語口說唸讀佔地（瀏覽器端即時聲學比對） -------------------- */
+  let fallbackMoeVoiceBank = null;
+  async function pickSpokenTaigiItem() {
+    loadQuizCacheFromDisk();
+    const withAudio = (quizBankMem.questions || []).filter((item) => item && item.audio_url);
+    if (withAudio.length > 0) {
+      const picked = withAudio[Math.floor(Math.random() * withAudio.length)];
+      const m = String(picked.explanation || "").match(/(?:完整句子|正確台語漢字)：([^（(\n]+)/);
+      const sentence = m ? m[1].trim() : String(picked.question || "").replace(/^[^「]+「|」$/g, "");
+      return { sentence, audio_url: picked.audio_url, id: picked.id || null };
+    }
+    if (!fallbackMoeVoiceBank) {
+      try {
+        const resp = await fetch("audio/taigi_moe_starter_bank.json?v=20270101b");
+        if (resp.ok) fallbackMoeVoiceBank = await resp.json();
+      } catch {}
+    }
+    const list = Array.isArray(fallbackMoeVoiceBank) ? fallbackMoeVoiceBank.filter((x) => x && x.audio_url) : [];
+    if (list.length === 0) return null;
+    const picked = list[Math.floor(Math.random() * list.length)];
+    const m = String(picked.explanation || "").match(/(?:完整句子|正確台語漢字)：([^（(\n]+)/);
+    const sentence = m ? m[1].trim() : String(picked.options?.[picked.correct_index] || "");
+    return { sentence, audio_url: picked.audio_url, id: null };
+  }
+
+  async function openSpeechExpandModal(q, r) {
+    const tileCount = Object.keys(state.kingdom?.tiles || {}).length;
+    const cost = App.getExpandCost(tileCount, false);
+    const tk = App.tileKey(q, r);
+    const cur = App.getDisplayResources(state.kingdom);
+    if (cur.food < cost.food || cur.gold < cost.gold) {
+      App.toast?.(`資源不足！擴張國土需要 🌾${cost.food} 糧食、🪙${cost.gold} 金幣（目前 🌾${cur.food}、🪙${cur.gold}）。`, "warn");
+      return;
+    }
+
+    const item = await pickSpokenTaigiItem();
+    if (!item || !item.audio_url) {
+      App.toast?.("目前找不到可比對的台語語音題目，請先使用一般答題擴張。", "warn");
+      return;
+    }
+
+    const expMin = Math.round((CONFIG.EXPAND_TIME_SEC || 480) / 60);
+    const passScore = App.speech?.PASS_SCORE || 65;
+
+    async function renderSpeechCard(curItem) {
+      App.speech?.preloadRef?.(curItem.audio_url);
+      App.openModal("🎙️ 台語口說唸讀佔地", `
+        <div class="quiz-clean">
+          <div class="quiz-meta">
+            <span>開墾目標 (${q}, ${r}) · 🌾${cost.food} 🪙${cost.gold} · ⏱️${expMin}分</span>
+            <span>達 <b>${passScore} 分</b> 立即動工佔地</span>
+          </div>
+          <div class="speech-capture-sentence">${esc(curItem.sentence)}</div>
+          <div class="quiz-audio-bar" style="justify-content:center">
+            <button type="button" class="quiz-audio-btn" id="btnSpDemo" data-audio-url="${esc(curItem.audio_url)}">
+              <span class="qa-icon" aria-hidden="true">▶</span>
+              <span class="qa-label">聽教育部真人示範</span>
+              <span class="qa-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+            </button>
+            <button type="button" class="quiz-speech-btn" id="btnSpRecord">🎙️ 按此開始唸台語</button>
+          </div>
+          <div class="speech-meter-wrap"><div class="speech-meter-fill" id="spCapMeter"></div></div>
+          <div id="spCapResult"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap">
+            <button type="button" class="secondary" id="btnSpSwap">🔄 換一句</button>
+            <button type="button" class="secondary" id="btnSpCancel">先離開</button>
+          </div>
+        </div>
+      `);
+
+      const demoBtn = $("#btnSpDemo");
+      const recBtn = $("#btnSpRecord");
+      const meter = $("#spCapMeter");
+      const resBox = $("#spCapResult");
+      if (demoBtn) {
+        demoBtn.onclick = () => App.quizAudio?.play?.(curItem.audio_url, demoBtn);
+        setTimeout(() => {
+          if (document.body.contains(demoBtn)) App.quizAudio?.play?.(curItem.audio_url, demoBtn);
+        }, 120);
+      }
+
+      let recHandle = null;
+      if (recBtn) {
+        recBtn.onclick = async () => {
+          if (recHandle) {
+            recBtn.disabled = true;
+            recBtn.textContent = "⏳ 本機聲學比對中…";
+            try {
+              const blob = await recHandle.stop();
+              recHandle = null;
+              if (meter) meter.style.width = "0%";
+              const res = await App.speech.evaluateBlob(blob, curItem.audio_url);
+              const myUrl = URL.createObjectURL(blob);
+              resBox.innerHTML = renderSpeechScoreHtml(res, myUrl);
+              const rep = resBox.querySelector("[data-replay-mine]");
+              if (rep) rep.onclick = () => App.quizAudio?.play?.(myUrl, rep);
+
+              if (res.passed) {
+                triggerQuizSuccessJuice(recBtn, `🎙️ ${res.score}分 · 開始擴張！`);
+                if (curItem.id) recordQuizAttempt(curItem.id, true);
+                recBtn.textContent = "✓ 唸讀過關！正在佔領…";
+                try {
+                  const expRes = await App.api("expand_tile", { q, r, tile_key: tk, quiz_discount: false });
+                  clearActionQuizProgress(`exp_${tk}`);
+                  App.sfx?.build?.();
+                  applyKingdomUpdate(expRes);
+                  setTimeout(() => {
+                    App.closeModal();
+                    App.openTileCard(q, r);
+                    App.toast?.(`🎙️ 台語唸讀 ${res.score} 分過關！已開始開墾 (${q}, ${r})`, "ok");
+                  }, 950);
+                } catch (err) {
+                  App.toast?.(err.message || "開墾失敗", "error");
+                  recBtn.disabled = false;
+                  recBtn.textContent = "🎙️ 再唸一次";
+                }
+              } else {
+                App.sfx?.wrong?.();
+                recBtn.classList.remove("recording");
+                recBtn.textContent = "🎙️ 再唸一次挑戰";
+                recBtn.disabled = false;
+              }
+            } catch (err) {
+              App.toast?.(err.message || "評分發生錯誤", "error");
+              recBtn.classList.remove("recording");
+              recBtn.textContent = "🎙️ 按此開始唸台語";
+              recBtn.disabled = false;
+            }
+            return;
+          }
+
+          try {
+            resBox.innerHTML = "";
+            recHandle = await App.speech.startRecording({
+              maxMs: 6500,
+              onLevel: (lvl) => {
+                if (meter) meter.style.width = `${Math.max(4, Math.round(lvl * 100))}%`;
+              }
+            });
+            recBtn.classList.add("recording");
+            recBtn.textContent = "⏹ 唸完點此打分";
+          } catch (err) {
+            recHandle = null;
+            App.toast?.(err.message || "無法開啟麥克風", "warn");
+          }
+        };
+      }
+
+      const swapBtn = $("#btnSpSwap");
+      if (swapBtn) {
+        swapBtn.onclick = async () => {
+          App.speech?.cancel?.();
+          const nextItem = await pickSpokenTaigiItem();
+          if (nextItem) renderSpeechCard(nextItem);
+        };
+      }
+      const cancelBtn = $("#btnSpCancel");
+      if (cancelBtn) cancelBtn.onclick = () => App.closeModal();
+    }
+
+    renderSpeechCard(item);
   }
 
   async function handleExpandTile(q, r) {
@@ -1530,8 +1821,8 @@
           const pick = Number(btn.dataset.hqOpt);
           const correct = Number(q.correct_index);
           const good = pick === correct;
-          if (good) App.sfx?.correct?.();
-          else App.sfx?.wrong?.();
+          if (good) triggerQuizSuccessJuice(btn, `⚔️+${perQ} · 🌾+45 · 🪙+40`);
+          else { resetQuizCombo(); App.sfx?.wrong?.(); }
           recordQuizAttempt(q.id, good);
 
           if (good) {
@@ -2297,8 +2588,8 @@
             const pick = Number(btn.dataset.sqOpt);
             const correct = Number(q.correct_index);
             const good = pick === correct;
-            if (good) App.sfx?.correct?.();
-            else App.sfx?.wrong?.();
+            if (good) triggerQuizSuccessJuice(btn, "⚡ 破盾重擊 +5兵");
+            else { resetQuizCombo(); App.sfx?.wrong?.(); }
             recordQuizAttempt(q.id, good);
 
             document.querySelectorAll("[data-sq-opt]").forEach((b, i) => {
