@@ -479,7 +479,36 @@
     }
   });
 
-  // 全域答題鍵盤快捷鍵（1~6 / A~F 選選項、Enter / Space 進下一題）
+  function renderQuizAudioBar(audioUrl) {
+    const url = String(audioUrl || "").trim();
+    if (!url) return "";
+    return `
+      <div class="quiz-audio-bar">
+        <button type="button" class="quiz-audio-btn" id="btnQuizAudio" data-audio-url="${esc(url)}">
+          <span class="qa-icon" aria-hidden="true">▶</span>
+          <span class="qa-label">播放台語語音</span>
+          <span class="qa-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
+        <span class="qa-hint">按 R 重聽</span>
+      </div>
+    `;
+  }
+
+  function bindQuizAudio(audioUrl, autoPlay = true) {
+    App.quizAudio?.stop?.();
+    const url = String(audioUrl || "").trim();
+    if (!url) return;
+    const btn = $("#btnQuizAudio");
+    if (!btn) return;
+    btn.onclick = () => App.quizAudio?.play?.(url, btn);
+    if (autoPlay) {
+      setTimeout(() => {
+        if (document.body.contains(btn)) App.quizAudio?.play?.(url, btn);
+      }, 120);
+    }
+  }
+
+  // 全域答題鍵盤快捷鍵（1~6 / A~F 選選項、R 重聽語音、Enter / Space 進下一題）
   document.addEventListener("keydown", (e) => {
     const modal = $("#modal");
     if (!modal || modal.classList.contains("hidden") || !modal.classList.contains("show")) return;
@@ -488,6 +517,15 @@
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
     const key = String(e.key || "").toLowerCase();
+    if (key === "r") {
+      const audioBtn = modal.querySelector("#btnQuizAudio");
+      if (audioBtn) {
+        e.preventDefault();
+        audioBtn.click();
+      }
+      return;
+    }
+
     let optIdx = -1;
     if (key >= "1" && key <= "6") optIdx = Number(key) - 1;
     else if (key >= "a" && key <= "f") optIdx = key.charCodeAt(0) - 97;
@@ -1007,6 +1045,7 @@
           <div style="font-size:13px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-weight:600">
             每答對 1 題立即縮短 <b>1 分鐘</b> 施工時間（零等待連刷，每 5 題或完工自動同步）
           </div>
+          ${renderQuizAudioBar(item.audio_url)}
           <div class="quiz-question">${esc(item.question)}</div>
           <div class="quiz-options">${optsHtml}</div>
           <div id="spFeedback" style="font-weight:800;margin-top:10px"></div>
@@ -1015,10 +1054,11 @@
             <button type="button" class="secondary" id="spClose">套用加速並離開</button>
             <button type="button" class="primary" id="spNext" style="display:none">下一題加速 →</button>
           </div>
-          <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · Enter 下一題</div>
+          <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · ${item.audio_url ? "R 重聽語音 · " : ""}Enter 下一題</div>
         </div>
       `);
       state.quiz = session;
+      bindQuizAudio(item.audio_url, true);
 
       const closeBtn = $("#spClose");
       if (closeBtn) {
@@ -1195,6 +1235,7 @@
             <span id="gateProgText">累積進度：<b>${passed} / ${req}</b> 題（進度自動保存）</span>
           </div>
           <div class="quiz-prog-track"><div id="gateProgFill" class="quiz-prog-fill" style="width:${pct}%"></div></div>
+          ${renderQuizAudioBar(item.audio_url)}
           <div class="quiz-question">${esc(item.question)}</div>
           <div class="quiz-options">${optsHtml}</div>
           <div id="gateFeedback" style="font-weight:800;margin-top:10px"></div>
@@ -1203,10 +1244,11 @@
             <button type="button" class="secondary" id="gateCancel">儲存進度先離開</button>
             <button type="button" class="primary" id="gateNext" style="display:none">下一題 →</button>
           </div>
-          <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · Enter 下一題</div>
+          <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · ${item.audio_url ? "R 重聽語音 · " : ""}Enter 下一題</div>
         </div>
       `);
       state.quiz = { onClose: () => flushQuizAttempts(false) };
+      bindQuizAudio(item.audio_url, true);
 
       let answered = false;
       $("#gateCancel").onclick = () => {
@@ -1460,6 +1502,7 @@
           <div class="quiz-tally" id="hqTally" style="font-size:13px;color:#334155;margin-bottom:12px">
             本次答對 <b>${session.sessionCorrect}</b> 題 → 獲得 ⚔️ +${rewardSoldiers} 士兵・🌾 +${rewardFood} 糧食・🪙 +${rewardGold} 金幣
           </div>
+          ${renderQuizAudioBar(q.audio_url)}
           <div class="quiz-question">${esc(q.question)}</div>
           <div class="quiz-options">${optsHtml}</div>
           <div id="hqFeedback" style="font-weight:800;margin-top:10px"></div>
@@ -1468,10 +1511,11 @@
             <button type="button" class="secondary" id="hqLeave">領取離開</button>
             <button type="button" class="primary" id="hqNext" style="display:none">${session.index + 1 < session.questions.length ? "下一題 →" : "領取並繼續下一批 →"}</button>
           </div>
-          <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · Enter 下一題</div>
+          <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · ${q.audio_url ? "R 重聽語音 · " : ""}Enter 下一題</div>
         </div>
       `);
       state.quiz = session;
+      bindQuizAudio(q.audio_url, true);
 
       $("#hqCatSelect").onchange = async (e) => {
         await claimPending(true);
@@ -2230,6 +2274,7 @@
         App.openModal("⚡ 答題破盾加速衝鋒", `
           <div class="quiz-clean">
             <div class="quiz-meta">${hintText}</div>
+            ${renderQuizAudioBar(q.audio_url)}
             <div class="quiz-question">${esc(q.question)}</div>
             <div class="quiz-options">${opts}</div>
             <div id="sqFeedback" style="font-weight:800;margin-top:10px"></div>
@@ -2238,10 +2283,11 @@
               <button type="button" class="secondary" id="sqBack">返回戰場</button>
               <button type="button" class="primary" id="sqNext" style="display:none">再答一題衝鋒 →</button>
             </div>
-            <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · Enter 下一題</div>
+            <div class="quiz-kbd-hint">快捷鍵：1～4 選答案 · ${q.audio_url ? "R 重聽語音 · " : ""}Enter 下一題</div>
           </div>
         `);
         state.quiz = quizSession;
+        bindQuizAudio(q.audio_url, true);
 
         let answered = false;
         document.querySelectorAll("[data-sq-opt]").forEach((btn) => {

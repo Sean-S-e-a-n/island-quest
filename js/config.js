@@ -621,6 +621,7 @@ window.HexRealm = window.HexRealm || {};
   };
 
   App.closeModal = function () {
+    App.quizAudio?.stop?.();
     const modal = App.$("#modal");
     if (modal && modal.classList.contains("show")) {
       modal.classList.remove("show");

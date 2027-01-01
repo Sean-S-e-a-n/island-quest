@@ -493,11 +493,100 @@ window.HexRealm = window.HexRealm || {};
     triggerStart();
   }, { capture: true, passive: true });
 
+  let ducked = false;
+  function applyDuck() {
+    const scale = ducked ? 0.18 : 1;
+    if (USE_LOCAL_MP3) {
+      if (mp3Peace && !mp3Peace.paused) mp3Peace.volume = Math.min(1, 0.34 * scale);
+      if (mp3Battle && !mp3Battle.paused) mp3Battle.volume = Math.min(1, 0.38 * scale);
+    } else if (playerReady && ytPlayer && typeof ytPlayer.setVolume === "function") {
+      try {
+        ytPlayer.setVolume(Math.round((currentMode === "battle" ? 36 : 30) * scale));
+      } catch (_) {}
+    }
+  }
+
+  let activeVoiceEl = null;
+  let activeVoiceBtn = null;
+
+  function setVoiceBtnState(btn, isPlaying) {
+    if (!btn) return;
+    btn.classList.toggle("playing", !!isPlaying);
+    const ico = btn.querySelector(".qa-icon");
+    if (ico) ico.textContent = isPlaying ? "■" : "▶";
+  }
+
+  function stopQuizAudio() {
+    if (activeVoiceEl) {
+      try {
+        activeVoiceEl.pause();
+        activeVoiceEl.currentTime = 0;
+      } catch (_) {}
+      activeVoiceEl = null;
+    }
+    if (activeVoiceBtn) {
+      setVoiceBtnState(activeVoiceBtn, false);
+      activeVoiceBtn = null;
+    }
+    if (ducked) {
+      ducked = false;
+      applyDuck();
+    }
+  }
+
+  App.quizAudio = {
+    stop: stopQuizAudio,
+    play: function (url, btnEl) {
+      const cleanUrl = String(url || "").trim();
+      if (!cleanUrl) return;
+      // 若點擊同一個正在播放的按鈕則停止重設
+      if (activeVoiceEl && activeVoiceBtn && btnEl && activeVoiceBtn === btnEl && !activeVoiceEl.paused) {
+        stopQuizAudio();
+        return;
+      }
+      stopQuizAudio();
+      try {
+        const audio = new Audio(cleanUrl);
+        audio.preload = "auto";
+        audio.volume = 1.0;
+        activeVoiceEl = audio;
+        activeVoiceBtn = btnEl || null;
+        setVoiceBtnState(activeVoiceBtn, true);
+        ducked = true;
+        applyDuck();
+
+        const cleanup = () => {
+          if (activeVoiceEl !== audio) return;
+          setVoiceBtnState(activeVoiceBtn, false);
+          activeVoiceEl = null;
+          activeVoiceBtn = null;
+          ducked = false;
+          applyDuck();
+        };
+        audio.addEventListener("ended", cleanup, { once: true });
+        audio.addEventListener("error", cleanup, { once: true });
+
+        const p = audio.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            cleanup();
+          });
+        }
+      } catch (_) {
+        stopQuizAudio();
+      }
+    }
+  };
+
   App.bgm = {
     isUsingLocalMp3: () => USE_LOCAL_MP3,
     isOn: () => wantPlaying,
     isPlaying: () => playing,
     getMode: () => currentMode,
+    setDuck: (flag) => {
+      ducked = !!flag;
+      applyDuck();
+    },
     onChange: (fn) => { if (typeof fn === "function") listeners.push(fn); },
     setMode: (mode) => {
       const next = mode === "battle" ? "battle" : "peace";

@@ -1,0 +1,1122 @@
+[
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「恁（　　）今年幾歲矣？」",
+    "options": [
+      "神位",
+      "小弟",
+      "姆仔",
+      "斷種"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：恁小弟今年幾歲矣？（正字詞：小弟）",
+    "audio_url": "audio/quiz/moe_45957.mp3"
+  },
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「聽講伊佮阿英咧（　　），敢有影？」",
+    "options": [
+      "伴手",
+      "交涉",
+      "交葛",
+      "交往"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：聽講伊佮阿英咧交往，敢有影？（正字詞：交往）",
+    "audio_url": "audio/quiz/moe_47602.mp3"
+  },
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「真（　　），你今仔日哪有閒通來？」",
+    "options": [
+      "呵咾",
+      "交流",
+      "罕行",
+      "來往"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：真罕行，你今仔日哪有閒通來？（正字詞：罕行）",
+    "audio_url": "audio/quiz/moe_49052.mp3"
+  },
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「初（　　）就予伊請，你敢袂歹勢？」",
+    "options": [
+      "世情",
+      "見面",
+      "過家",
+      "巴結"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：初見面就予伊請，你敢袂歹勢？（正字詞：見面）",
+    "audio_url": "audio/quiz/moe_49164.mp3"
+  },
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「（　　）！你莫閣叫我做矣！」",
+    "options": [
+      "囡仔話",
+      "哎喲喂",
+      "海口腔",
+      "相借喙"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：哎喲喂！你莫閣叫我做矣！（正字詞：哎喲喂）",
+    "audio_url": "audio/quiz/moe_50661.mp3"
+  },
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「請問你敢會曉講（　　）？」",
+    "options": [
+      "六書",
+      "客話",
+      "紲話",
+      "入聲"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：請問你敢會曉講客話？（正字詞：客話）",
+    "audio_url": "audio/quiz/moe_50731.mp3"
+  },
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「恁（　　）今年考著佗一間大學？」",
+    "options": [
+      "大家",
+      "屘囝",
+      "後生",
+      "細的"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：恁後生今年考著佗一間大學？（正字詞：後生）",
+    "audio_url": "audio/quiz/moe_50783.mp3"
+  },
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「你真愛（　　）呢，敢袂使靜一下？」",
+    "options": [
+      "正當",
+      "蠻皮",
+      "捙盤",
+      "家婆"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：你真愛捙盤呢，敢袂使靜一下？（正字詞：捙盤）",
+    "audio_url": "audio/quiz/moe_52030.mp3"
+  },
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「伊講話的（　　）真大！」",
+    "options": [
+      "牽粉",
+      "煏油",
+      "氣口",
+      "泡茶"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：伊講話的氣口真大！（正字詞：氣口）",
+    "audio_url": "audio/quiz/moe_52132.mp3"
+  },
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「阿滿仔，你當時欲娶（　　）？」",
+    "options": [
+      "舅仔",
+      "新婦",
+      "阿妗",
+      "後代"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：阿滿仔，你當時欲娶新婦？（正字詞：新婦）",
+    "audio_url": "audio/quiz/moe_55485.mp3"
+  },
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「我聽你咧講啥物（　　）！」",
+    "options": [
+      "言語",
+      "譀話",
+      "串講",
+      "批評"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：我聽你咧講啥物譀話！（正字詞：譀話）",
+    "audio_url": "audio/quiz/moe_59032.mp3"
+  },
+  {
+    "category": "台語對話｜交際寒暄",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「伊串講攏講（　　），免聽啦！」",
+    "options": [
+      "辭典",
+      "涼腔",
+      "言詞",
+      "紲話"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：伊串講攏講涼腔，免聽啦！（正字詞：涼腔）",
+    "audio_url": "audio/quiz/moe_60578.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你先（　　），我隨來！」",
+    "options": [
+      "叫菜",
+      "礤簽",
+      "飯頓",
+      "喙饞"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：你先叫菜，我隨來！（正字詞：叫菜）",
+    "audio_url": "audio/quiz/moe_47094.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「恁遮有啥物好食的通（　　）？」",
+    "options": [
+      "止枵",
+      "包餡",
+      "治枵",
+      "飽足"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：恁遮有啥物好食的通治枵？（正字詞：治枵）",
+    "audio_url": "audio/quiz/moe_50165.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「伊這个人真（　　）。」",
+    "options": [
+      "炸油",
+      "重食",
+      "揀食",
+      "挲圓"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：伊這个人真重食。（正字詞：重食）",
+    "audio_url": "audio/quiz/moe_51406.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「咱來去河邊（　　）。」",
+    "options": [
+      "鹹卵",
+      "魚子",
+      "菱角",
+      "烘肉"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：咱來去河邊烘肉。（正字詞：烘肉）",
+    "audio_url": "audio/quiz/moe_52180.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你敢有鼻著（　　）味？」",
+    "options": [
+      "臭火燒",
+      "歹喙斗",
+      "翕豆菜",
+      "腹肚枵"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：你敢有鼻著臭火燒味？（正字詞：臭火燒）",
+    "audio_url": "audio/quiz/moe_52439.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「這款物件敢會當（　　）？」",
+    "options": [
+      "燜飯",
+      "凍舌",
+      "磨粿",
+      "祭孤"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：這款物件敢會當祭孤？（正字詞：祭孤）",
+    "audio_url": "audio/quiz/moe_53644.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你閣講甲真（　　）喔！」",
+    "options": [
+      "忌喙",
+      "紲喙",
+      "撒鹽",
+      "包飯"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：你閣講甲真紲喙喔！（正字詞：紲喙）",
+    "audio_url": "audio/quiz/moe_53704.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「你規工按呢踅踅唸，敢袂（　　）？」",
+    "options": [
+      "喙焦",
+      "熱底",
+      "跤路",
+      "失聲"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：你規工按呢踅踅唸，敢袂喙焦？（正字詞：喙焦）",
+    "audio_url": "audio/quiz/moe_54159.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你明仔載欲紮（　　）無？」",
+    "options": [
+      "飯包",
+      "粽箬",
+      "菜籃",
+      "米籃"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：你明仔載欲紮飯包無？（正字詞：飯包）",
+    "audio_url": "audio/quiz/moe_55155.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「伊咧共囡仔（　　）。」",
+    "options": [
+      "板膋",
+      "豬舌",
+      "飼奶",
+      "牛肚"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：伊咧共囡仔飼奶。（正字詞：飼奶）",
+    "audio_url": "audio/quiz/moe_56297.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「生食都無夠，哪有通（　　）？」",
+    "options": [
+      "曝乾",
+      "泡茶",
+      "請桌",
+      "食晝"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：生食都無夠，哪有通曝乾？（正字詞：曝乾）",
+    "audio_url": "audio/quiz/moe_58907.mp3"
+  },
+  {
+    "category": "台語對話｜飲食生活",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你實在有夠（　　）。」",
+    "options": [
+      "包飯",
+      "啖糝",
+      "食臊",
+      "饞食"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：你實在有夠饞食。（正字詞：饞食）",
+    "audio_url": "audio/quiz/moe_59529.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「老師教的你敢有（　　）？」",
+    "options": [
+      "明瞭",
+      "意向",
+      "意見",
+      "作用"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：老師教的你敢有明瞭？（正字詞：明瞭）",
+    "audio_url": "audio/quiz/moe_50104.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你敢（　　）伊叫做啥物名？」",
+    "options": [
+      "怨嘆",
+      "淺想",
+      "關心",
+      "知影"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：你敢知影伊叫做啥物名？（正字詞：知影）",
+    "audio_url": "audio/quiz/moe_50301.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你的（　　）敢會當借我？」",
+    "options": [
+      "篋仔",
+      "水槽",
+      "桌屜",
+      "拭仔"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：你的拭仔敢會當借我？（正字詞：拭仔）",
+    "audio_url": "audio/quiz/moe_50776.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「彼个查某囡仔敢猶（　　）？」",
+    "options": [
+      "貼心",
+      "活會",
+      "退婚",
+      "後頭"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：彼个查某囡仔敢猶活會？（正字詞：活會）",
+    "audio_url": "audio/quiz/moe_51089.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「會用得閣予我（　　）無？」",
+    "options": [
+      "收盤",
+      "限數",
+      "俗賣",
+      "支理"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：會用得閣予我限數無？（正字詞：限數）",
+    "audio_url": "audio/quiz/moe_51425.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你今仔日幾點（　　）？」",
+    "options": [
+      "標本",
+      "放榜",
+      "散學",
+      "狀元"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：你今仔日幾點散學？（正字詞：散學）",
+    "audio_url": "audio/quiz/moe_54402.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「到底你的（　　）是按怎？」",
+    "options": [
+      "出水",
+      "怨妒",
+      "明瞭",
+      "意願"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：到底你的意願是按怎？（正字詞：意願）",
+    "audio_url": "audio/quiz/moe_55387.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「恁學校當時開始（　　）？」",
+    "options": [
+      "同窗",
+      "歇熱",
+      "落第",
+      "測驗"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：恁學校當時開始歇熱？（正字詞：歇熱）",
+    "audio_url": "audio/quiz/moe_55619.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你有看著我的（　　）無？」",
+    "options": [
+      "沒收",
+      "貢獻",
+      "匯票",
+      "數單"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：你有看著我的數單無？（正字詞：數單）",
+    "audio_url": "audio/quiz/moe_57160.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「欲做伙來去（　　）無？」",
+    "options": [
+      "踩街",
+      "春飯",
+      "銀紙",
+      "冥婚"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：欲做伙來去踩街無？（正字詞：踩街）",
+    "audio_url": "audio/quiz/moe_57512.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「這个想法你敢有（　　）？」",
+    "options": [
+      "贊同",
+      "忍氣",
+      "注神",
+      "欺瞞"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：這个想法你敢有贊同？（正字詞：贊同）",
+    "audio_url": "audio/quiz/moe_59019.mp3"
+  },
+  {
+    "category": "台語對話｜校園學習",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你有欲去（　　）無？」",
+    "options": [
+      "糴米",
+      "幼齒",
+      "小木",
+      "中醫"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：你有欲去糴米無？（正字詞：糴米）",
+    "audio_url": "audio/quiz/moe_59383.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「（　　）欲來阮兜予阮請無？」",
+    "options": [
+      "下暗",
+      "下日",
+      "新正",
+      "後回"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：下暗欲來阮兜予阮請無？（正字詞：下暗）",
+    "audio_url": "audio/quiz/moe_46054.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「十二點欲食（　　）矣！」",
+    "options": [
+      "中晝",
+      "下昏",
+      "暝時",
+      "另日"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：十二點欲食中晝矣！（正字詞：中晝）",
+    "audio_url": "audio/quiz/moe_46295.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「（　　）矣，你好起來讀冊矣！」",
+    "options": [
+      "久來",
+      "天光",
+      "昨昏",
+      "一定"
+    ],
+    "correct_index": 1,
+    "explanation": "完整句子：天光矣，你好起來讀冊矣！（正字詞：天光）",
+    "audio_url": "audio/quiz/moe_46510.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「彼支刀真久無用，已經（　　）矣！」",
+    "options": [
+      "生鉎",
+      "活水",
+      "著火",
+      "氣象"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：彼支刀真久無用，已經生鉎矣！（正字詞：生鉎）",
+    "audio_url": "audio/quiz/moe_47504.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「無（　　）是欲按怎炕湯？」",
+    "options": [
+      "肉骨",
+      "雞胿",
+      "豬肺",
+      "經絲"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：無肉骨是欲按怎炕湯？（正字詞：肉骨）",
+    "audio_url": "audio/quiz/moe_48311.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「徛佇（　　）彼个，你敢捌伊？」",
+    "options": [
+      "瘦肉",
+      "魚鰾",
+      "蜂岫",
+      "尾溜"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：徛佇尾溜彼个，你敢捌伊？（正字詞：尾溜）",
+    "audio_url": "audio/quiz/moe_48729.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「你敢有聽著彼件代誌的（　　）？」",
+    "options": [
+      "風聲",
+      "電子",
+      "山溝",
+      "火大"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：你敢有聽著彼件代誌的風聲？（正字詞：風聲）",
+    "audio_url": "audio/quiz/moe_51547.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「這馬是啥物（　　）矣？」",
+    "options": [
+      "閏月",
+      "事後",
+      "落尾",
+      "時候"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：這馬是啥物時候矣？（正字詞：時候）",
+    "audio_url": "audio/quiz/moe_52001.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你啥物（　　）欲轉來？」",
+    "options": [
+      "昨日",
+      "今仔",
+      "中晝",
+      "時陣"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：你啥物時陣欲轉來？（正字詞：時陣）",
+    "audio_url": "audio/quiz/moe_52010.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你（　　）有啥物拍算？」",
+    "options": [
+      "這陣",
+      "老早",
+      "平常",
+      "以前"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：你這陣有啥物拍算？（正字詞：這陣）",
+    "audio_url": "audio/quiz/moe_53925.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「這層代誌咱（　　）已經講過矣！」",
+    "options": [
+      "月初",
+      "下晡",
+      "半日",
+      "頂過"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：這層代誌咱頂過已經講過矣！（正字詞：頂過）",
+    "audio_url": "audio/quiz/moe_54045.mp3"
+  },
+  {
+    "category": "台語對話｜自然時間",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「伊的（　　）趖出來矣！」",
+    "options": [
+      "飼奶",
+      "尾溜",
+      "爪仔",
+      "龜跤"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：伊的龜跤趖出來矣！（正字詞：龜跤）",
+    "audio_url": "audio/quiz/moe_58166.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「看你敢抑是（　　）？」",
+    "options": [
+      "兇狂",
+      "克虧",
+      "毋敢",
+      "消極"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：看你敢抑是毋敢？（正字詞：毋敢）",
+    "audio_url": "audio/quiz/moe_46650.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「有人咧（　　），你去看是啥物人？」",
+    "options": [
+      "叫門",
+      "磕著",
+      "翻身",
+      "合喙"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：有人咧叫門，你去看是啥物人？（正字詞：叫門）",
+    "audio_url": "audio/quiz/moe_47053.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你愛較有（　　）咧。」",
+    "options": [
+      "沉重",
+      "可惜",
+      "自信",
+      "內傷"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：你愛較有自信咧。（正字詞：自信）",
+    "audio_url": "audio/quiz/moe_48298.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「伊的（　　）無方便。」",
+    "options": [
+      "叫門",
+      "屈勢",
+      "行動",
+      "越頭"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：伊的行動無方便。（正字詞：行動）",
+    "audio_url": "audio/quiz/moe_48313.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「伊的（　　）氣真重。」",
+    "options": [
+      "地點",
+      "東爿",
+      "江湖",
+      "對面"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：伊的江湖氣真重。（正字詞：江湖）",
+    "audio_url": "audio/quiz/moe_48324.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「伊（　　）來提物件。」",
+    "options": [
+      "插胳",
+      "坦覆",
+      "磕著",
+      "伸手"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：伊伸手來提物件。（正字詞：伸手）",
+    "audio_url": "audio/quiz/moe_48457.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你無做毋著，（　　）人投！」",
+    "options": [
+      "鬱卒",
+      "火大",
+      "私心",
+      "免驚"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：你無做毋著，免驚人投！（正字詞：免驚）",
+    "audio_url": "audio/quiz/moe_48501.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「坐遮好好，你莫閣（　　）矣啦！」",
+    "options": [
+      "擽呧",
+      "褪衫",
+      "徙位",
+      "擛風"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：坐遮好好，你莫閣徙位矣啦！（正字詞：徙位）",
+    "audio_url": "audio/quiz/moe_53137.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「伊做代誌足（　　）。」",
+    "options": [
+      "棄嫌",
+      "番顛",
+      "認真",
+      "文身"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：伊做代誌足認真。（正字詞：認真）",
+    "audio_url": "audio/quiz/moe_56848.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「提出來予你（　　）。」",
+    "options": [
+      "唚喙",
+      "目尾",
+      "鼻芳",
+      "噪耳"
+    ],
+    "correct_index": 2,
+    "explanation": "完整句子：提出來予你鼻芳。（正字詞：鼻芳）",
+    "audio_url": "audio/quiz/moe_56975.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "easy",
+    "question": "聽語音，揀出空缺的台語漢字：「你莫佇遐咧（　　）。」",
+    "options": [
+      "濫糝",
+      "無才",
+      "親切",
+      "激空"
+    ],
+    "correct_index": 3,
+    "explanation": "完整句子：你莫佇遐咧激空。（正字詞：激空）",
+    "audio_url": "audio/quiz/moe_57812.mp3"
+  },
+  {
+    "category": "台語對話｜情緒心境",
+    "difficulty": "normal",
+    "question": "聽語音，揀出空缺的台語漢字：「伊知影考牢矣，就暢甲（　　）！」",
+    "options": [
+      "嚓嚓趒",
+      "歹聲嗽",
+      "假好衰",
+      "激外外"
+    ],
+    "correct_index": 0,
+    "explanation": "完整句子：伊知影考牢矣，就暢甲嚓嚓趒！（正字詞：嚓嚓趒）",
+    "audio_url": "audio/quiz/moe_58174.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "請問你敢會曉講客話？",
+      "真罕行，你今仔日哪有閒通來？",
+      "恁小弟今年幾歲矣？",
+      "初見面就予伊請，你敢袂歹勢？"
+    ],
+    "correct_index": 2,
+    "explanation": "正確台語漢字：恁小弟今年幾歲矣？",
+    "audio_url": "audio/quiz/moe_45957.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "聽講伊佮阿英咧交往，敢有影？",
+      "恁後生今年考著佗一間大學？",
+      "恁小弟今年幾歲矣？",
+      "你真愛捙盤呢，敢袂使靜一下？"
+    ],
+    "correct_index": 0,
+    "explanation": "正確台語漢字：聽講伊佮阿英咧交往，敢有影？",
+    "audio_url": "audio/quiz/moe_47602.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "伊串講攏講涼腔，免聽啦！",
+      "阿滿仔，你當時欲娶新婦？",
+      "請問你敢會曉講客話？",
+      "真罕行，你今仔日哪有閒通來？"
+    ],
+    "correct_index": 3,
+    "explanation": "正確台語漢字：真罕行，你今仔日哪有閒通來？",
+    "audio_url": "audio/quiz/moe_49052.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "聽講伊佮阿英咧交往，敢有影？",
+      "伊講話的氣口真大！",
+      "真罕行，你今仔日哪有閒通來？",
+      "初見面就予伊請，你敢袂歹勢？"
+    ],
+    "correct_index": 3,
+    "explanation": "正確台語漢字：初見面就予伊請，你敢袂歹勢？",
+    "audio_url": "audio/quiz/moe_49164.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "你敢有鼻著臭火燒味？",
+      "你先叫菜，我隨來！",
+      "你實在有夠饞食。",
+      "你閣講甲真紲喙喔！"
+    ],
+    "correct_index": 1,
+    "explanation": "正確台語漢字：你先叫菜，我隨來！",
+    "audio_url": "audio/quiz/moe_47094.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "恁遮有啥物好食的通治枵？",
+      "你實在有夠饞食。",
+      "這款物件敢會當祭孤？",
+      "你敢有鼻著臭火燒味？"
+    ],
+    "correct_index": 0,
+    "explanation": "正確台語漢字：恁遮有啥物好食的通治枵？",
+    "audio_url": "audio/quiz/moe_50165.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "恁遮有啥物好食的通治枵？",
+      "伊這个人真重食。",
+      "這款物件敢會當祭孤？",
+      "伊咧共囡仔飼奶。"
+    ],
+    "correct_index": 1,
+    "explanation": "正確台語漢字：伊這个人真重食。",
+    "audio_url": "audio/quiz/moe_51406.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "咱來去河邊烘肉。",
+      "你明仔載欲紮飯包無？",
+      "伊咧共囡仔飼奶。",
+      "這款物件敢會當祭孤？"
+    ],
+    "correct_index": 0,
+    "explanation": "正確台語漢字：咱來去河邊烘肉。",
+    "audio_url": "audio/quiz/moe_52180.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "你今仔日幾點散學？",
+      "彼个查某囡仔敢猶活會？",
+      "老師教的你敢有明瞭？",
+      "你有欲去糴米無？"
+    ],
+    "correct_index": 2,
+    "explanation": "正確台語漢字：老師教的你敢有明瞭？",
+    "audio_url": "audio/quiz/moe_50104.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "你敢知影伊叫做啥物名？",
+      "欲做伙來去踩街無？",
+      "到底你的意願是按怎？",
+      "這个想法你敢有贊同？"
+    ],
+    "correct_index": 0,
+    "explanation": "正確台語漢字：你敢知影伊叫做啥物名？",
+    "audio_url": "audio/quiz/moe_50301.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "你的拭仔敢會當借我？",
+      "會用得閣予我限數無？",
+      "老師教的你敢有明瞭？",
+      "這个想法你敢有贊同？"
+    ],
+    "correct_index": 0,
+    "explanation": "正確台語漢字：你的拭仔敢會當借我？",
+    "audio_url": "audio/quiz/moe_50776.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "恁學校當時開始歇熱？",
+      "會用得閣予我限數無？",
+      "彼个查某囡仔敢猶活會？",
+      "欲做伙來去踩街無？"
+    ],
+    "correct_index": 2,
+    "explanation": "正確台語漢字：彼个查某囡仔敢猶活會？",
+    "audio_url": "audio/quiz/moe_51089.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "你敢有聽著彼件代誌的風聲？",
+      "下暗欲來阮兜予阮請無？",
+      "這層代誌咱頂過已經講過矣！",
+      "這馬是啥物時候矣？"
+    ],
+    "correct_index": 1,
+    "explanation": "正確台語漢字：下暗欲來阮兜予阮請無？",
+    "audio_url": "audio/quiz/moe_46054.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "十二點欲食中晝矣！",
+      "下暗欲來阮兜予阮請無？",
+      "無肉骨是欲按怎炕湯？",
+      "你這陣有啥物拍算？"
+    ],
+    "correct_index": 0,
+    "explanation": "正確台語漢字：十二點欲食中晝矣！",
+    "audio_url": "audio/quiz/moe_46295.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "天光矣，你好起來讀冊矣！",
+      "十二點欲食中晝矣！",
+      "你這陣有啥物拍算？",
+      "彼支刀真久無用，已經生鉎矣！"
+    ],
+    "correct_index": 0,
+    "explanation": "正確台語漢字：天光矣，你好起來讀冊矣！",
+    "audio_url": "audio/quiz/moe_46510.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "你這陣有啥物拍算？",
+      "彼支刀真久無用，已經生鉎矣！",
+      "天光矣，你好起來讀冊矣！",
+      "這馬是啥物時候矣？"
+    ],
+    "correct_index": 1,
+    "explanation": "正確台語漢字：彼支刀真久無用，已經生鉎矣！",
+    "audio_url": "audio/quiz/moe_47504.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "伊做代誌足認真。",
+      "看你敢抑是毋敢？",
+      "提出來予你鼻芳。",
+      "坐遮好好，你莫閣徙位矣啦！"
+    ],
+    "correct_index": 1,
+    "explanation": "正確台語漢字：看你敢抑是毋敢？",
+    "audio_url": "audio/quiz/moe_46650.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "有人咧叫門，你去看是啥物人？",
+      "伊做代誌足認真。",
+      "你愛較有自信咧。",
+      "伊伸手來提物件。"
+    ],
+    "correct_index": 0,
+    "explanation": "正確台語漢字：有人咧叫門，你去看是啥物人？",
+    "audio_url": "audio/quiz/moe_47053.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "有人咧叫門，你去看是啥物人？",
+      "你愛較有自信咧。",
+      "伊知影考牢矣，就暢甲嚓嚓趒！",
+      "伊做代誌足認真。"
+    ],
+    "correct_index": 1,
+    "explanation": "正確台語漢字：你愛較有自信咧。",
+    "audio_url": "audio/quiz/moe_48298.mp3"
+  },
+  {
+    "category": "台語聽力｜揀正句",
+    "difficulty": "normal",
+    "question": "聽語音，揀出完全正確的台語漢字句子：",
+    "options": [
+      "伊的行動無方便。",
+      "你無做毋著，免驚人投！",
+      "你愛較有自信咧。",
+      "伊的江湖氣真重。"
+    ],
+    "correct_index": 0,
+    "explanation": "正確台語漢字：伊的行動無方便。",
+    "audio_url": "audio/quiz/moe_48313.mp3"
+  }
+]

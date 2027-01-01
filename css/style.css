@@ -4366,3 +4366,78 @@ html, body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================
+   Apple-Minimal Taiwanese Hokkien Quiz Audio Bar
+============================================================ */
+.quiz-audio-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.quiz-audio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.16s ease, transform 0.14s ease, border-color 0.16s ease;
+}
+.quiz-audio-btn:hover {
+  background: #dbeafe;
+  border-color: #2563eb;
+}
+.quiz-audio-btn:active {
+  transform: scale(0.97);
+}
+.quiz-audio-btn.playing {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+.quiz-audio-btn .qa-icon {
+  font-size: 12px;
+  line-height: 1;
+}
+.quiz-audio-btn .qa-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 12px;
+  margin-left: 2px;
+}
+.quiz-audio-btn .qa-bars i {
+  display: block;
+  width: 2.5px;
+  height: 4px;
+  border-radius: 99px;
+  background: currentColor;
+  opacity: 0.45;
+}
+.quiz-audio-btn.playing .qa-bars i {
+  opacity: 1;
+  animation: qaEq 0.72s ease-in-out infinite alternate;
+}
+.quiz-audio-btn.playing .qa-bars i:nth-child(2) {
+  animation-delay: 0.18s;
+}
+.quiz-audio-btn.playing .qa-bars i:nth-child(3) {
+  animation-delay: 0.36s;
+}
+@keyframes qaEq {
+  from { height: 3px; }
+  to   { height: 12px; }
+}
+.quiz-audio-bar .qa-hint {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 600;
+}

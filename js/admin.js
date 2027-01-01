@@ -834,7 +834,7 @@
     const listHtml = adminQuestionsCache.map((q) => `
       <div class="q-item">
        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
-        <div><span class="pill student">${esc(q.category)}</span> <span class="pill ok">${esc(q.difficulty)}</span> <b>#${q.id} ${esc(q.question)}</b></div>
+        <div><span class="pill student">${esc(q.category)}</span> <span class="pill ok">${esc(q.difficulty)}</span> ${q.audio_url ? `<button type="button" class="secondary sm-btn" style="padding:2px 8px;font-size:11px;margin-right:4px" data-play-qaudio="${esc(q.audio_url)}">🔊 試聽</button>` : ""}<b>#${q.id} ${esc(q.question)}</b></div>
         <button class="danger sm-btn" data-delq="${q.id}">刪除</button>
        </div>
        <div style="font-size:12px;color:#334155">
@@ -848,7 +848,10 @@
       <div class="admin-card">
        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
         <h3 style="margin:0">📤 JSON 批次匯入題庫</h3>
-        <button class="secondary sm-btn" id="btnDownloadSample">⬇ 下載 JSON 範例檔</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="primary sm-btn" id="btnLoadMoeBank">🔊 載入教育部 100% 台語漢字語音範例（80題）</button>
+          <button class="secondary sm-btn" id="btnDownloadSample">⬇ 下載 JSON 範例檔</button>
+        </div>
        </div>
        <div class="row-grid">
         <div class="field" style="margin:0"><label>選擇 .json 題庫檔案</label><input type="file" id="jsonFileInput" accept=".json,application/json"></div>
@@ -856,8 +859,8 @@
         <div class="field" style="margin:0"><label>預設分類</label><input id="importDefaultCat" value="自訂題庫" maxlength="40"></div>
        </div>
        <div class="field" style="margin-top:8px">
-        <label>或直接貼上 JSON（支援 <code>[{question, options, correct_index, explanation, category}]</code> 或 <code>{q, a, c, e}</code>）</label>
-        <textarea id="jsonPasteInput" rows="4" placeholder='[{"category":"數學","question":"2+3=?","options":["4","5","6","7"],"correct_index":1,"explanation":"2+3=5"}]'></textarea>
+        <label>或直接貼上 JSON（支援 <code>[{question, options, correct_index, explanation, category, audio_url}]</code>）</label>
+        <textarea id="jsonPasteInput" rows="4" placeholder='[{"category":"台語對話｜交際寒暄","question":"聽語音，揀出空缺的台語漢字：「恁（　　）今年幾歲矣？」","options":["小弟","先生","同學","朋友"],"correct_index":0,"explanation":"完整句子：恁小弟今年幾歲矣？","audio_url":"audio/quiz/moe_45957.mp3"}]'></textarea>
        </div>
        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button class="primary" id="btnRunImport">開始匯入題庫</button>
@@ -880,6 +883,33 @@
     `;
 
     $("#btnDownloadSample").onclick = downloadSampleJson;
+    const btnMoe = $("#btnLoadMoeBank");
+    if (btnMoe) {
+      btnMoe.onclick = async () => {
+        const st = $("#importStatus");
+        btnMoe.disabled = true;
+        try {
+          const resp = await fetch("audio/taigi_moe_starter_bank.json?v=20270101b");
+          if (!resp.ok) throw new Error("找不到教育部台語範例題庫檔案");
+          const text = await resp.text();
+          parsedImportData = JSON.parse(text);
+          $("#jsonPasteInput").value = text;
+          if (st) {
+            st.style.color = "#16a34a";
+            st.textContent = `✅ 已載入教育部 100% 台語漢字＋真人語音題庫（${parsedImportData.length} 題），點「開始匯入題庫」即可寫入！`;
+          }
+          App.toast?.(`已載入 ${parsedImportData.length} 題教育部台語語音題庫，請點「開始匯入題庫」寫入資料庫！`, "ok");
+        } catch (err) {
+          if (st) { st.style.color = "#dc2626"; st.textContent = err.message; }
+          App.toast?.(err.message, "error");
+        } finally {
+          btnMoe.disabled = false;
+        }
+      };
+    }
+    container.querySelectorAll("[data-play-qaudio]").forEach((btn) => {
+      btn.onclick = () => App.quizAudio?.play?.(btn.dataset.playQaudio, btn);
+    });
     $("#adminQFilter").onchange = (e) => { adminQCategory = e.target.value; loadAdminQuestions(targetSelector); };
     $("#jsonFileInput").onchange = async (e) => {
       const file = e.target.files?.[0];
