@@ -71,9 +71,7 @@
     bindClick("#btnTeacherPanel", () => App.openTeacherPanel("assignments"));
     bindClick("#btnAnnouncements", () => App.openAnnouncementsModal(false));
     bindClick("#btnAssignments", () => App.openAssignmentsModal());
-    bindClick("#btnDailyQuests", () => App.openDailyQuestsModal("quests"));
     bindClick("#btnShop", () => App.openShopModal());
-    bindClick("#btnBattleLogs", () => App.openBattleLogsModal());
     bindClick("#btnGuilds", () => App.openGuildsModal("my"));
     bindClick("#btnLeaderboard", () => App.openLeaderboardModal("world"));
     bindClick("#btnGuide", () => App.openGuideModal());
@@ -216,11 +214,6 @@
         App.sfx?.click?.();
       };
     }
-    bindClick("#btnPhotoShot", () => {
-      setSettingsOpen(false);
-      App.captureKingdomPhoto?.();
-      App.sfx?.click?.();
-    });
     document.querySelectorAll("[data-rmode]").forEach((btn) => {
       btn.onclick = () => {
         const target = btn.dataset.rmode === "2d" ? "2d" : "3d";
@@ -268,7 +261,6 @@
       const bgmOn = Boolean(App.bgm?.isOn?.());
       const curMode = App.getRenderMode ? App.getRenderMode() : "3d";
       const unread = Number(state.unreadBattles || 0);
-      const dailyClaimable = Number($("#dailyQuestBadge")?.textContent || 0);
       const timeIcon = getTimeIcon();
       const myName = state.kingdom?.kingdom_name || state.kingdom?.name || state.name || state.username || "領主";
 
@@ -289,10 +281,8 @@
         </div>
 
         <div class="mob-grid">
-          <button type="button" class="mob-tile" id="mobDailyQuests"><span>🏅</span><b>每日任務${dailyClaimable > 0 ? ` (${dailyClaimable})` : ""}</b></button>
           <button type="button" class="mob-tile accent" id="mobShop"><span>🛍️</span><b>商城</b></button>
           ${curMode === "3d" ? `<button type="button" class="mob-tile" id="mob3dTime"><span>${timeIcon}</span><b>光影</b></button>` : ""}
-          <button type="button" class="mob-tile" id="mobPhotoShot"><span>📷</span><b>拍王國</b></button>
           <button type="button" class="mob-tile" id="mobGoHome"><span>👑</span><b>回首都</b></button>
           <button type="button" class="mob-tile" id="mobRefresh"><span>🔄</span><b>刷新同步</b></button>
           <button type="button" class="mob-tile" id="mobAnnounce"><span>📢</span><b>公告</b></button>
@@ -308,7 +298,6 @@
         </div>
       `);
 
-      bindClick("#mobDailyQuests", () => App.openDailyQuestsModal("quests"));
       bindClick("#mobShop", () => App.openShopModal());
       bindClick("#mob3dTime", () => {
         App.cycle3DTimeOfDay?.();
@@ -317,11 +306,6 @@
         App.sfx?.click?.();
         const el = $("#mob3dTime");
         if (el) el.innerHTML = `<span>${getTimeIcon()}</span><b>光影</b>`;
-      });
-      bindClick("#mobPhotoShot", () => {
-        App.closeModal();
-        App.sfx?.click?.();
-        setTimeout(() => App.captureKingdomPhoto?.(), 160);
       });
       bindClick("#mobEditName", () => { App.closeModal(); setTimeout(() => $("#editPlayer")?.click(), 170); });
       bindClick("#mobGoHome", () => { App.closeModal(); App.centerOnHome?.(); });

@@ -4608,3 +4608,23 @@ html, body {
   45%  { transform: scale(1.028); }
   100% { transform: scale(1); }
 }
+.drawer-footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  text-align: center;
+}
+.drawer-footer-guide {
+  background: transparent;
+  border: none;
+  color: #64748b;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.drawer-footer-guide:hover {
+  color: #1e293b;
+  background: rgba(15, 23, 42, 0.05);
+}

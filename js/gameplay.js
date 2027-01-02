@@ -275,16 +275,15 @@
     const mobMB = $("#mobMoreBadge");
     if (mobMB) {
       const unread = Number(state.unreadBattles || 0);
-      const moreTotal = unread + dailyClaimable;
-      mobMB.textContent = String(moreTotal);
-      mobMB.style.display = moreTotal > 0 ? "inline-flex" : "none";
+      mobMB.textContent = String(unread);
+      mobMB.style.display = unread > 0 ? "inline-flex" : "none";
     }
     const menuAlertDot = $("#menuAlertDot");
     if (menuAlertDot) {
       const pendingA = (state.assignments || []).filter((a) => a && !a.claimed_at).length;
       const pendingG = Number($("#guildPendingBadge")?.textContent || 0);
       const unreadB = Number(state.unreadBattles || 0);
-      menuAlertDot.style.display = (pendingA > 0 || pendingG > 0 || unreadB > 0 || dailyClaimable > 0) ? "block" : "none";
+      menuAlertDot.style.display = (pendingA > 0 || pendingG > 0 || unreadB > 0) ? "block" : "none";
     }
 
     const badge = $("#roleBadge");
@@ -934,7 +933,6 @@
         }
         if (type === "barracks") {
           actionsHtml += `<button type="button" class="emerald-btn" id="actBarracksQuizRecruit">⚔️ 答題徵兵 (+${stats.quizSoldiersPerCorrect}/題)</button>`;
-          actionsHtml += `<button type="button" class="secondary" id="actBarracksQuickRecruit">🪙 糧金徵兵</button>`;
         }
         if (type !== "capital") {
           actionsHtml += `<button type="button" class="danger" id="actDemolishTile">🗑️ 拆除</button>`;
@@ -956,8 +954,6 @@
       if (demBtn) demBtn.onclick = () => handleDemolishTile(q, r);
       const barRecBtn = $("#actBarracksQuizRecruit");
       if (barRecBtn) barRecBtn.onclick = () => App.openHomeQuizModal();
-      const barQuickBtn = $("#actBarracksQuickRecruit");
-      if (barQuickBtn) barQuickBtn.onclick = () => App.openRecruitQuickModal();
       return;
     }
 
@@ -2795,74 +2791,82 @@
     return App.openLeaderboardModal("world", keyword);
   };
 
-  /* -------------------- 戰報與一鍵復仇 (openBattleLogsModal) -------------------- */
-  App.openBattleLogsModal = async function () {
-    App.openModal("📜 王國戰報紀錄", `<p class="info-text">正在載入近期攻防紀錄…</p>`, true);
-    try {
-      const res = await App.api("get_battle_logs");
-      if (state.kingdom) state.kingdom.unread_battles = 0;
-      state.unreadBattles = 0;
-      App.updateHUD();
-
-      const logs = res.logs || [];
-      const rows = logs.map((log) => {
-        const isDefender = log.defender_id === state.playerId;
-        const otherId = isDefender ? log.attacker_id : log.defender_id;
-        const otherName = (isDefender ? log.attacker_name : log.defender_name) || kName(App.worldKingdoms?.[otherId]);
-        const resultLabel =
-          log.result === "victory" ? (isDefender ? "💔 守城失守" : "🏆 攻城勝利")
-          : log.result === "retreat" ? "🏳️ 撤軍"
-          : (isDefender ? "🛡️ 成功守城" : "⚔️ 攻城失利");
-        const canRevenge = isDefender && otherId && otherId !== state.playerId && !App.isAlly(otherId);
-        const timeStr = log.created_at ? new Date(log.created_at).toLocaleString("zh-TW", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
-
-        return `<tr>
-          <td><span class="pill ${isDefender ? "warn" : "student"}">${isDefender ? "🛡️ 防守" : "⚔️ 進攻"}</span></td>
-          <td><b>${esc(otherName)}</b><br><small style="color:#64748b">${esc(timeStr)}</small></td>
-          <td><b>${resultLabel}</b></td>
-          <td>🌾${Number(log.loot_food || 0)} 🪙${Number(log.loot_gold || 0)}</td>
-          <td>
-            ${canRevenge ? `<button type="button" class="danger sm-btn" data-revenge="${esc(otherId)}">🔥 立刻復仇</button>` : `<span style="color:#94a3b8;font-size:12px">—</span>`}
-          </td>
-        </tr>`;
-      }).join("");
-
-      App.openModal("📜 王國戰報紀錄", `
-        <div class="auth-hint" style="background:#eff6ff;border-color:#93c5fd;color:#1e40af;margin:0 0 10px">
-          🛡️ <b>防車輪戰規則</b>：僅主動進攻方會折損兵力；被動防守每次戰鬥結束後，守軍士兵皆會 <b>100% 完整恢復戰前數量</b> 並獲得免戰護盾！
-        </div>
-        <div class="table-wrap" style="max-height:400px">
-          <table>
-            <thead><tr><th>類型</th><th>對手／時間</th><th>結果</th><th>戰利品</th><th>行動</th></tr></thead>
-            <tbody>${rows || `<tr><td colspan="5" style="text-align:center;padding:20px;color:#64748b">目前還沒有任何攻防戰報</td></tr>`}</tbody>
-          </table>
-        </div>
-      `, true);
-
-      document.querySelectorAll("[data-revenge]").forEach((btn) => {
-        btn.onclick = () => App.startSiege(btn.dataset.revenge);
-      });
-    } catch (err) {
-      App.openModal("📜 王國戰報紀錄", `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`);
-    }
+  /* -------------------- 戰報與一鍵復仇（已合併入世界與戰報分頁） -------------------- */
+  App.openBattleLogsModal = function () {
+    return App.openLeaderboardModal("logs");
   };
 
-  /* -------------------- 世界王國與排行榜（世界王國榜 / 班級爭霸榜 / 自訂公會榜） -------------------- */
+  /* -------------------- 世界王國、排行榜與戰報合一 -------------------- */
   App.openLeaderboardModal = async function (tab = "world", keyword = "") {
     const activeTab = tab === "player" ? "world" : tab;
+    const unreadCnt = Number(state.kingdom?.unread_battles ?? state.unreadBattles ?? 0);
     App.openModal(
-      "🏆 世界王國與排行榜",
+      "🏆 世界與戰報",
       `<div class="tabs">
-         <button type="button" class="tab-btn ${activeTab === "world" ? "active" : ""}" id="lbWorld">🌍 世界王國榜</button>
-         <button type="button" class="tab-btn ${activeTab === "class" ? "active" : ""}" id="lbClass">🏫 班級爭霸榜</button>
-         <button type="button" class="tab-btn ${activeTab === "guild" ? "active" : ""}" id="lbGuild">🛡️ 自訂公會榜</button>
+         <button type="button" class="tab-btn ${activeTab === "world" ? "active" : ""}" id="lbWorld">🌍 世界王國</button>
+         <button type="button" class="tab-btn ${activeTab === "class" ? "active" : ""}" id="lbClass">🏫 班級排行</button>
+         <button type="button" class="tab-btn ${activeTab === "guild" ? "active" : ""}" id="lbGuild">🛡️ 公會排行</button>
+         <button type="button" class="tab-btn ${activeTab === "logs" ? "active" : ""}" id="lbLogs">📜 戰報${unreadCnt > 0 ? ` (${unreadCnt})` : ""}</button>
        </div>
-       <div id="lbBody"><p class="info-text">載入最新戰績…</p></div>`,
+       <div id="lbBody"><p class="info-text">載入最新資料…</p></div>`,
       true
     );
     $("#lbWorld").onclick = () => App.openLeaderboardModal("world");
     $("#lbClass").onclick = () => App.openLeaderboardModal("class");
     $("#lbGuild").onclick = () => App.openLeaderboardModal("guild");
+    $("#lbLogs").onclick = () => App.openLeaderboardModal("logs");
+
+    if (activeTab === "logs") {
+      try {
+        const res = await App.api("get_battle_logs");
+        if (state.kingdom) state.kingdom.unread_battles = 0;
+        state.unreadBattles = 0;
+        App.updateHUD();
+        const lbLogsBtn = $("#lbLogs");
+        if (lbLogsBtn) lbLogsBtn.textContent = "📜 戰報";
+
+        const logs = res.logs || [];
+        const rows = logs.map((log) => {
+          const isDefender = log.defender_id === state.playerId;
+          const otherId = isDefender ? log.attacker_id : log.defender_id;
+          const otherName = (isDefender ? log.attacker_name : log.defender_name) || kName(App.worldKingdoms?.[otherId]);
+          const resultLabel =
+            log.result === "victory" ? (isDefender ? "💔 守城失守" : "🏆 攻城勝利")
+            : log.result === "retreat" ? "🏳️ 撤軍"
+            : (isDefender ? "🛡️ 成功守城" : "⚔️ 攻城失利");
+          const canRevenge = isDefender && otherId && otherId !== state.playerId && !App.isAlly(otherId);
+          const timeStr = log.created_at ? new Date(log.created_at).toLocaleString("zh-TW", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+
+          return `<tr>
+            <td><span class="pill ${isDefender ? "warn" : "student"}">${isDefender ? "🛡️ 防守" : "⚔️ 進攻"}</span></td>
+            <td><b>${esc(otherName)}</b><br><small style="color:#64748b">${esc(timeStr)}</small></td>
+            <td><b>${resultLabel}</b></td>
+            <td>🌾${Number(log.loot_food || 0)} 🪙${Number(log.loot_gold || 0)}</td>
+            <td>
+              ${canRevenge ? `<button type="button" class="danger sm-btn" data-revenge="${esc(otherId)}">🔥 立刻復仇</button>` : `<span style="color:#94a3b8;font-size:12px">—</span>`}
+            </td>
+          </tr>`;
+        }).join("");
+
+        $("#lbBody").innerHTML = `
+          <div class="auth-hint" style="background:#eff6ff;border-color:#93c5fd;color:#1e40af;margin:0 0 10px">
+            🛡️ <b>防車輪戰規則</b>：僅主動進攻方折損兵力；被動防守戰後守軍 <b>100% 完整恢復戰前兵力</b> 並獲和平護盾。
+          </div>
+          <div class="table-wrap" style="max-height:400px">
+            <table>
+              <thead><tr><th>類型</th><th>對手／時間</th><th>結果</th><th>戰利品</th><th>行動</th></tr></thead>
+              <tbody>${rows || `<tr><td colspan="5" style="text-align:center;padding:20px;color:#64748b">目前還沒有任何攻防戰報</td></tr>`}</tbody>
+            </table>
+          </div>
+        `;
+        document.querySelectorAll("[data-revenge]").forEach((btn) => {
+          btn.onclick = () => App.startSiege(btn.dataset.revenge);
+        });
+      } catch (err) {
+        $("#lbBody").innerHTML = `<p class="info-text" style="color:#dc2626">${esc(err.message)}</p>`;
+      }
+      return;
+    }
 
     try { await App.refreshGuilds(); } catch {}
 
