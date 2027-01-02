@@ -245,6 +245,9 @@ window.HexRealm = window.HexRealm || {};
   let animatedMeme67 = [];
   let visibleOverlayEntries = [];
   let overlayFrameSkip = 0;
+  let hoverPointerX = -9999;
+  let hoverPointerY = -9999;
+  const nameplateAlphaMap = new Map();
 
   // 3D 攻城實體與特效
   let attackerSquadGroup = null;
@@ -3097,7 +3100,7 @@ window.HexRealm = window.HexRealm || {};
       const key = entry.key;
       const p = entry;
 
-      // 首都浮動名牌
+      // 首都浮動名牌（預設極透明不遮擋城堡，滑鼠移到名牌或首都格上時平滑浮現為完全不透明）
       if (td.type === "capital" && cam.dist <= 38) {
         const sp = projectToScreen(p.x, GROUND_Y + 2.85, p.z, w, h);
         if (sp) {
@@ -3114,14 +3117,29 @@ window.HexRealm = window.HexRealm || {};
           const px = sp.x - pw * 0.5;
           const py = sp.y - ph * 0.5;
 
+          const hov = App.state.hovered;
+          const isTileHovered = !!(hov && hov.q === p.q && hov.r === p.r);
+          const isPillHovered =
+            hoverPointerX >= px - 8 &&
+            hoverPointerX <= px + pw + 8 &&
+            hoverPointerY >= py - 8 &&
+            hoverPointerY <= py + ph + 8;
+          const targetAlpha = isTileHovered || isPillHovered ? 1.0 : 0.16;
+          const prevAlpha = nameplateAlphaMap.has(ownerId) ? nameplateAlphaMap.get(ownerId) : 0.16;
+          const curAlpha = Math.abs(targetAlpha - prevAlpha) < 0.01 ? targetAlpha : prevAlpha + (targetAlpha - prevAlpha) * 0.24;
+          nameplateAlphaMap.set(ownerId, curAlpha);
+
+          overlayCtx.save();
+          overlayCtx.globalAlpha = curAlpha;
+
           drawRoundedRect2D(overlayCtx, px, py, pw, ph, 10.5);
-          overlayCtx.fillStyle = "rgba(15, 23, 42, 0.86)";
+          overlayCtx.fillStyle = "rgba(15, 23, 42, 0.90)";
           overlayCtx.fill();
           overlayCtx.strokeStyle = isMine
             ? "rgba(250, 204, 21, 0.85)"
             : App.isAlly && App.isAlly(ownerId)
               ? "rgba(56, 189, 248, 0.8)"
-              : "rgba(255, 255, 255, 0.25)";
+              : "rgba(255, 255, 255, 0.28)";
           overlayCtx.lineWidth = 1.3;
           overlayCtx.stroke();
 
@@ -3136,6 +3154,7 @@ window.HexRealm = window.HexRealm || {};
           overlayCtx.fillStyle = "#f8fafc";
           overlayCtx.textAlign = "left";
           overlayCtx.fillText(name, px + 18, sp.y + 0.5);
+          overlayCtx.restore();
         }
       }
 
@@ -4098,7 +4117,16 @@ window.HexRealm = window.HexRealm || {};
         return;
       }
 
-      if (e.target !== renderer.domElement && e.target !== hostEl) return;
+      if (e.target !== renderer.domElement && e.target !== hostEl) {
+        hoverPointerX = -9999;
+        hoverPointerY = -9999;
+        return;
+      }
+      if (hostEl) {
+        const hRect = hostEl.getBoundingClientRect();
+        hoverPointerX = e.clientX - hRect.left;
+        hoverPointerY = e.clientY - hRect.top;
+      }
       const nowMs = performance.now();
       if (nowMs - lastHoverRayMs < 48) return;
       lastHoverRayMs = nowMs;
@@ -4185,6 +4213,8 @@ window.HexRealm = window.HexRealm || {};
 
     hostEl.addEventListener("mouseleave", () => {
       if (activeMode !== "3d") return;
+      hoverPointerX = -9999;
+      hoverPointerY = -9999;
       App.state.hovered = null;
       lastHoverKey = "";
       const tip = App.$("#tileTooltip");

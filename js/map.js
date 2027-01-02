@@ -1835,6 +1835,8 @@ window.HexRealm = window.HexRealm || {};
               const prefix = isMine ? "⭐ " : isAllyFlag ? "🤝 " : "";
               const displayName = tierStr ? `${prefix}${tierStr} · ${rawName}` : `${prefix}${rawName}`;
               capitalLabels.push({
+                q,
+                r,
                 x: pos.x,
                 y: pos.y,
                 yOff: mode === "2d" ? -34 : -84,
@@ -2223,8 +2225,19 @@ window.HexRealm = window.HexRealm || {};
         const px = -pw * 0.5;
         const py = lb.yOff - ph * 0.5;
 
+        const hov = App.state.hovered;
+        const isTileHov = !!(hov && hov.q === lb.q && hov.r === lb.r);
+        const mx = App._map2dMouseX ?? -9999;
+        const my = App._map2dMouseY ?? -9999;
+        const sx1 = sp.x + (px - 8) * sp.scale;
+        const sx2 = sp.x + (px + pw + 8) * sp.scale;
+        const sy1 = sp.y + (py - 8) * sp.scale;
+        const sy2 = sp.y + (py + ph + 8) * sp.scale;
+        const isPillHov = mx >= sx1 && mx <= sx2 && my >= sy1 && my <= sy2;
+        ctx.globalAlpha = isTileHov || isPillHov ? 1.0 : 0.16;
+
         drawRoundedRect(px, py, pw, ph, 9.5);
-        ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
         ctx.fill();
         ctx.strokeStyle = lb.isMine
           ? "rgba(250, 204, 21, 0.78)"
@@ -2400,12 +2413,25 @@ window.HexRealm = window.HexRealm || {};
         return;
       }
 
-      if (e.target !== canvas) return;
+      if (e.target !== canvas) {
+        if (App._map2dMouseX !== -9999) {
+          App._map2dMouseX = -9999;
+          App._map2dMouseY = -9999;
+          requestRender();
+        }
+        return;
+      }
       const rect = canvas.getBoundingClientRect();
-      const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+      const lx = e.clientX - rect.left;
+      const ly = e.clientY - rect.top;
+      const prevMx = App._map2dMouseX;
+      const prevMy = App._map2dMouseY;
+      App._map2dMouseX = lx;
+      App._map2dMouseY = ly;
+      const world = screenToWorld(lx, ly);
       const { q, r } = pixelToHex(world.x, world.y);
       const prev = App.state.hovered;
-      if (!prev || prev.q !== q || prev.r !== r) {
+      if (!prev || prev.q !== q || prev.r !== r || Math.hypot(lx - (prevMx || 0), ly - (prevMy || 0)) > 4) {
         App.state.hovered = { q, r };
         requestRender();
       }
@@ -2422,6 +2448,8 @@ window.HexRealm = window.HexRealm || {};
 
     canvas.addEventListener("mouseleave", () => {
       App.state.hovered = null;
+      App._map2dMouseX = -9999;
+      App._map2dMouseY = -9999;
       const tip = App.$("#tileTooltip");
       if (tip) tip.style.display = "none";
       requestRender();
