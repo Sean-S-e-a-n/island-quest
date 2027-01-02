@@ -1933,7 +1933,7 @@ window.HexRealm = window.HexRealm || {};
       sharedMats.awakenedGlowTex = awakenedGlowTex;
     }
 
-    // 預先生成 67 全息投影光錐漸層貼圖（共用於所有 67 投影儀）
+    // 預先生成 67 全息投影光錐漸層貼圖（共用於所有 67 投影儀；柔和通透不遮擋 67 數字）
     let holo67ConeTex = sharedMats.holo67ConeTex || null;
     if (!holo67ConeTex) {
       const c = document.createElement("canvas");
@@ -1941,16 +1941,15 @@ window.HexRealm = window.HexRealm || {};
       c.height = 256;
       const ctx = c.getContext("2d");
       const g = ctx.createLinearGradient(0, 256, 0, 0);
-      g.addColorStop(0.00, "rgba(56, 189, 248, 0.82)");
-      g.addColorStop(0.32, "rgba(34, 211, 238, 0.44)");
-      g.addColorStop(0.72, "rgba(250, 204, 21, 0.18)");
-      g.addColorStop(1.00, "rgba(250, 204, 21, 0.0)");
+      g.addColorStop(0.00, "rgba(56, 189, 248, 0.48)");
+      g.addColorStop(0.42, "rgba(34, 211, 238, 0.20)");
+      g.addColorStop(0.78, "rgba(56, 189, 248, 0.06)");
+      g.addColorStop(1.00, "rgba(56, 189, 248, 0.0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 128, 256);
-      // 精細掃描線光柵，強化立體投影質感
-      ctx.fillStyle = "rgba(186, 230, 253, 0.22)";
-      for (let y = 0; y < 256; y += 8) {
-        ctx.fillRect(0, y, 128, 2);
+      ctx.fillStyle = "rgba(186, 230, 253, 0.14)";
+      for (let y = 0; y < 256; y += 12) {
+        ctx.fillRect(0, y, 128, 1.5);
       }
       holo67ConeTex = new THREE.CanvasTexture(c);
       holo67ConeTex.wrapS = THREE.RepeatWrapping;
@@ -1998,70 +1997,61 @@ window.HexRealm = window.HexRealm || {};
             seed: i * 1.37
           };
           inst.traverse((child) => {
-            if (child.name === "holo_67_text") mrig.text67 = child;
+            if (child.name === "holo_67_text") {
+              mrig.text67 = child;
+              if (child.isMesh && child.material && child.material.clone) {
+                child.material = child.material.clone();
+                if ("emissiveIntensity" in child.material) child.material.emissiveIntensity = 0.36;
+              }
+            }
             else if (child.name === "holo_ring_outer") mrig.ringOuter = child;
             else if (child.name === "holo_ring_inner") mrig.ringInner = child;
             else if (child.name === "holo_pulse_1") mrig.pulse1 = child;
             else if (child.name === "holo_pulse_2") mrig.pulse2 = child;
           });
 
-          // 1. 自投影鏡頭向上張開的青金立體全息光錐
+          // 1. 自投影鏡頭向上張開的柔和全息光錐（精準停在 67 下緣，絕不遮擋數字本體）
           const cTex = holo67ConeTex.clone();
           cTex.needsUpdate = true;
           const beamCone = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.84, 0.24, 1.56, 24, 1, true),
+            new THREE.CylinderGeometry(0.56, 0.21, 0.78, 24, 1, true),
             new THREE.MeshBasicMaterial({
               map: cTex,
               transparent: true,
-              opacity: 0.44,
+              opacity: 0.18,
               side: THREE.DoubleSide,
               depthWrite: false,
               blending: THREE.AdditiveBlending
             })
           );
-          beamCone.position.set(0, 1.72, 0);
+          beamCone.position.set(0, 1.34, 0);
           inst.add(beamCone);
           mrig.beamCone = beamCone;
           mrig.coneTex = cTex;
 
-          // 2. 鏡頭中央向上直貫「67」的核心聚焦光柱
+          // 2. 鏡頭中央向上托起「67」的細緻聚焦光軸（只到數字底部，完全不蓋臉）
           const beamCore = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.32, 0.13, 1.34, 16, 1, true),
+            new THREE.CylinderGeometry(0.18, 0.10, 0.62, 16, 1, true),
             new THREE.MeshBasicMaterial({
               color: 0x38bdf8,
               transparent: true,
-              opacity: 0.28,
+              opacity: 0.10,
               side: THREE.DoubleSide,
               depthWrite: false,
               blending: THREE.AdditiveBlending
             })
           );
-          beamCore.position.set(0, 1.62, 0);
+          beamCore.position.set(0, 1.24, 0);
           inst.add(beamCore);
           mrig.beamCore = beamCore;
 
-          // 3. 環繞「67」的柔金全息光暈
-          const holoAura = new THREE.Mesh(
-            new THREE.SphereGeometry(0.68, 12, 10),
-            new THREE.MeshBasicMaterial({
-              color: 0xfacc15,
-              transparent: true,
-              opacity: 0.16,
-              depthWrite: false,
-              blending: THREE.AdditiveBlending
-            })
-          );
-          holoAura.position.set(0, 2.04, 0);
-          inst.add(holoAura);
-          mrig.holoAura = holoAura;
-
-          // 4. 底座外圈全息掃描光環
+          // 3. 底座外圈全息掃描光環
           const baseRing = new THREE.Mesh(
-            new THREE.RingGeometry(0.92, 1.04, 6),
+            new THREE.RingGeometry(0.92, 1.02, 6),
             new THREE.MeshBasicMaterial({
               color: 0x38bdf8,
               transparent: true,
-              opacity: 0.36,
+              opacity: 0.26,
               side: THREE.DoubleSide,
               depthWrite: false,
               blending: THREE.AdditiveBlending
@@ -3775,6 +3765,9 @@ window.HexRealm = window.HexRealm || {};
           if (mrig.text67) {
             mrig.text67.position.y = levOff;
             mrig.text67.rotation.y = t * 0.72;
+            if (mrig.text67.material && "emissiveIntensity" in mrig.text67.material) {
+              mrig.text67.material.emissiveIntensity = 0.28 + currentNightFactor * 0.42;
+            }
           }
           if (mrig.ringOuter) {
             mrig.ringOuter.position.y = levOff;
@@ -3800,22 +3793,18 @@ window.HexRealm = window.HexRealm || {};
             mrig.coneTex.offset.y = -(t * 0.35) % 1;
           }
           if (mrig.beamCone) {
-            mrig.beamCone.material.opacity = (0.30 + currentNightFactor * 0.36) * breath;
+            mrig.beamCone.material.opacity = (0.14 + currentNightFactor * 0.16) * breath;
           }
           if (mrig.beamCore) {
-            const bs = 0.94 + 0.10 * Math.sin(t * 5.2);
+            const bs = 0.94 + 0.08 * Math.sin(t * 5.2);
             mrig.beamCore.scale.set(bs, 1, bs);
-            mrig.beamCore.material.opacity = (0.18 + currentNightFactor * 0.30) * breath;
-          }
-          if (mrig.holoAura) {
-            mrig.holoAura.position.y = 2.04 + levOff;
-            mrig.holoAura.material.opacity = (0.10 + currentNightFactor * 0.28) * breath;
+            mrig.beamCore.material.opacity = (0.08 + currentNightFactor * 0.11) * breath;
           }
           if (mrig.baseRing) {
-            const br = 0.98 + 0.08 * Math.sin(t * 2.4);
+            const br = 0.98 + 0.06 * Math.sin(t * 2.4);
             mrig.baseRing.scale.set(br, br, 1);
             mrig.baseRing.rotation.z = t * 0.35;
-            mrig.baseRing.material.opacity = (0.24 + currentNightFactor * 0.42) * breath;
+            mrig.baseRing.material.opacity = (0.18 + currentNightFactor * 0.28) * breath;
           }
         }
       }
@@ -3864,18 +3853,18 @@ window.HexRealm = window.HexRealm || {};
         for (let i = 0; i < animatedMeme67.length; i++) {
           const m = animatedMeme67[i];
           const t = secNow + m.seed;
-          const breath = 0.86 + 0.14 * Math.sin(t * 3.8);
-          const intensity = (0.9 + currentNightFactor * 3.4) * breath;
+          const breath = 0.88 + 0.12 * Math.sin(t * 3.8);
+          const intensity = (0.35 + currentNightFactor * 1.65) * breath;
           const d2 = (m.x - cam.x) * (m.x - cam.x) + (m.z - cam.z) * (m.z - cam.z);
           lightCands.push({
             d2,
             x: m.x,
-            y: m.y + 2.04 + Math.sin(t * 2.15) * 0.085,
+            y: m.y + 1.35,
             z: m.z,
             color: 0x38bdf8,
             intensity,
-            distance: 11.0,
-            decay: 1.4
+            distance: 9.0,
+            decay: 1.6
           });
         }
         lightCands.sort((a, b) => a.d2 - b.d2);
