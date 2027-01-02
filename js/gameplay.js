@@ -427,7 +427,7 @@
           "apikey": App.SUPABASE_PUBLISHABLE_KEY
         };
         if (state.token) headers["x-game-session"] = state.token;
-        fetch(App.API_URL, {
+        fetch(App.getApiUrl("record_quiz_attempts_batch"), {
           method: "POST",
           headers,
           body: JSON.stringify({ action: "record_quiz_attempts_batch", attempts: batch }),
@@ -1113,7 +1113,7 @@
       if (session.pendingSpeedups > 0 && state.token) {
         const count = session.pendingSpeedups;
         session.pendingSpeedups = 0;
-        fetch(App.API_URL, {
+        fetch(App.getApiUrl("speedup_tile"), {
           method: "POST",
           headers: { "Content-Type": "application/json", "apikey": App.SUPABASE_PUBLISHABLE_KEY, "x-game-session": state.token },
           body: JSON.stringify({ action: "speedup_tile", q, r, tile_key: tk, correct_count: count }),
@@ -1871,7 +1871,7 @@
       if (session.pendingCorrect > 0 && state.token) {
         const count = session.pendingCorrect;
         session.pendingCorrect = 0;
-        fetch(App.API_URL, {
+        fetch(App.getApiUrl("quiz_reward"), {
           method: "POST",
           headers: { "Content-Type": "application/json", "apikey": App.SUPABASE_PUBLISHABLE_KEY, "x-game-session": state.token },
           body: JSON.stringify({ action: "quiz_reward", correct_count: count }),

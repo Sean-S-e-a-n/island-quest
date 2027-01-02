@@ -9,7 +9,72 @@ window.HexRealm = window.HexRealm || {};
 (function (App) {
   App.SUPABASE_URL = "https://apkxmtgrvjumecrqsnbz.supabase.co";
   App.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Z-GVnUtVw7PDXxCIC0FnJw_SOthEHI_";
-  App.API_URL = `${App.SUPABASE_URL}/functions/v1/game-auth`;
+  App.API_BASE_URL = `${App.SUPABASE_URL}/functions/v1`;
+  App.API_URL = `${App.API_BASE_URL}/game-auth`;
+  App.API_ROUTES = {
+    // game-world (領地、建築、擴張、加速、世界地圖、攻城、戰報)
+    sync_kingdom: "game-world",
+    rename_kingdom: "game-world",
+    build_facility: "game-world",
+    upgrade_facility: "game-world",
+    demolish_facility: "game-world",
+    expand_tile: "game-world",
+    speedup_tile: "game-world",
+    recruit_soldiers: "game-world",
+    quiz_reward: "game-world",
+    get_world_kingdoms: "game-world",
+    finish_siege: "game-world",
+    get_battle_logs: "game-world",
+    // game-shop (商城皮膚、稱號、每日任務)
+    buy_skin: "game-shop",
+    equip_skin: "game-shop",
+    equip_title: "game-shop",
+    claim_daily_quest: "game-shop",
+    // game-guilds (公會、聯軍、防守條約、戰術留言)
+    get_guilds_overview: "game-guilds",
+    create_guild: "game-guilds",
+    join_guild: "game-guilds",
+    leave_guild: "game-guilds",
+    propose_defense_pact: "game-guilds",
+    propose_coalition_war: "game-guilds",
+    respond_guild_proposal: "game-guilds",
+    get_guild_messages: "game-guilds",
+    post_guild_message: "game-guilds",
+    // game-quiz (題庫、離線快取打包、答題記錄、作業與教師派題)
+    get_questions: "game-quiz",
+    get_quiz_bundle: "game-quiz",
+    record_quiz_attempt: "game-quiz",
+    record_quiz_attempts_batch: "game-quiz",
+    get_quiz_stats: "game-quiz",
+    get_my_assignments: "game-quiz",
+    claim_assignment_reward: "game-quiz",
+    teacher_list_assignments: "game-quiz",
+    teacher_create_assignment: "game-quiz",
+    teacher_delete_assignment: "game-quiz",
+    // game-admin (管理員後台、帳號、題庫、公告、全校排行、外掛終端)
+    admin_system_usage: "game-admin",
+    admin_quiz_leaderboard: "game-admin",
+    admin_list_accounts: "game-admin",
+    admin_create_account: "game-admin",
+    admin_bulk_create_accounts: "game-admin",
+    admin_update_account: "game-admin",
+    admin_set_password: "game-admin",
+    admin_delete_account: "game-admin",
+    admin_bulk_delete_accounts: "game-admin",
+    admin_list_questions: "game-admin",
+    admin_import_questions: "game-admin",
+    admin_delete_question: "game-admin",
+    admin_clear_questions: "game-admin",
+    admin_list_announcements: "game-admin",
+    admin_save_announcement: "game-admin",
+    admin_delete_announcement: "game-admin",
+    admin_god_update_kingdom: "game-admin",
+    admin_god_edit_tile: "game-admin"
+  };
+  App.getApiUrl = function (action) {
+    const fn = App.API_ROUTES[String(action || "")] || "game-auth";
+    return `${App.API_BASE_URL}/${fn}`;
+  };
   App.SUPABASE_USAGE_URL = "https://supabase.com/dashboard/org/rydzbfydsuznrmyrbnzz/usage";
   App.SESSION_STORAGE_KEY = "hex_realm_session_v1";
 
@@ -548,7 +613,7 @@ window.HexRealm = window.HexRealm || {};
       headers["x-game-session"] = App.state.token;
     }
 
-    const res = await fetch(App.API_URL, {
+    const res = await fetch(App.getApiUrl(action), {
       method: "POST",
       headers,
       body: JSON.stringify({ action, ...payload })
