@@ -3487,6 +3487,7 @@
 
     const cardsHtml = skins.map((skin) => {
       const isHackerTheme = skin.theme === "hacker";
+      const isMeme67Theme = skin.theme === "meme67";
       const isAdminOnly = !!skin.adminOnly;
       const isOwned = owned.includes(skin.id) || (isAdminOnly && isAdmin);
       const isEquipped = equippedCap === skin.id;
@@ -3504,7 +3505,9 @@
       } else if (isOwned) {
         actionBtn = isHackerTheme
           ? `<button type="button" class="sm-btn shop-hacker-equip-btn" data-equip-skin="${esc(skin.id)}">💻 裝備 ROOT 要塞</button>`
-          : `<button type="button" class="emerald-btn sm-btn" data-equip-skin="${esc(skin.id)}">🌌 裝備基礎形態</button>`;
+          : isMeme67Theme
+            ? `<button type="button" class="sm-btn shop-meme67-equip-btn" data-equip-skin="${esc(skin.id)}">📽️ 裝備 67 投影儀</button>`
+            : `<button type="button" class="emerald-btn sm-btn" data-equip-skin="${esc(skin.id)}">🌌 裝備基礎形態</button>`;
       } else {
         actionBtn = `<button type="button" class="primary sm-btn" data-buy-skin="${esc(skin.id)}" ${canAfford ? "" : "disabled"}>🪙 ${skin.priceGold.toLocaleString()} 金幣購買</button>`;
       }
@@ -3564,6 +3567,36 @@
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
                 <span style="font-size:0.88rem;font-weight:800;color:#4ade80;font-family:ui-monospace,Consolas,monospace">${isAdmin ? "ACCESS: GRANTED (FREE)" : "ACCESS: ADMIN_ONLY"}</span>
                 <div style="display:flex;gap:8px;align-items:center">${actionBtn}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (isMeme67Theme) {
+        return `
+          <div class="shop-meme67-card">
+            <div class="shop-67-stage" aria-hidden="true">
+              <div class="shop-67-cone"></div>
+              <div class="shop-67-ring"></div>
+              <div class="shop-67-ring r2"></div>
+              <div class="shop-67-num">67</div>
+              <div class="shop-67-lens"></div>
+              <div class="shop-67-base"></div>
+            </div>
+            <div class="shop-card-body">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <strong style="font-size:1.08rem;color:#f0f9ff">📽️ ${esc(skin.name)}</strong>
+                ${isEquipped ? `<span class="pill ok">✨ 裝備中</span>` : isOwned ? `<span class="pill student">已擁有</span>` : `<span class="pill" style="background:rgba(56,189,248,0.2);color:#7dd3fc;border:1px solid rgba(56,189,248,0.45)">🔥 傳奇迷因</span>`}
+              </div>
+              <div style="font-size:0.8rem;color:#7dd3fc;margin-top:3px;font-weight:700">${esc(skin.subtitle)}</div>
+              <p style="font-size:0.84rem;color:#cbd5e1;line-height:1.55;margin:8px 0 12px">${esc(skin.desc)}</p>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                <span style="font-size:0.92rem;font-weight:800;color:#fde047">🪙 ${skin.priceGold.toLocaleString()} 金幣</span>
+                <div style="display:flex;gap:8px;align-items:center">
+                  ${!isOwned && !canAfford ? `<small style="color:#fda4af;font-weight:700">還差 ${(skin.priceGold - res.gold).toLocaleString()} 金幣</small>` : ""}
+                  ${actionBtn}
+                </div>
               </div>
             </div>
           </div>

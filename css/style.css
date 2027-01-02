@@ -3592,10 +3592,117 @@ html, body {
 }
 @media (max-width: 600px) {
   .shop-cosmic-card,
-  .shop-hacker-card {
+  .shop-hacker-card,
+  .shop-meme67-card {
     flex-direction: column;
     text-align: center;
   }
+}
+
+/* ==========================================================================
+   67 Meme Holographic Projector Skin Shop Card (67 迷因全息投影儀卡片)
+   ========================================================================== */
+.shop-meme67-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px;
+  border-radius: 24px;
+  background: radial-gradient(circle at 22% 20%, #0c2338 0%, #091322 56%, #050914 100%);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  box-shadow:
+    0 14px 36px rgba(14, 165, 233, 0.2),
+    inset 0 1px 0 rgba(125, 211, 252, 0.26);
+  color: #f0f9ff;
+}
+.shop-67-stage {
+  position: relative;
+  width: 112px;
+  height: 126px;
+  flex-shrink: 0;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 34%, rgba(56, 189, 248, 0.22) 0%, rgba(5, 11, 24, 0.96) 74%);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shop-67-cone {
+  position: absolute;
+  bottom: 24px;
+  width: 84px;
+  height: 76px;
+  background: linear-gradient(to top, rgba(34, 211, 238, 0.62) 0%, rgba(56, 189, 248, 0.22) 55%, rgba(250, 204, 21, 0.04) 100%);
+  clip-path: polygon(6% 0%, 94% 0%, 66% 100%, 34% 100%);
+  filter: blur(1px);
+  animation: shop67Beam 2.2s ease-in-out infinite;
+}
+.shop-67-ring {
+  position: absolute;
+  top: 22px;
+  width: 72px;
+  height: 46px;
+  border-radius: 50% !important;
+  corner-shape: round !important;
+  border: 1.6px solid rgba(34, 211, 238, 0.78);
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.5);
+  animation: shopRingSpin1 5.2s linear infinite;
+}
+.shop-67-ring.r2 {
+  width: 64px;
+  height: 40px;
+  border-color: rgba(232, 121, 249, 0.72);
+  box-shadow: 0 0 8px rgba(232, 121, 249, 0.42);
+  animation: shopRingSpin2 4.2s linear infinite;
+}
+.shop-67-num {
+  position: absolute;
+  top: 22px;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -1px;
+  color: #fde047;
+  text-shadow:
+    0 0 12px rgba(250, 204, 21, 0.85),
+    0 0 24px rgba(56, 189, 248, 0.65);
+  animation: shop67Float 2.6s ease-in-out infinite;
+}
+.shop-67-lens {
+  position: absolute;
+  bottom: 22px;
+  width: 26px;
+  height: 8px;
+  border-radius: 50% !important;
+  corner-shape: round !important;
+  background: radial-gradient(circle, #e0f2fe 0%, #38bdf8 75%);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.95);
+}
+.shop-67-base {
+  position: absolute;
+  bottom: 8px;
+  width: 64px;
+  height: 18px;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  clip-path: polygon(16% 0%, 84% 0%, 100% 100%, 0% 100%);
+  border-top: 2px solid #facc15;
+  box-shadow: 0 -2px 10px rgba(56, 189, 248, 0.45);
+}
+.shop-meme67-equip-btn {
+  background: linear-gradient(135deg, #0284c7, #38bdf8) !important;
+  color: #082f49 !important;
+  font-weight: 800 !important;
+  border: 1px solid #bae6fd !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.4);
+}
+@keyframes shop67Float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-5px) scale(1.05); }
+}
+@keyframes shop67Beam {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
 }
 
 /* ==========================================================================

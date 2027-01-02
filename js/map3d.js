@@ -237,11 +237,12 @@ window.HexRealm = window.HexRealm || {};
   let barracksRangeFillMesh = null;
   let siegeBarracksRingsGroup = null;
 
-  // 建築動畫清單（風車葉片、旗幟、宇宙能量塔、駭客要塞動態零件）
+  // 建築動畫清單（風車葉片、旗幟、宇宙能量塔、駭客要塞、67 投影儀動態零件）
   let animatedWindmills = [];
   let animatedFlags = [];
   let animatedCosmic = [];
   let animatedHacker = [];
+  let animatedMeme67 = [];
   let visibleOverlayEntries = [];
   let overlayFrameSkip = 0;
 
@@ -773,11 +774,12 @@ window.HexRealm = window.HexRealm || {};
     if (window.location && window.location.protocol === "file:") return;
 
     const loader = new window.THREE.GLTFLoader();
-    const ver = "20261227l";
+    const ver = "20270102b";
     const manifest = [
       { type: "capital",        url: `models/capital.glb?v=${ver}` },
       { type: "capital_cosmic", url: `models/capital_cosmic.glb?v=${ver}` },
       { type: "capital_hacker", url: `models/capital_hacker.glb?v=${ver}` },
+      { type: "capital_67",     url: `models/capital_67.glb?v=${ver}` },
       { type: "house",          url: `models/house.glb?v=${ver}` },
       { type: "farm",           url: `models/farm.glb?v=${ver}` },
       { type: "mine",           url: `models/mine.glb?v=${ver}` },
@@ -1609,11 +1611,13 @@ window.HexRealm = window.HexRealm || {};
           const effectiveType =
             capSkin === "admin_hacker_fortress"
               ? "capital_hacker"
-              : capSkin === "cosmic_void_citadel_awakened"
-                ? "capital_cosmic_awakened"
-                : capSkin === "cosmic_void_citadel"
-                  ? "capital_cosmic"
-                  : tileData.type;
+              : capSkin === "meme_67_projector"
+                ? "capital_67"
+                : capSkin === "cosmic_void_citadel_awakened"
+                  ? "capital_cosmic_awakened"
+                  : capSkin === "cosmic_void_citadel"
+                    ? "capital_cosmic"
+                    : tileData.type;
 
           buildingJobs.push({
             type: effectiveType,
@@ -1849,6 +1853,7 @@ window.HexRealm = window.HexRealm || {};
     animatedFlags = [];
     animatedCosmic = [];
     animatedHacker = [];
+    animatedMeme67 = [];
 
     // 預先生成駭客矩陣代碼雨貼圖＋綠色雷達光場貼圖（共用於所有駭客要塞）
     let hackerMatrixTex = sharedMats.hackerMatrixTex || null;
@@ -1928,16 +1933,44 @@ window.HexRealm = window.HexRealm || {};
       sharedMats.awakenedGlowTex = awakenedGlowTex;
     }
 
+    // 預先生成 67 全息投影光錐漸層貼圖（共用於所有 67 投影儀）
+    let holo67ConeTex = sharedMats.holo67ConeTex || null;
+    if (!holo67ConeTex) {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      const g = ctx.createLinearGradient(0, 256, 0, 0);
+      g.addColorStop(0.00, "rgba(56, 189, 248, 0.82)");
+      g.addColorStop(0.32, "rgba(34, 211, 238, 0.44)");
+      g.addColorStop(0.72, "rgba(250, 204, 21, 0.18)");
+      g.addColorStop(1.00, "rgba(250, 204, 21, 0.0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 256);
+      // 精細掃描線光柵，強化立體投影質感
+      ctx.fillStyle = "rgba(186, 230, 253, 0.22)";
+      for (let y = 0; y < 256; y += 8) {
+        ctx.fillRect(0, y, 128, 2);
+      }
+      holo67ConeTex = new THREE.CanvasTexture(c);
+      holo67ConeTex.wrapS = THREE.RepeatWrapping;
+      holo67ConeTex.wrapT = THREE.RepeatWrapping;
+      sharedMats.holo67ConeTex = holo67ConeTex;
+    }
+
     for (let i = 0; i < buildingJobs.length; i++) {
       const bj = buildingJobs[i];
       const isCosmic = bj.type === "capital_cosmic" || bj.type === "capital_cosmic_awakened";
       const isAwakened = bj.type === "capital_cosmic_awakened";
       const isHacker = bj.type === "capital_hacker";
+      const isMeme67 = bj.type === "capital_67";
       const tplKey = isHacker
         ? (customModels.capital_hacker ? "capital_hacker" : "capital")
-        : isCosmic
-          ? (customModels.capital_cosmic ? "capital_cosmic" : "capital")
-          : bj.type;
+        : isMeme67
+          ? (customModels.capital_67 ? "capital_67" : "capital")
+          : isCosmic
+            ? (customModels.capital_cosmic ? "capital_cosmic" : "capital")
+            : bj.type;
       const tpl = bj.isBroken
         ? getBrokenTemplate()
         : getBuildingTemplate(tplKey, bj.bannerColor, bj.lv);
@@ -1945,9 +1978,102 @@ window.HexRealm = window.HexRealm || {};
       inst.position.set(bj.x, bj.y, bj.z);
       inst.rotation.y = bj.rotY;
 
-      // 蒐集風車葉片、旗幟、宇宙能量塔與駭客要塞動態零件供每幀動畫
+      // 蒐集風車葉片、旗幟、宇宙能量塔、駭客要塞與 67 投影儀動態零件供每幀動畫
       if (!bj.isBroken) {
-        if (isHacker) {
+        if (isMeme67) {
+          const mrig = {
+            x: bj.x,
+            y: bj.y,
+            z: bj.z,
+            text67: null,
+            ringOuter: null,
+            ringInner: null,
+            pulse1: null,
+            pulse2: null,
+            beamCone: null,
+            beamCore: null,
+            coneTex: null,
+            holoAura: null,
+            baseRing: null,
+            seed: i * 1.37
+          };
+          inst.traverse((child) => {
+            if (child.name === "holo_67_text") mrig.text67 = child;
+            else if (child.name === "holo_ring_outer") mrig.ringOuter = child;
+            else if (child.name === "holo_ring_inner") mrig.ringInner = child;
+            else if (child.name === "holo_pulse_1") mrig.pulse1 = child;
+            else if (child.name === "holo_pulse_2") mrig.pulse2 = child;
+          });
+
+          // 1. 自投影鏡頭向上張開的青金立體全息光錐
+          const cTex = holo67ConeTex.clone();
+          cTex.needsUpdate = true;
+          const beamCone = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.84, 0.24, 1.56, 24, 1, true),
+            new THREE.MeshBasicMaterial({
+              map: cTex,
+              transparent: true,
+              opacity: 0.44,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            })
+          );
+          beamCone.position.set(0, 1.72, 0);
+          inst.add(beamCone);
+          mrig.beamCone = beamCone;
+          mrig.coneTex = cTex;
+
+          // 2. 鏡頭中央向上直貫「67」的核心聚焦光柱
+          const beamCore = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.32, 0.13, 1.34, 16, 1, true),
+            new THREE.MeshBasicMaterial({
+              color: 0x38bdf8,
+              transparent: true,
+              opacity: 0.28,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            })
+          );
+          beamCore.position.set(0, 1.62, 0);
+          inst.add(beamCore);
+          mrig.beamCore = beamCore;
+
+          // 3. 環繞「67」的柔金全息光暈
+          const holoAura = new THREE.Mesh(
+            new THREE.SphereGeometry(0.68, 12, 10),
+            new THREE.MeshBasicMaterial({
+              color: 0xfacc15,
+              transparent: true,
+              opacity: 0.16,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            })
+          );
+          holoAura.position.set(0, 2.04, 0);
+          inst.add(holoAura);
+          mrig.holoAura = holoAura;
+
+          // 4. 底座外圈全息掃描光環
+          const baseRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.92, 1.04, 6),
+            new THREE.MeshBasicMaterial({
+              color: 0x38bdf8,
+              transparent: true,
+              opacity: 0.36,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            })
+          );
+          baseRing.rotation.x = -Math.PI / 2;
+          baseRing.position.set(0, 0.065, 0);
+          inst.add(baseRing);
+          mrig.baseRing = baseRing;
+
+          animatedMeme67.push(mrig);
+        } else if (isHacker) {
           const hrig = {
             x: bj.x,
             y: bj.y,
@@ -3637,6 +3763,63 @@ window.HexRealm = window.HexRealm || {};
         }
       }
 
+      // 4d-2. 迷因限定「67 全息投影儀」立體投射光錐、懸浮旋轉 67 與脈衝光環動畫
+      if (animatedMeme67.length > 0) {
+        const baseT = now * 0.001;
+        for (let i = 0; i < animatedMeme67.length; i++) {
+          const mrig = animatedMeme67[i];
+          const t = baseT + mrig.seed;
+          const levOff = Math.sin(t * 2.15) * 0.085;
+          const breath = 0.86 + 0.14 * Math.sin(t * 3.8);
+
+          if (mrig.text67) {
+            mrig.text67.position.y = levOff;
+            mrig.text67.rotation.y = t * 0.72;
+          }
+          if (mrig.ringOuter) {
+            mrig.ringOuter.position.y = levOff;
+            mrig.ringOuter.rotation.y = t * 1.15;
+          }
+          if (mrig.ringInner) {
+            mrig.ringInner.position.y = levOff;
+            mrig.ringInner.rotation.y = -t * 1.55;
+          }
+          if (mrig.pulse1) {
+            const p1 = (t * 0.78) % 1;
+            mrig.pulse1.position.y = -0.18 + p1 * 0.56;
+            const s1 = 0.82 + p1 * 0.78;
+            mrig.pulse1.scale.set(s1, 1, s1);
+          }
+          if (mrig.pulse2) {
+            const p2 = ((t * 0.78) + 0.5) % 1;
+            mrig.pulse2.position.y = -0.40 + p2 * 0.56;
+            const s2 = 0.62 + p2 * 0.78;
+            mrig.pulse2.scale.set(s2, 1, s2);
+          }
+          if (mrig.coneTex) {
+            mrig.coneTex.offset.y = -(t * 0.35) % 1;
+          }
+          if (mrig.beamCone) {
+            mrig.beamCone.material.opacity = (0.30 + currentNightFactor * 0.36) * breath;
+          }
+          if (mrig.beamCore) {
+            const bs = 0.94 + 0.10 * Math.sin(t * 5.2);
+            mrig.beamCore.scale.set(bs, 1, bs);
+            mrig.beamCore.material.opacity = (0.18 + currentNightFactor * 0.30) * breath;
+          }
+          if (mrig.holoAura) {
+            mrig.holoAura.position.y = 2.04 + levOff;
+            mrig.holoAura.material.opacity = (0.10 + currentNightFactor * 0.28) * breath;
+          }
+          if (mrig.baseRing) {
+            const br = 0.98 + 0.08 * Math.sin(t * 2.4);
+            mrig.baseRing.scale.set(br, br, 1);
+            mrig.baseRing.rotation.z = t * 0.35;
+            mrig.baseRing.material.opacity = (0.24 + currentNightFactor * 0.42) * breath;
+          }
+        }
+      }
+
       // 4e. 以固定場景點光源池照亮離鏡頭最近的 2 座特效城堡（0 次 Shader 重編譯！）
       if (skinPointLights.length > 0) {
         const lightCands = [];
@@ -3675,6 +3858,23 @@ window.HexRealm = window.HexRealm || {};
             color: 0x22c55e,
             intensity,
             distance: 11.5,
+            decay: 1.4
+          });
+        }
+        for (let i = 0; i < animatedMeme67.length; i++) {
+          const m = animatedMeme67[i];
+          const t = secNow + m.seed;
+          const breath = 0.86 + 0.14 * Math.sin(t * 3.8);
+          const intensity = (0.9 + currentNightFactor * 3.4) * breath;
+          const d2 = (m.x - cam.x) * (m.x - cam.x) + (m.z - cam.z) * (m.z - cam.z);
+          lightCands.push({
+            d2,
+            x: m.x,
+            y: m.y + 2.04 + Math.sin(t * 2.15) * 0.085,
+            z: m.z,
+            color: 0x38bdf8,
+            intensity,
+            distance: 11.0,
             decay: 1.4
           });
         }

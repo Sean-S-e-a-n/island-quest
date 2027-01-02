@@ -647,14 +647,23 @@ window.HexRealm = window.HexRealm || {};
       theme: "cosmic",
       name: "虛空星核・宇宙能源塔",
       subtitle: "👑 首都主堡限定宇宙風動態皮膚",
-      priceGold: 6767,
+      priceGold: 12345,
       desc: "黑曜石宇宙反應爐高塔與 4 座磁場約束尖塔，源源不絕向上輸送紫紅等離子能量波，供能給上方懸浮旋轉的紫黑色星核能量球與雙層陀螺星環！",
       awakening: {
         id: "cosmic_void_citadel_awakened",
         name: "超新星覺醒形態",
-        priceGold: 10000,
+        priceGold: 100000,
         desc: "下塔超載能量束直貫星核、紫黑能量球朝蒼穹射出貫穿夜空的宇宙光柱，漸層照亮周圍 5 格疆域，並持續向外擴散 3 層宇宙能量衝擊波！"
       }
+    },
+    {
+      id: "meme_67_projector",
+      target: "capital",
+      theme: "meme67",
+      name: "67 迷因全息投影儀",
+      subtitle: "📽️ 傳奇迷因限定・立體光束全息主堡",
+      priceGold: 67677,
+      desc: "精密六角鈦金投影底座搭配 6 座散熱晶柱與 3 組微距光束噴嘴，自中央藍晶光學鏡頭向上投射立體光錐，讓閃耀流金的「67」全息數字與雙層霓虹星環在王國上空懸浮自轉，夜幕降臨時全城綻放耀眼光芒！"
     },
     {
       id: "admin_hacker_fortress",
